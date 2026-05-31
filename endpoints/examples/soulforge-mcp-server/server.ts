@@ -16,6 +16,8 @@ import { z } from "zod";
 import { soulState, soulIntro, rawSoul } from "./handlers/soul.js";
 import { memoryRecall, memoryWrite, recentMemory } from "./handlers/memory.js";
 import { evalRun } from "./handlers/eval.js";
+import { stateSchemaValidate } from "./handlers/state-schema.js";
+import { workflowValidate } from "./handlers/workflow.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -92,6 +94,48 @@ server.tool(
   async ({ soul_path, golden_set: _golden_set, max_goldens }) => {
     try {
       const result = evalRun({ soul_path, max_goldens });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "state_schema_validate",
+  "Validates a runtime state object against the state_schema declared in a soul's frontmatter. Returns errors for missing required keys, type mismatches, and undeclared writes.",
+  {
+    soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md"),
+    state: z.record(z.string(), z.unknown()).describe("Runtime state object to validate (key-value pairs)"),
+  },
+  async ({ soul_path, state }) => {
+    try {
+      const input = soul_path != null
+        ? { soul_path, state: state as Record<string, unknown> }
+        : { state: state as Record<string, unknown> };
+      const result = stateSchemaValidate(input);
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "workflow_validate",
+  "Build-time validation for a workflow definition (pipeline_id + steps). Catches structural errors — duplicate step names, unsafe pipeline IDs, duplicate output_event_types — before execution. Implements the Haystack socket-validation pattern.",
+  {
+    pipeline_id: z.string().describe("Unique pipeline identifier. Must be path-safe (alphanumeric, hyphen, underscore, dot)."),
+    steps: z.array(
+      z.object({
+        name: z.string().describe("Step name — must be unique within this pipeline"),
+        output_event_type: z.string().describe("Event type this step emits — must be unique within this pipeline"),
+      })
+    ).describe("Ordered list of step descriptors"),
+  },
+  async ({ pipeline_id, steps }) => {
+    try {
+      const result = workflowValidate({ pipeline_id, steps });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
