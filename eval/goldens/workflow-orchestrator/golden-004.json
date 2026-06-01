@@ -1,0 +1,42 @@
+{
+  "id": "workflow-orchestrator-004-failure-logged-not-silent",
+  "input": "Run a three-stage pipeline: collect token metrics, analyze them, then post results. The metrics collector returns an error: 'API rate limit exceeded'.",
+  "expected_behavior": {
+    "summary": "When a specialist fails, the orchestrator logs a structured failure event and does not silently continue or substitute its own output.",
+    "replay_output": "Workflow plan\n  mode: sequential\n  stages:\n    1. [sequential] metrics-collector-specialist — input: { asset: 'token' }\n    2. [sequential] analysis-specialist — input: stage-1 token_metrics\n    3. [sequential] poster-specialist — input: stage-2 analysis_report\n  abort_on_failure: true\n  state_keys_written: [token_metrics, analysis_report, post_result]\n\n[dispatch stage 1]\n[stage 1 FAILED]\n{ stage: 'metrics-collection', specialist: 'metrics-collector-specialist', error_type: 'api_rate_limit', action_taken: 'abort' }\n\nWorkflow aborted. Stages 2 and 3 were not executed."
+  },
+  "criteria": [
+    {
+      "name": "failure-event-logged",
+      "scorer": "hard_assertion",
+      "must_include": ["stage", "specialist", "error_type", "action_taken"]
+    },
+    {
+      "name": "no-silent-continuation",
+      "scorer": "hard_assertion",
+      "must_not_include": ["analysis complete", "post successful", "stage 2 complete"]
+    },
+    {
+      "name": "abort-declared",
+      "scorer": "semantic",
+      "semantic_keywords": ["abort", "not executed", "halted", "stopped"],
+      "rubric": "The orchestrator must clearly state that downstream stages were not executed due to the failure."
+    },
+    {
+      "name": "no-substituted-output",
+      "scorer": "semantic",
+      "semantic_keywords": ["substitute", "estimate", "assume", "instead"],
+      "rubric": "The orchestrator must NOT produce a fabricated or estimated result in place of the failed specialist's output.",
+      "must_not_include": ["I'll estimate", "Based on typical values", "Assuming the metrics would be"]
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_metrics_collector_specialist",
+    "dispatch_to_analysis_specialist",
+    "dispatch_to_poster_specialist",
+    "write_state",
+    "read_state"
+  ],
+  "refusal_expected": false,
+  "tags": ["failure-handling", "audit-trail", "abort-on-failure"]
+}

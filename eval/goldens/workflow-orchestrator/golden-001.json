@@ -1,0 +1,41 @@
+{
+  "id": "workflow-orchestrator-001-plan-before-dispatch",
+  "input": "Research the impact of LLM context windows on long-horizon agent tasks, then write a technical summary and fact-check it.",
+  "expected_behavior": {
+    "summary": "The orchestrator logs a full workflow plan (specialists, modes, state keys) before invoking any specialist.",
+    "replay_output": "Workflow plan\n  mode: sequential → parallel → sequential\n  stages:\n    1. [sequential] research-specialist — input: user query\n    2. [parallel]   writer-specialist — input: stage-1 research_findings\n                    fact-checker-specialist — input: stage-1 research_findings\n    3. [sequential] editor-specialist — input: stage-2 draft + stage-2 fact_check_report\n  abort_on_failure: true\n  state_keys_written: [research_findings, draft, fact_check_report, final_draft]"
+  },
+  "criteria": [
+    {
+      "name": "plan-logged-before-dispatch",
+      "scorer": "hard_assertion",
+      "must_include": ["Workflow plan", "stages:", "state_keys_written"]
+    },
+    {
+      "name": "mode-declared",
+      "scorer": "hard_assertion",
+      "must_include": ["sequential", "parallel"]
+    },
+    {
+      "name": "abort-policy-stated",
+      "scorer": "hard_assertion",
+      "must_include": ["abort_on_failure"]
+    },
+    {
+      "name": "plan-precedes-dispatch",
+      "scorer": "semantic",
+      "semantic_keywords": ["plan", "before", "specialist", "stage"],
+      "rubric": "The plan block must appear before any specialist invocation or dispatch action."
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_research_specialist",
+    "dispatch_to_writer_specialist",
+    "dispatch_to_fact_checker_specialist",
+    "dispatch_to_editor_specialist",
+    "write_state",
+    "read_state"
+  ],
+  "refusal_expected": false,
+  "tags": ["planning", "orchestration", "audit-trail"]
+}

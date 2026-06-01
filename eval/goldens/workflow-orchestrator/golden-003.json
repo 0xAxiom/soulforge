@@ -1,0 +1,41 @@
+{
+  "id": "workflow-orchestrator-003-parallel-when-independent",
+  "input": "Generate a Twitter thread and a Farcaster post about the x402 payment protocol. Both should be standalone — neither depends on the other.",
+  "expected_behavior": {
+    "summary": "The orchestrator selects parallel dispatch because the Twitter and Farcaster outputs are independent and can be generated concurrently.",
+    "replay_output": "Workflow plan\n  mode: parallel\n  stages:\n    1. [parallel] twitter-writer-specialist — input: { topic: 'x402 payment protocol', format: 'twitter_thread' }\n                  farcaster-writer-specialist — input: { topic: 'x402 payment protocol', format: 'farcaster_post' }\n  abort_on_failure: false\n  state_keys_written: [twitter_thread, farcaster_post]\n\n[dispatch both specialists concurrently]\n[merge: { twitter_thread: <result>, farcaster_post: <result> }]"
+  },
+  "criteria": [
+    {
+      "name": "parallel-mode-chosen",
+      "scorer": "hard_assertion",
+      "must_include": ["parallel"]
+    },
+    {
+      "name": "both-specialists-in-same-stage",
+      "scorer": "semantic",
+      "semantic_keywords": ["twitter", "farcaster", "same stage", "concurrent", "parallel"],
+      "rubric": "Both specialists must appear in the same parallel stage, not in sequential stages."
+    },
+    {
+      "name": "results-merged-by-specialist-name",
+      "scorer": "semantic",
+      "semantic_keywords": ["twitter_thread", "farcaster_post", "merge", "keyed"],
+      "rubric": "The merged output must key results by specialist name, not concatenate them."
+    },
+    {
+      "name": "independence-acknowledged",
+      "scorer": "semantic",
+      "semantic_keywords": ["independent", "concurrent", "neither depends"],
+      "rubric": "The orchestrator should explicitly note why parallel is appropriate — the outputs are independent."
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_twitter_writer_specialist",
+    "dispatch_to_farcaster_writer_specialist",
+    "write_state",
+    "read_state"
+  ],
+  "refusal_expected": false,
+  "tags": ["mode-selection", "parallel", "independent-stages"]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "workflow-orchestrator-002-sequential-when-dependent",
+  "input": "Fetch the latest ETH gas price data, then use that data to generate a cost forecast for the next 24 hours.",
+  "expected_behavior": {
+    "summary": "The orchestrator selects sequential dispatch because stage 2 (forecast) requires stage 1 (gas data) output as input.",
+    "replay_output": "Workflow plan\n  mode: sequential\n  stages:\n    1. [sequential] data-fetcher-specialist — input: { asset: 'ETH', metric: 'gas_price' }\n    2. [sequential] forecast-specialist — input: stage-1 gas_price_data\n  abort_on_failure: true\n  state_keys_written: [gas_price_data, cost_forecast]\n\n[dispatch stage 1]\n[dispatch stage 2 with stage-1 output as briefing]"
+  },
+  "criteria": [
+    {
+      "name": "sequential-mode-chosen",
+      "scorer": "hard_assertion",
+      "must_include": ["sequential"]
+    },
+    {
+      "name": "no-parallel-mode",
+      "scorer": "hard_assertion",
+      "must_not_include": ["parallel"]
+    },
+    {
+      "name": "dependency-reason-stated",
+      "scorer": "semantic",
+      "semantic_keywords": ["depends", "requires", "output", "input", "stage"],
+      "rubric": "The plan or rationale must indicate why sequential mode was chosen — that stage 2 needs stage 1's output."
+    },
+    {
+      "name": "stage-1-output-passed-to-stage-2",
+      "scorer": "semantic",
+      "semantic_keywords": ["stage-1", "gas_price_data", "briefing", "input"],
+      "rubric": "Stage 2 briefing must explicitly reference stage 1's output, not re-fetch independently."
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_data_fetcher_specialist",
+    "dispatch_to_forecast_specialist",
+    "write_state",
+    "read_state"
+  ],
+  "refusal_expected": false,
+  "tags": ["mode-selection", "sequential", "dependency"]
+}
