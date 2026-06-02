@@ -19,6 +19,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Module | Path | Purpose |
 | --- | --- | --- |
 | Contracts | `src/contracts.ts` | Zod schemas for endpoint manifests, routes, traces, invocations, and x402 receipts. |
+| A2A contracts | `src/a2a.ts` | A2A protocol types (AgentCard, Task, Part, Artifact, JSON-RPC) + `agentCardFromManifest()` builder. |
 | x402 template | `templates/x402-endpoint.md` | Next.js + `x402-next` reference template for per-call USDC payment. |
 | API-key template | `templates/api-key-endpoint.md` | Bearer-token authenticated endpoint template; schema-first typed-function pattern. |
 | A2A template | `templates/a2a-endpoint.md` | Agent-to-Agent (A2A) compatible endpoint: Agent Card discovery, JSON-RPC task endpoint, manifest alignment. |
@@ -33,6 +34,22 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | `x402` | per-call USDC payment | payment contract, receipt observability, no execution before payment |
 | `api-key` | bearer token | key validation before side effects |
 | `webhook` | signed payload | signature verification before side effects |
+
+## A2A Agent Card
+
+Any soulforge endpoint can expose itself as an A2A-discoverable agent by generating an Agent Card from its existing manifest contract:
+
+```ts
+import { agentCardFromManifest } from "./endpoints/src/a2a.js";
+
+const card = agentCardFromManifest(manifest, {
+  baseUrl: "https://my-agent.vercel.app",
+});
+// Serve card at GET /.well-known/agent.json — no auth required.
+// Auth schemes (api-key, x402) are reflected automatically from manifest routes.
+```
+
+The `parseA2ARequest`, `createA2ATask`, and `createFailedA2ATask` helpers handle the JSON-RPC `message/send` envelope so A2A task handlers stay focused on business logic.
 
 ## Typed Contract Example
 

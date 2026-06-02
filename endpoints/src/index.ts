@@ -18,3 +18,43 @@ export type {
   EndpointRouteContract,
   EndpointTraceContext
 } from "./contracts.js";
+
+export {
+  A2APartKindSchema,
+  A2APartSchema,
+  A2AArtifactSchema,
+  A2AMessageRoleSchema,
+  A2AMessageSchema,
+  A2ATaskStateSchema,
+  A2ATaskStatusSchema,
+  A2ATaskSchema,
+  A2AJsonRpcRequestSchema,
+  A2ASendMessageParamsSchema,
+  A2ASkillSchema,
+  A2ACapabilitiesSchema,
+  A2ASecuritySchemeSchema,
+  A2AAgentCardSchema,
+  agentCardFromManifest,
+  createA2ATask,
+  createFailedA2ATask,
+  a2aRpcSuccess,
+  a2aRpcError,
+  parseA2ARequest,
+} from "./a2a.js";
+export type {
+  A2APartKind,
+  A2APart,
+  A2AArtifact,
+  A2AMessageRole,
+  A2AMessage,
+  A2ATaskState,
+  A2ATaskStatus,
+  A2ATask,
+  A2AJsonRpcRequest,
+  A2ASendMessageParams,
+  A2ASkill,
+  A2ACapabilities,
+  A2ASecurityScheme,
+  A2AAgentCard,
+  AgentCardFromManifestOptions,
+} from "./a2a.js";
