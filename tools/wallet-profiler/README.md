@@ -1,0 +1,88 @@
+# tools/wallet-profiler
+
+Reads onchain history for a wallet address and returns an agent-digestible profile: native balance, transaction count, activity tier, recent transactions, and an optional token balance list.
+
+Supports **Base**, **Base Sepolia**, and **Ethereum mainnet**. Uses public JSON-RPC endpoints and the Blockscout REST API — no API key required.
+
+All operations are read-only. No private key, no signing, no side effects.
+
+## Contract
+
+| Operation | Inputs | Outputs | Side effects | Replay guarantee |
+| --- | --- | --- | --- | --- |
+| `profileWallet` | address, network, options | `WalletProfile` or error | None (read-only RPC + Blockscout) | Deterministic given same chain state |
+
+## API
+
+```ts
+import { profileWallet } from "./tools/wallet-profiler/src/index.js";
+
+const result = await profileWallet({
+  address: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+  network: "base",                  // "base" | "base-sepolia" | "ethereum"
+  includeTokenBalances: false,      // fetch ERC-20 token list via Blockscout
+  includeRecentTx: true,            // fetch recent transactions via Blockscout
+  recentTxLimit: 5,                 // max 25
+  timeoutMs: 10_000
+});
+
+if (result.ok && result.profile) {
+  console.log(result.profile.summary);
+  // "0xd8dA…045 is a EOA on this network. Balance: 0.001234 ETH. Transactions: 412 (power user)."
+}
+```
+
+## Output shape
+
+```ts
+interface WalletProfile {
+  address: string;
+  network: "base" | "base-sepolia" | "ethereum";
+  nativeBalance: string;          // e.g. "0.001234"
+  nativeSymbol: string;           // "ETH"
+  nativeBalanceWei: string;       // exact wei as decimal string
+  transactionCount: number;
+  activityTier: "inactive" | "light" | "active" | "power";
+  isContract: boolean;
+  firstSeenBlock: number | null;
+  lastSeenBlock: number | null;
+  tokenBalances: TokenBalance[];
+  recentTransactions: RecentTransaction[];
+  summary: string;                // one-sentence agent digest
+  fetchedAt: string;              // ISO timestamp
+  errors: string[];               // partial-failure list; ok=true even with errors
+}
+```
+
+### Activity tiers
+
+| Tier | Transaction count |
+| --- | --- |
+| `inactive` | 0 |
+| `light` | 1–9 |
+| `active` | 10–99 |
+| `power` | 100+ |
+
+### Token balances (optional)
+
+Fetched from Blockscout `?module=account&action=tokenlist`. Returns up to 20 tokens. Each entry: `{ symbol, name, contractAddress, balance, decimals }`.
+
+### Recent transactions (optional)
+
+Fetched from Blockscout `?module=account&action=txlist`. Each entry: `{ hash, blockNumber, timestamp, from, to, valueEth, isInbound }`.
+
+## Error handling
+
+`profileWallet` never throws. On partial failure (e.g. Blockscout rate-limited but RPC succeeded), it still returns `ok: true` with non-empty `errors[]`. On complete failure it returns `ok: false` with `error` set.
+
+## Demo
+
+```sh
+tsx tools/wallet-profiler/examples/demo.ts
+```
+
+## Relationship to other primitives
+
+- **`tools/bankr/`** — Bankr-backed price/portfolio queries. Use bankr when you need USD pricing or swap simulation; use wallet-profiler for raw onchain state without provider coupling.
+- **`observability/`** — Wrap `profileWallet` calls with `LatencyRecorder` and `ErrorRecorder` for production traces.
+- **`eval/`** — Use `recentTransactions` and `activityTier` as golden inputs for agents that reason about wallet behavior.
