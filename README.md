@@ -125,6 +125,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |
 | `tools/production-evaluator/` | In-production post-response evaluators: extract facts and quality signals from live turns | `npm run test -- tools/production-evaluator` |
+| `tools/tool-registry/` | ERC-8257 Agent Tool Registry — scan, lookup, validate, and plan on-chain tool registration (Base + Ethereum) | `npx tsx tools/tool-registry/examples/demo.ts` |
 | `generator/` | Optional scaffold accelerator and six structure examples | `npm run scaffold:smoke` |
 | `endpoints/` | Endpoint contracts, x402 template, URL inspector examples | `npm run test -- endpoints` |
 
