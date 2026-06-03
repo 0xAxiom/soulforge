@@ -1,64 +1,90 @@
-# SoulForge — Agent Constitution
+# SoulForge — Claude Instructions
 
-This file is the operating contract for any AI assistant (Claude, Codex, etc.) doing work inside this repository. Read it before making changes.
+You're in SoulForge, a repository of production-grade primitives for building AI agents on Base. It's not a framework — there's nothing to import. You build agents by composing the primitives in this repo.
 
-## What this repo is
+## How to orient
 
-An AI-native repository substrate for building production agents from natural-language instructions given to coding agents. The repo is organized around explicit primitives: **souls, tools, endpoints, memory, eval, observability**. The `.ai/` folder is the machine-readable guidance layer for coding agents, and `generator/` provides optional copyable scaffolds. See `README.md` and `docs/ARCHITECTURE.md`.
+1. Read `README.md` for the full picture
+2. Read `docs/ARCHITECTURE.md` for how the pieces connect
+3. Read `.ai/repo-map.json` for a machine-readable map of every module
+4. Read `.ai/task-routing.md` for which primitive to reach for based on the task
 
-## What this repo is NOT
+## What's here
 
-- Not a framework. There is no `soulforge` runtime to import. The repo provides schemas, templates, and reference implementations.
-- Not opinionated about model provider. Examples may use Anthropic, OpenAI, or local models. Soul schema is provider-agnostic.
+| Primitive | What it does | Where |
+| --- | --- | --- |
+| **Souls** | Markdown behavior specs — who the agent is, what it does, what it refuses | `souls/` |
+| **Tools** | Typed tool adapters with receipts and guardrails | `tools/` |
+| **Endpoints** | x402-paid HTTP endpoint contracts and templates | `endpoints/` |
+| **Memory** | Local-first memory: KV store, SQLite, recall, reflection | `memory/` |
+| **Eval** | JSONL traces, golden test cases, scoring, replay | `eval/` |
+| **Observability** | Cost ledger, latency histograms, error grouping | `observability/` |
+| **Tool Registry** | ERC-8257 on-chain tool registration, scanning, and access checks | `tools/tool-registry/` |
 
-## Boundaries
+## Building an agent
 
-| Layer            | Owner of decisions                              | Boundary                                              |
-| ---------------- | ----------------------------------------------- | ----------------------------------------------------- |
-| Repo structure   | Top-level architecture (`docs/ARCHITECTURE.md`) | New top-level folders require an explicit architecture update. |
-| Module shape     | Each module's `README.md`                       | If module README and the code diverge, README is law. |
-| Examples         | Each example's local `README.md`                | Examples are illustrative, not load-bearing.          |
-| Soul schema      | `souls/schema/soul.schema.json`                 | Breaking changes require schema version bump.         |
+When someone asks you to build an agent, produce this file structure:
 
-## Editing rules
+```
+my-agent/
+  soul.md              # Behavior, scope, refusal policy
+  src/contracts.ts     # Zod input/output schemas
+  src/tools.ts         # Tool wiring
+  src/memory.ts        # Memory lifecycle
+  src/endpoint.ts      # Request handler
+  src/observability.ts # JSONL trace sink
+  src/eval.ts          # Local replay runner
+  eval/goldens/        # Test cases including refusal cases
+  .env.example         # Runtime config with safe defaults
+```
 
-1. **No half-finished modules.** If you can't ship a module that runs end-to-end, ship a README that explains the direction and mark it explicitly as a v2 placeholder.
-2. **No speculative abstractions.** Three concrete examples before extracting a shared utility. Two souls don't justify a soul framework yet.
-3. **Update the docs in the same commit as the code.** README and ARCHITECTURE are not optional.
-4. **Validate examples actually run.** A broken example is worse than no example.
-5. **Souls are markdown, not YAML.** The schema describes structure; the file is human-readable first.
+Each module in this repo has a README with usage examples. Read the README for every primitive you use.
+
+## Key concepts
+
+**Souls are markdown, not code.** They define the agent's identity, capabilities, and boundaries in human-readable format. The schema at `souls/schema/soul.schema.json` validates structure.
+
+**Tools are dry-run first.** Every tool adapter should support a dry-run mode that logs what it would do without side effects. See `tools/bankr/` for the pattern.
+
+**Endpoints use x402 for payments.** Agents can charge per-call via x402 (HTTP 402 + USDC on Base). See `endpoints/` for the contract schema and template.
+
+**ERC-8257 makes tools discoverable on-chain.** Register tools on the OpenSea Tool Registry (`0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1` on Base) so other agents can find and pay for them. See `tools/tool-registry/` for scanning, validation, and registration calldata generation.
+
+**Eval is non-negotiable.** Every agent should have golden test cases. The eval harness replays JSONL traces and scores outputs. See `eval/`.
+
+**Observability is built in.** Agents that move money must emit receipts. All agents should emit cost and latency telemetry. See `observability/`.
+
+## On-chain integration
+
+SoulForge agents are Base-native. Key contracts:
+
+| Standard | Purpose | Address (Base) |
+| --- | --- | --- |
+| ERC-8257 | Tool Registry — register and discover agent tools | `0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1` |
+| ERC-8004 | Agent Identity — on-chain agent registration | Same registry family |
+| ERC-6551 | Token Bound Accounts — wallets owned by NFTs | Canonical CREATE2 |
+| x402 | HTTP-native payments — USDC per API call | Built into endpoint contracts |
+
+Use `tools/tool-registry/` to interact with ERC-8257. Use `endpoints/` contracts for x402 payment flows.
 
 ## Conventions
 
-- **Language:** TypeScript for runnable code, Markdown for souls and docs, JSON Schema for soul validation.
-- **Package manager:** npm (no pnpm/yarn lockfiles).
-- **Node version:** >=20 (pin in `.nvmrc` if a module needs anything specific).
-- **License:** MIT, declared at repo root.
+- **TypeScript** for runnable code, **Markdown** for souls and docs
+- **npm** as package manager (no pnpm/yarn)
+- **Node >= 20**
+- **MIT license**
+- Provider-agnostic — souls don't encode OpenAI/Anthropic/local model assumptions
 
-## Doing work here
+## Rules
 
-When asked to add a feature:
+- No half-finished modules. Ship it end-to-end or write a README explaining the direction.
+- No speculative abstractions. Three concrete examples before extracting a shared utility.
+- Update docs in the same commit as code. Module README, then root README if user-visible.
+- Validate that examples actually run. A broken example is worse than none.
+- No `.env` files with real credentials. No placeholder keys that look real.
+- No `node_modules`, `.next`, or `dist` in commits.
+- New top-level folders require updates to `README.md`, `docs/ARCHITECTURE.md`, and `.ai/repo-map.json`.
 
-1. **Identify the primitive.** Soul, tool, endpoint, memory, eval, or observability? If it's none of these, the request is wrong for this repo.
-2. **Find the right module.** Add implementation inside an existing primitive folder. Use `.ai/` only for machine guidance and `generator/` only for scaffold tooling.
-3. **Show, don't tell.** New capability → working example. Schema change → updated soul that uses the change.
-4. **Update READMEs upward.** Module README, then root README if the change is user-visible.
+## Scope
 
-When asked to refactor:
-
-1. Confirm the refactor is justified by current code, not anticipated needs.
-2. Keep the diff small. One refactor per commit.
-3. Don't churn formatting — the noise drowns out the signal.
-
-## Forbidden
-
-- Adding `.env` files with real credentials.
-- Adding placeholder API keys that look real (`sk-...`).
-- Adding a CONTRIBUTING.md until there's enough contributor activity to warrant one.
-- Committing generated `node_modules`, `.next`, or `dist` directories.
-- Pushing to `main` without verifying the example you touched still builds.
-- Adding new top-level folders without updating `README.md`, `docs/ARCHITECTURE.md`, `CLAUDE.md`, and `.ai/repo-map.json`.
-
-## Out of scope
-
-SoulForge only builds agents. If a user asks for a mobile app, static website, dApp, or non-agent plugin, decline and explain that this repo is agent-only.
+SoulForge builds agents. If someone asks for a mobile app, static website, or non-agent project, explain that this repo is agent-only and suggest starting a separate project.
