@@ -1,0 +1,37 @@
+/**
+ * Checkpoint record written after each step of a deterministic workflow.
+ * Matches the schema declared in souls/examples/deterministic-workflow-soul.md.
+ *
+ * The ordered checkpoint sequence is authoritative for resume; full_handoff_snapshot
+ * is a cache and must not be used as the source of truth.
+ */
+export interface StepCheckpoint {
+  pipeline_id: string;         // idempotency key for the pipeline run
+  step_name: string;           // human-readable step name
+  step_index: number;          // 0-based; used to detect sequence drift on resume
+  output_event_type: string;   // name of the handoff record key written by this step
+  output_payload: unknown;     // validated output of this step
+  completed_at: string;        // ISO 8601
+  wall_time_ms: number;
+  full_handoff_snapshot?: unknown; // optional cache; not authoritative
+}
+
+export interface ResumePoint {
+  next_step_index: number;
+  last_checkpoint: StepCheckpoint;
+  all_checkpoints: StepCheckpoint[];
+}
+
+export interface SequenceValidation {
+  valid: boolean;
+  pipeline_id: string;
+  checkpoint_count: number;
+  gaps: number[];              // step_index values that are missing
+  duplicates: number[];        // step_index values that appear more than once
+  out_of_order: boolean;
+}
+
+export interface CheckpointerOptions {
+  /** Directory where JSONL checkpoint files are written. One file per pipeline. */
+  dir: string;
+}
