@@ -124,6 +124,7 @@ Do not create a route that calls tools before validation. Do not bury payment ch
 | --- | --- | --- |
 | `examples/url-inspector/` | x402-paid metadata endpoint | `npm --prefix endpoints/examples/url-inspector run build` |
 | `examples/url-inspector-with-memory/` | local endpoint logic with memory and reflection | `npm run test -- endpoints/examples/url-inspector-with-memory` |
+| `examples/a2a-wallet-analyst/` | A2A agent card + JSON-RPC task endpoint + wallet profiler | `npm --prefix endpoints/examples/a2a-wallet-analyst run build` |
 
 ## Verify
 
