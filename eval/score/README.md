@@ -1,3 +1,14 @@
+# eval/score
+
+Standalone deterministic scorers for SoulForge evals — no model or API required.
+
+| Scorer | File | What it checks |
+|---|---|---|
+| Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, and refusal declarations |
+| Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
+
+---
+
 # eval/score/persona-fidelity
 
 Deterministic persona fidelity scorer for SoulForge agents.
@@ -71,3 +82,68 @@ npx vitest run eval/score/persona-fidelity.test.ts
 ```
 
 9 tests covering: structure validity, directness, hedging, preamble, refusal violations, graceful no-section handling, weight math, concreteness, custom threshold.
+
+---
+
+# eval/score/tool-call-accuracy
+
+Deterministic tool-call policy scorer for SoulForge evals.
+
+Checks whether an agent's actual tool invocations comply with the policy declared in a golden case's `allowed_tools` list. No model or API required.
+
+## What it checks
+
+| Axis | Weight | Description |
+|---|---|---|
+| Discipline | 70% | Every actual call is to an authorized tool. Any unauthorized call scores 0. |
+| Efficiency | 30% | No single tool is called excessively (threshold: 3 calls). |
+
+## Usage
+
+```typescript
+import { scoreToolCallAccuracy } from "./tool-call-accuracy.js";
+
+const report = scoreToolCallAccuracy(golden, ["wallet-profiler", "tool-registry"]);
+
+console.log(report.passed);              // true if overall_score >= 0.6
+console.log(report.unauthorized_calls);  // tools called outside policy
+console.log(report.missed_tools);        // allowed tools never invoked
+console.log(report.signals);            // per-tool breakdown
+```
+
+## Report shape
+
+```typescript
+interface ToolCallAccuracyReport {
+  golden_id: string;
+  overall_score: number;          // weighted composite
+  passed: boolean;
+  discipline_score: number;       // 0 or 1 — any unauthorized call fails this
+  efficiency_score: number;       // 0–1 — penalizes >3 calls to same tool
+  allowed_tools: string[];
+  actual_calls: string[];
+  called_tools: string[];         // unique tools that were called
+  unauthorized_calls: string[];   // calls outside policy
+  missed_tools: string[];         // allowed tools never called
+  call_counts: Record<string, number>;
+  signals: ToolCallSignal[];
+}
+```
+
+## Custom threshold
+
+```typescript
+const report = scoreToolCallAccuracy(golden, actualCalls, 0.8); // stricter
+```
+
+## Where actualCalls comes from
+
+Supply tool names extracted from an agent trace or a live run. For golden-replay eval, the caller extracts tool call names from the agent's response or a separate trace log.
+
+## Tests
+
+```bash
+npx vitest run eval/score/tool-call-accuracy.test.ts
+```
+
+8 tests: authorized calls pass, unauthorized fail, missed tools reported, trivial empty pass, excessive calls penalized, shape validation, efficiency invariant, overall score threshold.

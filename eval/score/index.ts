@@ -1,6 +1,11 @@
 import type { EvalResult, GoldenCase, GoldenCriterion, ScoreDetail, SoulMetadata } from "../src/types.js";
 import { DeterministicJudgeModel, type JudgeModel } from "./judge.js";
 
+export { scoreToolCallAccuracy } from "./tool-call-accuracy.js";
+export type { ToolCallAccuracyReport, ToolCallSignal } from "./tool-call-accuracy.js";
+export { scorePersonaFidelity } from "./persona-fidelity.js";
+export type { PersonaFidelityReport, PersonaSignal } from "./persona-fidelity.js";
+
 export const SCORER_VERSION = "score.v1";
 
 export interface ScoreOptions {
