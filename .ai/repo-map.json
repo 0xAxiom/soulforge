@@ -55,7 +55,17 @@
       "path": "tools/",
       "purpose": "Optional typed capability modules",
       "required_files_per_module": ["README.md", "src/index.ts", "src/*.test.ts", "examples/"],
-      "examples": ["tools/bankr/"],
+      "examples": [
+        "tools/bankr/",
+        "tools/normie-persona/",
+        "tools/wallet-profiler/",
+        "tools/tool-registry/",
+        "tools/workflow-checkpointer/",
+        "tools/workflow-runner/",
+        "tools/workflow-validator/",
+        "tools/production-evaluator/",
+        "tools/state-schema-validator/"
+      ],
       "tests": ["npm run test -- tools"],
       "outputs": ["schema-validated tool results", "receipts", "observability events"]
     },
@@ -103,7 +113,11 @@
   "natural_language_routes": {
     "Base-native research agent with memory and x402 payments": ["souls", "tools", "endpoints", "memory", "eval", "observability"],
     "long-horizon monitoring agent with Bankr integration and evals": ["souls", "tools/bankr", "memory", "eval", "observability", "endpoints"],
-    "x402-paid trading agent with memory": ["souls", "tools/bankr", "endpoints", "memory", "eval", "observability"]
+    "x402-paid trading agent with memory": ["souls", "tools/bankr", "endpoints", "memory", "eval", "observability"],
+    "Normie NFT agent with on-chain persona": ["souls", "tools/normie-persona", "tools/wallet-profiler", "endpoints", "memory"],
+    "agent tool registered on ERC-8257 registry": ["souls", "tools/tool-registry", "endpoints", "observability"],
+    "multi-step workflow agent with checkpointing": ["souls", "tools/workflow-checkpointer", "tools/workflow-runner", "tools/workflow-validator", "memory", "eval"],
+    "production eval harness or state validation": ["eval", "tools/production-evaluator", "tools/state-schema-validator"]
   },
   "quality_gates": ["npm install", "npm run lint", "npm run typecheck", "npm run test", "npm run build", "npm run validate-souls"],
   "naming": {
