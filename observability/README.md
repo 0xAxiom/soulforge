@@ -10,6 +10,8 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Cost ledger | `src/cost.ts` | Records token, model, x402, or USDC costs. |
 | Latency | `src/latency.ts` | Records latency events and computes percentiles. |
 | Errors | `src/errors.ts` | Groups failures by tool, soul version, upstream, and class. |
+| Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
+| CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 
 ## Event contract
 
@@ -77,6 +79,36 @@ const sink = new JsonlObservabilitySink({ processors: [new MyDatadogProcessor()]
 ```
 
 Events still write to JSONL; processors receive a copy. To disable JSONL and use only your processor, set `{ jsonl: false }`.
+
+## Report CLI
+
+Read and summarize any JSONL file:
+
+```bash
+# Today's default file (~/.soulforge/obs/YYYY-MM-DD.jsonl)
+npx tsx observability/cli.ts
+
+# A specific date
+npx tsx observability/cli.ts --date 2026-06-04
+
+# An explicit path
+npx tsx observability/cli.ts --path /tmp/run.jsonl
+
+# Machine-readable JSON
+npx tsx observability/cli.ts --json
+```
+
+Or import `buildReport` / `formatReport` directly:
+
+```ts
+import { buildReport, formatReport } from "./src/report.js";
+import { readJsonlEvents, JsonlObservabilitySink } from "./src/index.js";
+
+const sink = new JsonlObservabilitySink();
+const events = sink.read(); // today's events
+const report = buildReport(events);
+console.log(formatReport(report, "today"));
+```
 
 ## Verify
 

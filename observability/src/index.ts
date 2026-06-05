@@ -21,3 +21,5 @@ export { LatencyHistogram, LatencyRecorder } from "./latency.js";
 export type { LatencyInput } from "./latency.js";
 export { ErrorRecorder, groupErrors } from "./errors.js";
 export type { ErrorGroup, ErrorInput } from "./errors.js";
+export { buildReport, formatReport } from "./report.js";
+export type { EventCounts, LatencyStats, SessionReport } from "./report.js";
