@@ -11,6 +11,8 @@ export interface RecallDocument {
   readonly text: string;
   readonly metadata?: JsonObject;
   readonly provenance?: Partial<MemoryRecordProvenance>;
+  /** Salience of this memory, 0–1. Higher values surface this memory even when older. Default 0.5. */
+  readonly importance?: number;
 }
 
 export interface RecallResult {
@@ -19,6 +21,7 @@ export interface RecallResult {
   readonly text: string;
   readonly metadata: JsonObject;
   readonly score: number;
+  readonly importance: number;
   readonly provenance: MemoryRecordProvenance;
 }
 
@@ -37,6 +40,26 @@ interface RecallRow {
   readonly schema_version: string;
   readonly embedding_version: string;
   readonly provenance_json: string;
+  readonly created_at: string;
+  readonly importance: number;
+}
+
+/** Weights for composite recall scoring: semantic similarity, recency, importance. Must sum to 1. */
+export const RECALL_WEIGHTS = {
+  semantic: 0.6,
+  recency: 0.3,
+  importance: 0.1
+} as const;
+
+/**
+ * Exponential decay function for recency scoring.
+ * Returns 1.0 for brand-new memories, approaching 0 for very old ones.
+ * Half-life is 7 days by default.
+ */
+export function recencyDecay(createdAt: Date, now: Date, halfLifeDays = 7): number {
+  const ageMs = now.getTime() - createdAt.getTime();
+  const ageDays = ageMs / (1000 * 60 * 60 * 24);
+  return Math.pow(0.5, ageDays / halfLifeDays);
 }
 
 export class HashEmbeddingBackend implements EmbeddingBackend {
@@ -80,6 +103,7 @@ export class SqliteRecallStore {
         embedding_version TEXT NOT NULL DEFAULT 'local-hash-v1',
         provenance_json TEXT NOT NULL DEFAULT '{}',
         created_at TEXT NOT NULL,
+        importance REAL NOT NULL DEFAULT 0.5,
         PRIMARY KEY (namespace, id)
       );
       CREATE INDEX IF NOT EXISTS recall_items_namespace ON recall_items(namespace);
@@ -87,6 +111,7 @@ export class SqliteRecallStore {
     ensureRecallColumn(this.db, "schema_version", "TEXT NOT NULL DEFAULT 'memory-record.v1'");
     ensureRecallColumn(this.db, "embedding_version", "TEXT NOT NULL DEFAULT 'local-hash-v1'");
     ensureRecallColumn(this.db, "provenance_json", "TEXT NOT NULL DEFAULT '{}'");
+    ensureRecallColumn(this.db, "importance", "REAL NOT NULL DEFAULT 0.5");
   }
 
   add(document: RecallDocument): RecallResult {
@@ -94,6 +119,7 @@ export class SqliteRecallStore {
     const now = this.clock.now();
     const vector = this.embeddings.embed(document.text);
     const metadata = document.metadata ?? {};
+    const importance = clampImportance(document.importance ?? 0.5);
     const provenance = createProvenance(now, {
       ...document.provenance,
       embedding_version: document.provenance?.embedding_version ?? this.embeddings.name
@@ -101,8 +127,8 @@ export class SqliteRecallStore {
     this.db
       .prepare(
         `INSERT INTO recall_items
-          (id, namespace, text, metadata_json, vector_json, embedding_backend, schema_version, embedding_version, provenance_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (id, namespace, text, metadata_json, vector_json, embedding_backend, schema_version, embedding_version, provenance_json, created_at, importance)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(namespace, id) DO UPDATE SET
           text = excluded.text,
           metadata_json = excluded.metadata_json,
@@ -110,7 +136,8 @@ export class SqliteRecallStore {
           embedding_backend = excluded.embedding_backend,
           schema_version = excluded.schema_version,
           embedding_version = excluded.embedding_version,
-          provenance_json = excluded.provenance_json`
+          provenance_json = excluded.provenance_json,
+          importance = excluded.importance`
       )
       .run(
         document.id,
@@ -122,29 +149,41 @@ export class SqliteRecallStore {
         provenance.schema_version,
         provenance.embedding_version,
         JSON.stringify(provenance),
-        now.toISOString()
+        now.toISOString(),
+        importance
       );
-    return { id: document.id, namespace, text: document.text, metadata, score: 1, provenance };
+    return { id: document.id, namespace, text: document.text, metadata, score: 1, importance, provenance };
   }
 
   query(text: string, options: { readonly namespace?: string; readonly limit?: number } = {}): RecallResult[] {
     const namespace = options.namespace ?? "default";
     const limit = options.limit ?? 5;
     const queryVector = this.embeddings.embed(text);
+    const now = this.clock.now();
     const rows = this.db
       .prepare(
-        "SELECT id, namespace, text, metadata_json, vector_json, schema_version, embedding_version, provenance_json FROM recall_items WHERE namespace = ?"
+        "SELECT id, namespace, text, metadata_json, vector_json, schema_version, embedding_version, provenance_json, created_at, importance FROM recall_items WHERE namespace = ?"
       )
       .all(namespace) as RecallRow[];
     return rows
-      .map((row) => ({
-        id: row.id,
-        namespace: row.namespace,
-        text: row.text,
-        metadata: JSON.parse(row.metadata_json) as JsonObject,
-        score: cosineSimilarity(queryVector, JSON.parse(row.vector_json) as number[]),
-        provenance: parseProvenance(row.provenance_json, row.schema_version, row.embedding_version)
-      }))
+      .map((row) => {
+        const sim = cosineSimilarity(queryVector, JSON.parse(row.vector_json) as number[]);
+        const recency = recencyDecay(new Date(row.created_at), now);
+        const imp = row.importance;
+        const score =
+          RECALL_WEIGHTS.semantic * sim +
+          RECALL_WEIGHTS.recency * recency +
+          RECALL_WEIGHTS.importance * imp;
+        return {
+          id: row.id,
+          namespace: row.namespace,
+          text: row.text,
+          metadata: JSON.parse(row.metadata_json) as JsonObject,
+          score,
+          importance: imp,
+          provenance: parseProvenance(row.provenance_json, row.schema_version, row.embedding_version)
+        };
+      })
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
   }
@@ -220,6 +259,10 @@ function normalize(vector: number[]): number[] {
   const magnitude = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
   if (magnitude === 0) return vector;
   return vector.map((value) => value / magnitude);
+}
+
+function clampImportance(value: number): number {
+  return Math.max(0, Math.min(1, value));
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
