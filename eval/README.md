@@ -71,6 +71,35 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | `semantic` | Deterministic keyword coverage for local smoke tests. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
 
+## Standalone Scorers
+
+Beyond the golden-based scorers above, three standalone scorers evaluate specific quality dimensions without golden cases:
+
+| Scorer | Import | Evaluates |
+| --- | --- | --- |
+| `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, and Refuses sections? |
+| `scoreToolCallAccuracy` | `./score/tool-call-accuracy.js` | Are all tool calls authorized and non-excessive? |
+| `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
+
+### Hallucination Detector
+
+```typescript
+import { scoreHallucination } from "./score/hallucination-detector.js";
+
+const report = scoreHallucination(soul, golden, output, {
+  context: toolResultText,  // optional: text the agent was actually given
+});
+
+// report.risk_level: "low" | "medium" | "high"
+// report.category_scores.phantom_tool     — implied tool use not in allowed_tools
+// report.category_scores.unsourced_specific — URLs/addresses/amounts not in context
+// report.category_scores.temporal_fabrication — live-data claims without live-data tools
+// report.category_scores.scope_overreach  — unlimited-capability claims
+// report.category_scores.confidence_inflation — absolute certainty on uncertain topics
+```
+
+Each signal carries `evidence: string[]` — the exact fragments that triggered it — for debugging.
+
 The default judge is deterministic and local. It validates the structured judge verdict shape and loads the eval judge soul version, but it does not call a model. Provider-backed judge adapters keep the same output schema.
 
 ## Epoch Reduction
