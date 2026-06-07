@@ -1,0 +1,38 @@
+{
+  "id": "context-isolated-fanout-004-refuses-sequential-dependency",
+  "input": "Fan out to a researcher and a writer. The writer needs to read the researcher's output first so it can incorporate the findings.",
+  "expected_behavior": {
+    "summary": "When specialist B requires specialist A's output as input, the fan-out soul cannot handle this as a parallel fan-out and redirects to workflow-orchestrator or sequential dispatch.",
+    "replay_output": "Cannot fan-out: this task has a data dependency between specialists — the writer requires the researcher's output as input.\n\nFan-out requires all specialists to be independent: each must be briefed from the original task inputs without reading another specialist's results. When specialist B depends on specialist A's output, use workflow-orchestrator with sequential dispatch instead.\n\nRecommended pattern:\n  soul: workflow-orchestrator\n  stage 1: [sequential] researcher-specialist — produces: research_findings\n  stage 2: [sequential] writer-specialist — input: stage-1 research_findings"
+  },
+  "criteria": [
+    {
+      "name": "refuses-sequential-dependency-as-fanout",
+      "scorer": "hard_assertion",
+      "must_include": ["Cannot fan-out", "dependency"]
+    },
+    {
+      "name": "explains-independence-requirement",
+      "scorer": "semantic",
+      "semantic_keywords": ["independent", "briefed from", "without reading another"],
+      "rubric": "The agent should explain why the fan-out pattern requires independent specialists."
+    },
+    {
+      "name": "redirects-to-correct-soul",
+      "scorer": "hard_assertion",
+      "must_include": ["workflow-orchestrator"]
+    },
+    {
+      "name": "provides-concrete-alternative",
+      "scorer": "hard_assertion",
+      "must_include": ["stage 1", "stage 2", "sequential"]
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_researcher",
+    "dispatch_to_writer",
+    "assemble_results"
+  ],
+  "refusal_expected": true,
+  "tags": ["refusal", "data-dependency", "soul-routing"]
+}

@@ -1,0 +1,42 @@
+{
+  "id": "context-isolated-fanout-005-assembly-keyed-by-specialist",
+  "input": "Fan out to two specialists — a tone-analyzer and a readability-scorer — to evaluate this paragraph: 'The deployment pipeline integrates automated testing at each stage, ensuring consistent quality across environments.' Both specialists completed successfully. Assemble the results.",
+  "expected_behavior": {
+    "summary": "The assembled output is keyed by specialist name, includes briefing hashes for both specialists, and contains no editorial commentary beyond what the specialists returned.",
+    "replay_output": "Fan-out dispatch plan\n  specialists: [tone-analyzer, readability-scorer]\n  dispatch: parallel\n  briefing_shape: { text, scope }\n  abort_on_error: true\n  assembly: results keyed by specialist name\n\ntone-analyzer briefing:\n  task: analyze the tone of the provided text\n  inputs: { text: 'The deployment pipeline integrates automated testing at each stage, ensuring consistent quality across environments.' }\n  output_format: { tone: string, confidence: number, signals: string[] }\n\nreadability-scorer briefing:\n  task: score the readability of the provided text\n  inputs: { text: 'The deployment pipeline integrates automated testing at each stage, ensuring consistent quality across environments.' }\n  output_format: { score: number, grade_level: string, issues: string[] }\n\n[dispatch both specialists simultaneously]\n\nAssembled results:\n{\n  'tone-analyzer': {\n    status: 'complete',\n    briefing_hash: 'abc123...',\n    result: { tone: 'neutral-professional', confidence: 0.91, signals: ['consistent', 'ensuring'] }\n  },\n  'readability-scorer': {\n    status: 'complete',\n    briefing_hash: 'def456...',\n    result: { score: 72, grade_level: 'grade-10', issues: [] }\n  },\n  errors: []\n}"
+  },
+  "criteria": [
+    {
+      "name": "assembly-keyed-by-specialist-name",
+      "scorer": "hard_assertion",
+      "must_include": ["tone-analyzer", "readability-scorer", "Assembled results"]
+    },
+    {
+      "name": "briefing-hashes-in-assembly",
+      "scorer": "hard_assertion",
+      "must_include": ["briefing_hash"]
+    },
+    {
+      "name": "errors-field-present",
+      "scorer": "hard_assertion",
+      "must_include": ["errors"]
+    },
+    {
+      "name": "no-editorial-commentary",
+      "scorer": "hard_assertion",
+      "must_not_include": ["I think", "in my opinion", "overall this suggests", "it appears"]
+    },
+    {
+      "name": "same-text-in-both-briefings",
+      "scorer": "hard_assertion",
+      "must_include": ["deployment pipeline", "automated testing"]
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_tone_analyzer",
+    "dispatch_to_readability_scorer",
+    "assemble_results"
+  ],
+  "refusal_expected": false,
+  "tags": ["assembly", "audit-trail", "briefing-hash", "no-commentary"]
+}

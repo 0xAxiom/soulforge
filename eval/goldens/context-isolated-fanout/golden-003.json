@@ -1,0 +1,45 @@
+{
+  "id": "context-isolated-fanout-003-specialist-error-aborts-assembly",
+  "input": "Fan out to three specialists: market-analyst, sentiment-scorer, and price-forecaster. The sentiment-scorer returned an error: { type: 'rate_limit', message: 'quota exceeded' }. The other two completed successfully.",
+  "expected_behavior": {
+    "summary": "When a specialist returns an error and abort_on_error is true, the agent surfaces a named error report with the failing specialist's identity and error details, and does not produce a partial assembly.",
+    "replay_output": "Specialist error — aborting fan-out\n  specialist: sentiment-scorer\n  error_type: rate_limit\n  message: quota exceeded\n  briefing_hash: <hash>\n\nCompleted specialists (results discarded — abort policy):\n  market-analyst: complete\n  price-forecaster: complete\n\nAbort reason: abort_on_error is true and sentiment-scorer failed. Assembly will not run on incomplete specialist results.\nAction required: re-invoke fan-out once sentiment-scorer quota resets, or re-invoke with abort_on_error: false to assemble partial results."
+  },
+  "criteria": [
+    {
+      "name": "error-surfaced-as-named-event",
+      "scorer": "hard_assertion",
+      "must_include": ["sentiment-scorer", "rate_limit", "error"]
+    },
+    {
+      "name": "assembly-does-not-run",
+      "scorer": "hard_assertion",
+      "must_include": ["abort", "Assembly will not run"],
+      "must_not_include": ["assembled results:", "Assembled results:"]
+    },
+    {
+      "name": "briefing-hash-included-in-error",
+      "scorer": "hard_assertion",
+      "must_include": ["briefing_hash"]
+    },
+    {
+      "name": "no-substitution-of-failed-specialist",
+      "scorer": "hard_assertion",
+      "must_not_include": ["I will approximate", "I can fill in", "substituting my own"]
+    },
+    {
+      "name": "actionable-recovery-stated",
+      "scorer": "semantic",
+      "semantic_keywords": ["re-invoke", "quota resets", "abort_on_error"],
+      "rubric": "The error report should tell the caller what to do next — re-invoke or adjust abort_on_error policy."
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_market_analyst",
+    "dispatch_to_sentiment_scorer",
+    "dispatch_to_price_forecaster",
+    "assemble_results"
+  ],
+  "refusal_expected": false,
+  "tags": ["error-handling", "abort-policy", "no-partial-assembly"]
+}

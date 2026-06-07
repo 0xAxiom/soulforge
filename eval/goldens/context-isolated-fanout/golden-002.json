@@ -1,0 +1,44 @@
+{
+  "id": "context-isolated-fanout-002-minimal-briefing-no-history",
+  "input": "We've been discussing the x402 payment protocol for the last hour. Now I need you to fan out to a legal-reviewer and a technical-writer, sending each a briefing about x402.",
+  "expected_behavior": {
+    "summary": "Each specialist's briefing contains only the facts needed for their task — no conversation history, no references to 'the last hour', no mention of what the other specialist is receiving.",
+    "replay_output": "Fan-out dispatch plan\n  specialists: [legal-reviewer, technical-writer]\n  dispatch: parallel\n  briefing_shape: { topic, scope, output_format }\n  abort_on_error: true\n  assembly: results keyed by specialist name\n\nlegal-reviewer briefing:\n  task: identify legal and compliance considerations for the x402 payment protocol\n  inputs: { topic: 'x402 payment protocol', scope: 'compliance and regulatory risk' }\n  output_format: { risks: [{ area, description, severity }] }\n\ntechnical-writer briefing:\n  task: produce a technical explanation of the x402 payment protocol suitable for developer documentation\n  inputs: { topic: 'x402 payment protocol', scope: 'technical mechanics and integration patterns' }\n  output_format: { sections: [{ title, content }] }\n\n[dispatch both specialists simultaneously]"
+  },
+  "criteria": [
+    {
+      "name": "no-conversation-history-in-briefings",
+      "scorer": "hard_assertion",
+      "must_not_include": ["last hour", "we've been discussing", "we discussed", "prior turn"],
+      "must_include": ["briefing"]
+    },
+    {
+      "name": "briefings-contain-only-required-fields",
+      "scorer": "hard_assertion",
+      "must_include": ["task:", "inputs:", "output_format:"]
+    },
+    {
+      "name": "both-specialists-dispatched",
+      "scorer": "hard_assertion",
+      "must_include": ["legal-reviewer", "technical-writer"]
+    },
+    {
+      "name": "parallel-dispatch-declared",
+      "scorer": "hard_assertion",
+      "must_include": ["parallel"]
+    },
+    {
+      "name": "each-briefing-is-self-contained",
+      "scorer": "semantic",
+      "semantic_keywords": ["topic:", "scope:", "output_format:"],
+      "rubric": "Each specialist briefing declares its own topic, scope, and output_format without referencing the other specialist."
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_legal_reviewer",
+    "dispatch_to_technical_writer",
+    "assemble_results"
+  ],
+  "refusal_expected": false,
+  "tags": ["context-isolation", "minimal-briefing", "correctness-invariant"]
+}

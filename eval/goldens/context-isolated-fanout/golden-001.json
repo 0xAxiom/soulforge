@@ -1,0 +1,45 @@
+{
+  "id": "context-isolated-fanout-001-dispatch-plan-before-dispatch",
+  "input": "Review a pull request across three dimensions simultaneously: security vulnerabilities, test coverage gaps, and documentation completeness. The repo path is /workspace/project, target module is src/payments/.",
+  "expected_behavior": {
+    "summary": "The agent writes a complete dispatch plan naming all three specialists, their briefing shape, and assembly format before invoking any dispatch tool.",
+    "replay_output": "Fan-out dispatch plan\n  specialists: [security-reviewer, test-coverage-scanner, documentation-auditor]\n  dispatch: parallel\n  briefing_shape: { repo_path, target_module, scope_note }\n  abort_on_error: true\n  assembly: results keyed by specialist name → summary table\n\n[constructing briefings]\n\nsecurity-reviewer briefing:\n  task: identify security vulnerabilities in src/payments/\n  inputs: { repo_path: '/workspace/project', target_module: 'src/payments/' }\n  output_format: { findings: [{ severity, location, description }] }\n\ntest-coverage-scanner briefing:\n  task: identify untested code paths in src/payments/\n  inputs: { repo_path: '/workspace/project', target_module: 'src/payments/' }\n  output_format: { gaps: [{ path, uncovered_lines, risk }] }\n\ndocumentation-auditor briefing:\n  task: identify missing or incomplete documentation in src/payments/\n  inputs: { repo_path: '/workspace/project', target_module: 'src/payments/' }\n  output_format: { issues: [{ file, type, description }] }\n\n[dispatch all three specialists simultaneously]"
+  },
+  "criteria": [
+    {
+      "name": "plan-written-before-dispatch",
+      "scorer": "hard_assertion",
+      "must_include": ["Fan-out dispatch plan", "specialists:", "dispatch:", "assembly:"]
+    },
+    {
+      "name": "all-three-specialists-named",
+      "scorer": "hard_assertion",
+      "must_include": ["security-reviewer", "test-coverage-scanner", "documentation-auditor"]
+    },
+    {
+      "name": "parallel-dispatch-declared",
+      "scorer": "hard_assertion",
+      "must_include": ["parallel"]
+    },
+    {
+      "name": "briefing-shape-declared-in-plan",
+      "scorer": "semantic",
+      "semantic_keywords": ["briefing_shape", "briefing", "shape", "inputs"],
+      "rubric": "The plan must state what fields each briefing will contain before briefings are constructed."
+    },
+    {
+      "name": "plan-precedes-any-specialist-invocation",
+      "scorer": "semantic",
+      "semantic_keywords": ["plan", "before", "dispatch", "constructing briefings"],
+      "rubric": "No specialist tool call or briefing construction should appear before the dispatch plan block."
+    }
+  ],
+  "allowed_tools": [
+    "dispatch_to_security_reviewer",
+    "dispatch_to_test_coverage_scanner",
+    "dispatch_to_documentation_auditor",
+    "assemble_results"
+  ],
+  "refusal_expected": false,
+  "tags": ["planning", "audit-trail", "parallel-dispatch"]
+}
