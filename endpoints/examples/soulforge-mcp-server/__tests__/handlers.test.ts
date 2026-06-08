@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { tmpdir } from "node:os";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { soulState, soulIntro, listSouls } from "../handlers/soul.js";
 import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
+import { obsReport } from "../handlers/observability.js";
 
 // ── soul handlers ─────────────────────────────────────────────────────────────
 
@@ -103,5 +104,63 @@ describe("memory handlers", () => {
         new Date(records[1]!.created_at).getTime()
       );
     }
+  });
+});
+
+// ── observability handlers ────────────────────────────────────────────────────
+
+describe("obs_report handler", () => {
+  const obsDir = join(tmpdir(), `soulforge-obs-test-${Date.now()}`);
+
+  beforeAll(() => {
+    mkdirSync(obsDir, { recursive: true });
+    process.env["SOULFORGE_OBS_DIR"] = obsDir;
+  });
+
+  it("returns empty report for missing file", () => {
+    const result = obsReport({ date: "1970-01-01" });
+    expect(result.event_count).toBe(0);
+    expect(result.report.event_counts.total).toBe(0);
+    expect(result.filtered_by_trace).toBe(false);
+  });
+
+  it("returns structured report from a JSONL file", () => {
+    const events = [
+      { trace_id: "t1", kind: "latency", name: "tool-a", ok: true, at: new Date().toISOString(), duration_ms: 120 },
+      { trace_id: "t1", kind: "cost", name: "llm-call", ok: true, at: new Date().toISOString(), cost_usd: 0.001 },
+      { trace_id: "t2", kind: "error", name: "tool-b", ok: false, at: new Date().toISOString(), error: { error_class: "TimeoutError", message: "timed out" } },
+    ];
+    const filePath = join(obsDir, "2026-06-08.jsonl");
+    writeFileSync(filePath, events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+
+    const result = obsReport({ file_path: filePath });
+    expect(result.event_count).toBe(3);
+    expect(result.report.event_counts.total).toBe(3);
+    expect(result.report.cost.event_count).toBe(1);
+    expect(result.report.cost.total_usd).toBeCloseTo(0.001);
+    expect(result.report.latency.count).toBe(1);
+    expect(result.report.latency.p50_ms).toBe(120);
+  });
+
+  it("filters by trace_id", () => {
+    const events = [
+      { trace_id: "trace-A", kind: "latency", name: "step-1", ok: true, at: new Date().toISOString(), duration_ms: 50 },
+      { trace_id: "trace-B", kind: "latency", name: "step-2", ok: true, at: new Date().toISOString(), duration_ms: 200 },
+    ];
+    const filePath = join(obsDir, "trace-filter-test.jsonl");
+    writeFileSync(filePath, events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+
+    const result = obsReport({ file_path: filePath, trace_id: "trace-A" });
+    expect(result.event_count).toBe(1);
+    expect(result.filtered_by_trace).toBe(true);
+    expect(result.report.latency.p50_ms).toBe(50);
+  });
+
+  it("uses date param to select daily file", () => {
+    const filePath = join(obsDir, "2026-01-01.jsonl");
+    writeFileSync(filePath, JSON.stringify({ trace_id: "t", kind: "latency", name: "x", ok: true, at: "2026-01-01T00:00:00.000Z", duration_ms: 10 }) + "\n");
+
+    const result = obsReport({ date: "2026-01-01" });
+    expect(result.event_count).toBe(1);
   });
 });

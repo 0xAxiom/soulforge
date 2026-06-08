@@ -18,6 +18,7 @@ import { memoryRecall, memoryWrite, recentMemory } from "./handlers/memory.js";
 import { evalRun } from "./handlers/eval.js";
 import { stateSchemaValidate } from "./handlers/state-schema.js";
 import { workflowValidate } from "./handlers/workflow.js";
+import { obsReport } from "./handlers/observability.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -136,6 +137,24 @@ server.tool(
   async ({ pipeline_id, steps }) => {
     try {
       const result = workflowValidate({ pipeline_id, steps });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "obs_report",
+  "Reads a SoulForge JSONL observability file and returns a structured session report: event counts, cost (USD + USDC), latency percentiles, error groups, and active soul versions. Defaults to today's daily file under ~/.soulforge/obs/.",
+  {
+    file_path: z.string().optional().describe("Absolute path to a JSONL observation file. Overrides date."),
+    date: z.string().optional().describe("ISO date (YYYY-MM-DD) — selects the daily file for that date. Default: today."),
+    trace_id: z.string().optional().describe("Filter report to a single trace ID."),
+  },
+  async ({ file_path, date, trace_id }) => {
+    try {
+      const result = obsReport({ file_path, date, trace_id });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };

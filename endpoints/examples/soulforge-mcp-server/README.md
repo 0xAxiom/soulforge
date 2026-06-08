@@ -14,6 +14,9 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `memory_recall` | Semantic recall from the agent's long-term memory |
 | Tool | `memory_write` | Write a record to long-term memory |
 | Tool | `eval_run` | Run goldens against a soul, return scores |
+| Tool | `state_schema_validate` | Validate runtime state against a soul's declared `state_schema` |
+| Tool | `workflow_validate` | Build-time structural validation of a workflow pipeline |
+| Tool | `obs_report` | Read a JSONL observability file, return cost/latency/error summary |
 | Resource | `soulforge://souls/{name}` | Raw soul markdown by filename |
 | Resource | `soulforge://memory/recent?limit=N` | Most recent N memory records |
 | Prompt | `soulforge_intro` | ≤200-word plain-text agent introduction |
@@ -50,6 +53,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 |----------|---------|---------|
 | `SOULFORGE_MEMORY_DIR` | `~/.soulforge/mcp` | Where SQLite memory files are stored |
 | `SOULFORGE_ALLOWED_CALLERS` | *(empty — open writes)* | Comma-separated list of caller IDs allowed to call `memory_write`. Empty = open. |
+| `SOULFORGE_OBS_DIR` | `~/.soulforge/obs` | Where JSONL observability files are read by `obs_report`. |
 
 ---
 
@@ -74,12 +78,15 @@ npm run typecheck
 
 ```
 soulforge-mcp-server/
-├── README.md            ← this file
-├── server.ts            ← MCP server entrypoint (≤150 lines)
+├── README.md               ← this file
+├── server.ts               ← MCP server entrypoint
 ├── handlers/
-│   ├── soul.ts          ← soul_state, soulIntro, rawSoul, listSouls
-│   ├── memory.ts        ← memory_recall, memory_write, recentMemory
-│   └── eval.ts          ← eval_run
+│   ├── soul.ts             ← soul_state, soulIntro, rawSoul, listSouls
+│   ├── memory.ts           ← memory_recall, memory_write, recentMemory
+│   ├── eval.ts             ← eval_run
+│   ├── state-schema.ts     ← state_schema_validate
+│   ├── workflow.ts         ← workflow_validate
+│   └── observability.ts    ← obs_report
 └── __tests__/
-    └── handlers.test.ts ← unit tests for all handlers
+    └── handlers.test.ts    ← unit tests for all handlers
 ```
