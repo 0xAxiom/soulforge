@@ -1,0 +1,101 @@
+import type { JsonObject } from "../../../observability/src/types.js";
+
+// ─── Config ───────────────────────────────────────────────────────────────────
+
+/**
+ * Configuration for an ExecutionFilter instance.
+ * All fields are optional — configure only the checks you need.
+ */
+export interface FilterConfig {
+  /** Maximum cumulative cost (USD) across all tool calls in a session. */
+  readonly spendingCapUsd?: number | undefined;
+  /** Allowed domains for tools that accept a URL input. */
+  readonly domainAllowlist?: readonly string[] | undefined;
+  /** Regex pattern strings to detect PII (email, phone, SSN, etc.). */
+  readonly piiPatterns?: readonly string[] | undefined;
+  /**
+   * Tools that are NOT authorized to receive PII in their inputs.
+   * If PII is detected in a non-authorized tool's input, the call is blocked.
+   */
+  readonly piiUnauthorizedTools?: readonly string[] | undefined;
+  /** Per-tool call limits for the session. key = tool name, value = max calls. */
+  readonly maxCallsPerTool?: Readonly<Record<string, number>> | undefined;
+}
+
+// ─── Session state ────────────────────────────────────────────────────────────
+
+export interface RateLimitState {
+  callCountPerTool: Record<string, number>;
+  totalCostUsd: number;
+}
+
+// ─── Call context ─────────────────────────────────────────────────────────────
+
+export interface FilterCallContext {
+  readonly sessionId?: string | undefined;
+  readonly turnId?: string | undefined;
+  readonly callerSoul?: string | undefined;
+}
+
+// ─── before_tool_call ─────────────────────────────────────────────────────────
+
+export interface BeforeToolCallInput {
+  readonly traceId: string;
+  readonly soulVersion?: string | undefined;
+  readonly toolName: string;
+  readonly toolInputs: JsonObject;
+  /** Estimated cost of this call in USD (for spending cap checks). */
+  readonly estimatedCostUsd?: number | undefined;
+  readonly callContext?: FilterCallContext | undefined;
+}
+
+export type FilterBeforeResult =
+  | { readonly ok: true; readonly blocked: false; readonly checksRun: string[] }
+  | {
+      readonly ok: false;
+      readonly blocked: true;
+      readonly reasonCategory: string;
+      readonly checksRun: string[];
+    };
+
+// ─── after_tool_call ──────────────────────────────────────────────────────────
+
+export interface AfterToolCallInput {
+  readonly traceId: string;
+  readonly soulVersion?: string | undefined;
+  readonly toolName: string;
+  readonly toolInputs: JsonObject;
+  readonly toolOutput: unknown;
+  readonly durationMs: number;
+  readonly costUsd?: number | undefined;
+  readonly error?: string | null | undefined;
+  readonly callContext?: FilterCallContext | undefined;
+}
+
+export interface FilterAfterResult {
+  readonly ok: true;
+  readonly piiDetected: boolean;
+  readonly schemaValid: boolean | undefined;
+  readonly costUsd?: number | undefined;
+  readonly durationMs: number;
+}
+
+// ─── Internal event (emitted to obs sink) ────────────────────────────────────
+
+export interface FilterEvent {
+  readonly trace_id: string;
+  readonly session_id?: string | undefined;
+  readonly turn_id?: string | undefined;
+  readonly kind: "filter";
+  readonly name: "before_tool_call" | "after_tool_call";
+  readonly ok: boolean;
+  readonly at: string;
+  readonly duration_ms?: number | undefined;
+  readonly cost_usd?: number | undefined;
+  readonly tool?: string | undefined;
+  readonly blocked: boolean;
+  readonly checks_run: string[];
+  readonly reason_category?: string | undefined;
+  readonly pii_detected?: boolean | undefined;
+  readonly schema_valid?: boolean | undefined;
+}
