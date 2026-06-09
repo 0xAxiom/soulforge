@@ -17,3 +17,11 @@ export type {
 export { JsonlMemoryTelemetrySink, NoopMemoryTelemetrySink } from "./telemetry.js";
 export type { MemoryTelemetryEvent, MemoryTelemetrySink } from "./telemetry.js";
 export type { Clock, JsonObject, JsonPrimitive, JsonValue, MemoryRecordProvenance } from "./types.js";
+export { SessionStore } from "./session-store.js";
+export type {
+  ListSessionsInput,
+  SaveSessionInput,
+  SessionRecord,
+  SessionTranscriptRole,
+  SessionTranscriptTurn
+} from "./session-store.js";

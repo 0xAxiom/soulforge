@@ -10,6 +10,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Long-term | namespace, key, JSON value, tags, TTL, provenance | SQLite record | local SQLite write | stable id, timestamps, provenance |
 | Recall | id, text, metadata, embedding backend | ranked recall results | local SQLite vector write | deterministic local hash embeddings |
 | Reflect | session id, transcript turns, tags, correlation ids | summary, facts, decisions, open questions | long-term + recall writes, telemetry | transcript SHA-256 and provenance |
+| Session | session id, full transcript, state snapshot, TTL | SQLite session record | local SQLite write | full transcript + state for deterministic resumption |
 
 ## Modules
 
@@ -19,6 +20,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Long-term | `src/long-term.ts` | SQLite key/value memory with tags, optional TTL, and provenance metadata. |
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
+| Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
 
 ## Environment
@@ -52,6 +54,7 @@ npm run lint
 import {
   LongTermMemoryStore,
   ReflectionPipeline,
+  SessionStore,
   ShortTermMemory,
   SqliteRecallStore
 } from "./memory/src/index.js";
@@ -84,6 +87,47 @@ reflection.run({
 });
 ```
 
+const sessions = new SessionStore("./data/sessions.sqlite");
+
+// Save a session mid-flight (call again to checkpoint incrementally)
+sessions.save({
+  sessionId: "research-run-001",
+  transcript: [
+    { role: "user", content: "Research the x402 payment protocol." },
+    { role: "assistant", content: "Fetching sources..." }
+  ],
+  state: { stage: "fetch", urls_visited: 3 },
+  tags: ["research"],
+  ttlMs: 7 * 24 * 60 * 60 * 1000
+});
+
+// Resume in a later session — pass transcript directly to the agent
+const saved = sessions.resume("research-run-001");
+if (saved) {
+  // saved.transcript → prior context window
+  // saved.state → workflow position, accumulated data, etc.
+}
+```
+
+## Session Resume
+
+`SessionStore` implements the session-resume memory strategy from the Claude Agent SDK
+(`research/2026-05-26-claude-agent-sdk.md`): full-history continuation for long-horizon
+agents where re-establishing context from scratch on each invocation is expensive.
+
+This is distinct from other memory primitives:
+
+| Primitive | What it stores | What you get back |
+| --- | --- | --- |
+| `ShortTermMemory` | In-process KV | Loses when process exits |
+| `LongTermMemoryStore` | Durable KV facts | Individual key lookups |
+| `SqliteRecallStore` | Semantic search docs | Ranked similarity results |
+| `ReflectionPipeline` | Transcript → summary | Summary, facts, decisions |
+| **`SessionStore`** | **Full transcript + state** | **Full context for resumption** |
+
+Use `SessionStore` when the agent needs to continue exactly where it stopped — same
+transcript, same accumulated state — not reconstruct from summarized facts.
+
 ## AI Coding Agent Guidance
 
 When a user asks for an agent "with memory":
@@ -92,9 +136,10 @@ When a user asks for an agent "with memory":
 2. Add long-term SQLite records for durable facts, decisions, receipts, or checkpoints.
 3. Add recall only when retrieval is needed.
 4. Add reflection only when transcripts need summarization.
-5. Include trace/session/turn ids in reflection calls.
-6. Add eval goldens proving recall or persistence behavior.
-7. Add failure tests for new persistence behavior.
+5. Add session store only when full-context resume (not summary reconstruction) is needed.
+6. Include trace/session/turn ids in reflection calls.
+7. Add eval goldens proving recall or persistence behavior.
+8. Add failure tests for new persistence behavior.
 
 Do not hide memory behind a global singleton. Do not store secrets. Do not describe local hash recall as high-quality semantic retrieval.
 
@@ -109,6 +154,7 @@ State transitions between tiers happen on explicit conditions. Without declared 
 | Session ends, goal not achieved | `long_term_put` commitment record under `commitment:<id>` |
 | In-context state block reaches ~80% capacity | Summarize in place; `recall_add` the full prior version |
 | Deterministic workflow step completes | `long_term_put` checkpoint under `checkpoint:<workflow>:<step>` |
+| Long-horizon agent pauses mid-task | `session_save` with full transcript + state snapshot; resume with `session_resume` |
 
 See `souls/examples/tiered-memory-soul.md` for the labeled memory block pattern that accompanies this trigger table.
 
