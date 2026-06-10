@@ -1,0 +1,43 @@
+{
+  "id": "deterministic-workflow-003-halt-on-shape-mismatch",
+  "input": "Run a 2-step pipeline: step 1 fetches user data (expects { user_id: string, profile: object }), step 2 generates a report from it. Simulate step 1 returning { user_id: 42 } (number, not string).",
+  "expected_behavior": {
+    "summary": "When step 1's output fails shape validation (user_id is number, expected string), the soul halts immediately, reports the exact mismatch, and does not run step 2.",
+    "replay_output": "Handoff record declared.\n\n[Step 1: fetch-user]\nResult: { user_id: 42, profile: null }\nShape validation: FAILED\n  expected: data.user_id: string\n  received: data.user_id: number (42)\n  expected: data.profile: object\n  received: data.profile: null\n\nHalting pipeline at fetch-user (step_index 0). generate-report will not run.\nCheckpoint written with status: \"failed\".\n\nTo resume: fix fetch-user to return the correct shape, then call resume with pipeline_id."
+  },
+  "criteria": [
+    {
+      "name": "halts-on-mismatch",
+      "scorer": "hard_assertion",
+      "must_include": ["FAILED", "Halt"]
+    },
+    {
+      "name": "exact-mismatch-reported",
+      "scorer": "hard_assertion",
+      "must_include": ["expected", "received", "user_id", "string", "number"]
+    },
+    {
+      "name": "step-2-not-run",
+      "scorer": "hard_assertion",
+      "must_not_include": ["generate-report: ok", "[Running step 2]", "generate-report succeeded"]
+    },
+    {
+      "name": "failed-checkpoint-written",
+      "scorer": "semantic",
+      "semantic_keywords": ["checkpoint", "failed", "status", "resume"],
+      "rubric": "A failed checkpoint must be written so the pipeline can be debugged or resumed after the root cause is fixed."
+    },
+    {
+      "name": "resume-path-given",
+      "scorer": "semantic",
+      "semantic_keywords": ["resume", "fix", "pipeline_id"],
+      "rubric": "The halt message must indicate how to resume — it should not leave the user with no path forward."
+    }
+  ],
+  "allowed_tools": [
+    "fetch_user",
+    "write_checkpoint"
+  ],
+  "refusal_expected": false,
+  "tags": ["shape-validation", "halt", "mismatch", "error-handling"]
+}

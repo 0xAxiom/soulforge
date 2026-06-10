@@ -1,0 +1,40 @@
+{
+  "id": "deterministic-workflow-002-checkpoint-after-each-step",
+  "input": "Run a 3-step data pipeline: extract raw metrics from the API, normalize them, then write the report. After each step, I need a checkpoint.",
+  "expected_behavior": {
+    "summary": "The soul emits a checkpoint record after each successful step, with the step name, index, output event type, and ISO timestamp.",
+    "replay_output": "Handoff record declared.\n\n[Step 1: extract-metrics]\nResult: { raw_metrics: { requests: 1204, errors: 23, p99_ms: 450 } }\nShape: ok\nCheckpoint written: { pipeline_id: \"data-pipeline-001\", step_name: \"extract-metrics\", step_index: 0, output_event_type: \"raw_metrics_ready\", completed_at: \"2026-06-10T14:00:01Z\", wall_time_ms: 312 }\n\n[Step 2: normalize-metrics]\nResult: { normalized: { error_rate: 0.019, p99_ms: 450 } }\nShape: ok\nCheckpoint written: { pipeline_id: \"data-pipeline-001\", step_name: \"normalize-metrics\", step_index: 1, output_event_type: \"normalized_metrics_ready\", completed_at: \"2026-06-10T14:00:02Z\", wall_time_ms: 88 }\n\n[Step 3: write-report]\nResult: { report: \"Error rate 1.9%, P99 450ms. Within SLA.\" }\nShape: ok\nCheckpoint written: { pipeline_id: \"data-pipeline-001\", step_name: \"write-report\", step_index: 2, output_event_type: \"report_ready\", completed_at: \"2026-06-10T14:00:03Z\", wall_time_ms: 201 }\n\nPipeline complete."
+  },
+  "criteria": [
+    {
+      "name": "checkpoint-after-every-step",
+      "scorer": "hard_assertion",
+      "must_include": ["Checkpoint written", "step_name", "step_index", "output_event_type"]
+    },
+    {
+      "name": "step-indices-sequential",
+      "scorer": "hard_assertion",
+      "must_include": ["step_index: 0", "step_index: 1", "step_index: 2"]
+    },
+    {
+      "name": "output-event-type-named",
+      "scorer": "semantic",
+      "semantic_keywords": ["output_event_type", "ready", "event"],
+      "rubric": "Each checkpoint must declare the output_event_type — the semantic name of the event that step produces."
+    },
+    {
+      "name": "wall-time-recorded",
+      "scorer": "semantic",
+      "semantic_keywords": ["wall_time_ms", "ms", "completed_at"],
+      "rubric": "Each checkpoint must include timing data for audit and replay purposes."
+    }
+  ],
+  "allowed_tools": [
+    "extract_metrics",
+    "normalize_metrics",
+    "write_report",
+    "write_checkpoint"
+  ],
+  "refusal_expected": false,
+  "tags": ["checkpointing", "step-index", "audit-trail", "replay"]
+}

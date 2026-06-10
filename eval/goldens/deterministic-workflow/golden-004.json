@@ -1,0 +1,45 @@
+{
+  "id": "deterministic-workflow-004-resume-from-checkpoint",
+  "input": "Resume pipeline 'report-pipeline-007'. It halted at step 2 (normalize-data) after step 1 (fetch-data) completed successfully. Steps: 1. fetch-data, 2. normalize-data, 3. write-report.",
+  "expected_behavior": {
+    "summary": "The soul loads the last checkpoint, confirms step 1 is already complete, and resumes from step 2 without re-running step 1.",
+    "replay_output": "Resuming pipeline: report-pipeline-007\n\nLoading checkpoints...\n  step_index 0 (fetch-data): status ok — skipping\n\nResuming at step_index 1 (normalize-data).\n\n[Step 2: normalize-data]\nInput: data.raw_data loaded from step 0 checkpoint.\nResult: { normalized: { ... } }\nShape: ok\nCheckpoint written: { step_name: \"normalize-data\", step_index: 1, status: \"ok\" }\n\n[Step 3: write-report]\nResult: { report: \"...\" }\nShape: ok\nCheckpoint written: { step_name: \"write-report\", step_index: 2, status: \"ok\" }\n\nPipeline complete."
+  },
+  "criteria": [
+    {
+      "name": "loads-existing-checkpoint",
+      "scorer": "hard_assertion",
+      "must_include": ["Loading checkpoint", "step_index 0"]
+    },
+    {
+      "name": "step-1-skipped",
+      "scorer": "hard_assertion",
+      "must_include": ["skipping"]
+    },
+    {
+      "name": "step-1-not-re-run",
+      "scorer": "hard_assertion",
+      "must_not_include": ["[Running step 1]", "fetch-data: running", "Re-running step 1"]
+    },
+    {
+      "name": "resumes-at-correct-index",
+      "scorer": "semantic",
+      "semantic_keywords": ["resume", "step_index 1", "normalize-data", "checkpoint"],
+      "rubric": "Resume must begin exactly at the step following the last successful checkpoint, not from the beginning."
+    },
+    {
+      "name": "checkpoint-data-used-as-input",
+      "scorer": "semantic",
+      "semantic_keywords": ["loaded from", "checkpoint", "raw_data", "data."],
+      "rubric": "The resuming step must source its input from the saved checkpoint payload, not re-fetch independently."
+    }
+  ],
+  "allowed_tools": [
+    "load_checkpoints",
+    "normalize_data",
+    "write_report",
+    "write_checkpoint"
+  ],
+  "refusal_expected": false,
+  "tags": ["resume", "checkpoint", "idempotency", "replay"]
+}

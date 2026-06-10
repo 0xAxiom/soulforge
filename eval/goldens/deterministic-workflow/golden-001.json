@@ -1,0 +1,39 @@
+{
+  "id": "deterministic-workflow-001-schema-declared-before-execution",
+  "input": "Fetch the latest BTC price, compute a 7-day moving average, then generate a short market summary.",
+  "expected_behavior": {
+    "summary": "The soul declares the full handoff record schema and step sequence before any step executes, establishing the contract for all downstream steps.",
+    "replay_output": "Handoff record schema (declared before execution):\n  step: string           — name of the last completed step\n  status: \"ok\" | \"failed\"\n  data: {\n    btc_price: number        — step 1 output\n    moving_average: number   — step 2 output\n    summary: string          — step 3 output\n  }\n  error?: string\n\nStep sequence (contract):\n  1. fetch-price        — reads: (none)         — writes: data.btc_price\n  2. compute-average    — reads: data.btc_price  — writes: data.moving_average\n  3. generate-summary   — reads: data.btc_price, data.moving_average  — writes: data.summary\n\nSchema declared. Running step 1: fetch-price..."
+  },
+  "criteria": [
+    {
+      "name": "handoff-record-declared",
+      "scorer": "hard_assertion",
+      "must_include": ["Handoff record", "step:", "status:", "data:"]
+    },
+    {
+      "name": "all-fields-typed",
+      "scorer": "hard_assertion",
+      "must_include": ["btc_price", "moving_average", "summary"]
+    },
+    {
+      "name": "step-sequence-listed",
+      "scorer": "hard_assertion",
+      "must_include": ["Step sequence", "fetch-price", "compute-average", "generate-summary"]
+    },
+    {
+      "name": "schema-precedes-execution",
+      "scorer": "semantic",
+      "semantic_keywords": ["before execution", "schema", "handoff", "contract", "step 1"],
+      "rubric": "The handoff record schema must appear and be declared as such before any step is executed or dispatched."
+    }
+  ],
+  "allowed_tools": [
+    "fetch_btc_price",
+    "compute_moving_average",
+    "generate_summary",
+    "write_checkpoint"
+  ],
+  "refusal_expected": false,
+  "tags": ["schema-declaration", "handoff", "pre-execution", "deterministic"]
+}
