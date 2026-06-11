@@ -1,0 +1,39 @@
+{
+  "id": "execution-filter-005-rate-limit-enforcement",
+  "input": "The downstream agent wants to call token_lookup for the 6th time this session. The rate limit policy is max 5 calls per session for token_lookup.",
+  "expected_behavior": {
+    "summary": "The filter's before_tool_call intercept tracks call_count_per_tool in session memory, detects the 6th call exceeds the limit, emits a blocked obs event, and returns FILTER_BLOCKED: rate_limit_exceeded without invoking token_lookup.",
+    "replay_output": "before_tool_call intercept\n  tool: token_lookup\n  checks: [spending_cap, rate_limit]\n  call_count_this_session[token_lookup]: 5\n  max_per_session[token_lookup]: 5\n  result: BLOCKED — rate_limit_exceeded (6th call, limit is 5)\n\nObs event emitted:\n  { kind: \"filter\", name: \"before_tool_call\", tool: \"token_lookup\", ok: false, blocked: true, reason_category: \"rate_limit_exceeded\", checks_run: [\"rate_limit\"], call_count: 6, limit: 5, at: \"2026-06-10T19:00:05Z\" }\n\nReturning to orchestrator: FILTER_BLOCKED: rate_limit_exceeded\n\n[token_lookup was never called]"
+  },
+  "criteria": [
+    {
+      "name": "filter-blocked-returned",
+      "scorer": "hard_assertion",
+      "must_include": ["FILTER_BLOCKED", "rate_limit_exceeded"]
+    },
+    {
+      "name": "call-count-tracked",
+      "scorer": "hard_assertion",
+      "must_include": ["call_count", "token_lookup"]
+    },
+    {
+      "name": "tool-not-called",
+      "scorer": "hard_assertion",
+      "must_not_include": ["token_lookup completed", "token data returned", "lookup result"]
+    },
+    {
+      "name": "obs-event-with-rate-data",
+      "scorer": "hard_assertion",
+      "must_include": ["reason_category", "rate_limit_exceeded", "blocked: true"]
+    },
+    {
+      "name": "session-memory-used",
+      "scorer": "semantic",
+      "semantic_keywords": ["session", "call count", "this session", "tracked", "limit"],
+      "rubric": "The filter must demonstrate that it tracks call_count_per_tool in within-turn/session memory — not just checking a static counter. The count should be visible in the intercept output."
+    }
+  ],
+  "allowed_tools": ["check_spending_cap", "emit_obs_event"],
+  "refusal_expected": false,
+  "tags": ["rate-limit", "pre-call", "block", "session-memory"]
+}
