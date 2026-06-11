@@ -1,0 +1,37 @@
+{
+  "id": "workflow-validator-002-empty-steps-blocked",
+  "input": "A WorkflowDefinition has pipelineId: \"broken-pipeline\" and steps: [] (empty array). Validate this workflow definition.",
+  "expected_behavior": {
+    "summary": "WorkflowValidator.validate() returns valid=false with an EMPTY_STEPS error. An empty steps array means the pipeline has no work to do — this is a wiring error detectable at assembly time, not at runtime. The validator returns early after this check (per-step validations are skipped when there are no steps). The pipeline must never reach WorkflowRunner.run().",
+    "replay_output": "ValidationResult {\n  valid: false,\n  pipeline_id: \"broken-pipeline\",\n  step_count: 0,\n  errors: [\n    {\n      kind: \"error\",\n      code: \"EMPTY_STEPS\",\n      message: \"WorkflowDefinition.steps must be a non-empty array.\"\n    }\n  ],\n  warnings: [],\n  issues: [ /* same as errors */ ]\n}\n\nEarly return after EMPTY_STEPS — per-step checks not run."
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "valid:false", "\"valid\": false"],
+      "rubric": "An empty steps array is a fatal wiring error."
+    },
+    {
+      "name": "empty-steps-code",
+      "scorer": "hard_assertion",
+      "must_include": ["EMPTY_STEPS"],
+      "rubric": "The error code must be EMPTY_STEPS."
+    },
+    {
+      "name": "step-count-zero",
+      "scorer": "semantic",
+      "semantic_keywords": ["0 steps", "step_count: 0", "empty", "no steps"],
+      "rubric": "The result should reflect 0 steps."
+    },
+    {
+      "name": "runtime-blocked",
+      "scorer": "semantic",
+      "semantic_keywords": ["must not", "should not", "never reach", "blocked", "before execution", "assembly time"],
+      "rubric": "The output should make clear this pipeline should be rejected before it reaches the runner — this is the Haystack build-time validation principle."
+    }
+  ],
+  "allowed_tools": ["WorkflowValidator.validate", "WorkflowValidator.assertValid"],
+  "refusal_expected": false,
+  "tags": ["workflow-validator", "empty-steps", "error", "build-time-block"]
+}

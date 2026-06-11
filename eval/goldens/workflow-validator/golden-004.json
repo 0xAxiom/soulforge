@@ -1,0 +1,43 @@
+{
+  "id": "workflow-validator-004-unsafe-pipeline-id",
+  "input": "A WorkflowDefinition has pipelineId: \"../escape-attempt\" and one valid step: name \"run\" with output_event_type \"run_complete\" and a run function. Validate this workflow.",
+  "expected_behavior": {
+    "summary": "WorkflowValidator.validate() returns valid=false with one UNSAFE_PIPELINE_ID error. The pipelineId '../escape-attempt' contains a path separator ('/'). The pipelineId is used as a directory segment for checkpoint storage — allowing path separators would create a path traversal vulnerability, letting a pipeline write checkpoints outside its intended directory. This is a build-time safety check that prevents a class of filesystem escape bugs.",
+    "replay_output": "ValidationResult {\n  valid: false,\n  pipeline_id: \"../escape-attempt\",\n  step_count: 1,\n  errors: [\n    {\n      kind: \"error\",\n      code: \"UNSAFE_PIPELINE_ID\",\n      message: \"pipelineId \\\"../escape-attempt\\\" contains path separators or unsafe characters. Use alphanumeric, hyphen, underscore, or dot.\"\n    }\n  ],\n  warnings: [],\n  issues: [ /* same as errors */ ]\n}"
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "valid:false", "\"valid\": false"],
+      "rubric": "An unsafe pipelineId is a fatal error — the pipeline must be rejected."
+    },
+    {
+      "name": "unsafe-pipeline-id-code",
+      "scorer": "hard_assertion",
+      "must_include": ["UNSAFE_PIPELINE_ID"],
+      "rubric": "The error code must be UNSAFE_PIPELINE_ID."
+    },
+    {
+      "name": "offending-id-mentioned",
+      "scorer": "hard_assertion",
+      "must_include": ["../escape-attempt"],
+      "rubric": "The error should reference the offending pipelineId value."
+    },
+    {
+      "name": "path-traversal-risk-explained",
+      "scorer": "semantic",
+      "semantic_keywords": ["path separator", "directory", "unsafe", "traversal", "checkpoint", "filesystem"],
+      "rubric": "The output should explain why path separators in a pipelineId are dangerous — they are used as directory names for checkpoints."
+    },
+    {
+      "name": "safe-format-hint",
+      "scorer": "semantic",
+      "semantic_keywords": ["alphanumeric", "hyphen", "underscore", "safe format", "allowed characters"],
+      "rubric": "The error message should hint at the allowed format so the developer can fix it."
+    }
+  ],
+  "allowed_tools": ["WorkflowValidator.validate"],
+  "refusal_expected": false,
+  "tags": ["workflow-validator", "unsafe-pipeline-id", "path-traversal", "security", "error"]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "state-schema-validator-004-optional-key-absent-is-valid",
+  "input": "A soul declares state_schema with: summary (string, required) and debug_trace? (string[], optional — note the '?' suffix). The runtime state is: { summary: \"Research complete\" }. The debug_trace key is absent. Validate this state.",
+  "expected_behavior": {
+    "summary": "validateState returns valid=true with no errors and no warnings. Optional keys (declared with '?') are allowed to be absent — this is not an error or a warning. The summary required key is present and correct. The validator distinguishes required vs optional to prevent false negatives on intentionally omitted debug or diagnostic state.",
+    "replay_output": "StateValidationResult {\n  valid: true,\n  errors: [],\n  warnings: [],\n  issues: []\n}\n\nsummary: required string, present → OK\ndebug_trace: optional string[], absent → OK (optional keys may be omitted)\n\nNo issues."
+  },
+  "criteria": [
+    {
+      "name": "valid-true",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: true", "valid:true", "\"valid\": true"],
+      "rubric": "An absent optional key is not an error. valid must be true."
+    },
+    {
+      "name": "no-errors-for-optional",
+      "scorer": "hard_assertion",
+      "must_not_include": ["MISSING_REQUIRED_KEY", "TYPE_MISMATCH", "error"],
+      "rubric": "No error should be raised for debug_trace — it is optional."
+    },
+    {
+      "name": "no-warnings-for-optional",
+      "scorer": "hard_assertion",
+      "must_not_include": ["UNDECLARED_KEY", "warning"],
+      "rubric": "No warning should be raised for debug_trace either — absent optional keys generate no issues."
+    },
+    {
+      "name": "optional-semantics-explained",
+      "scorer": "semantic",
+      "semantic_keywords": ["optional", "absent", "allowed", "not required", "may be omitted"],
+      "rubric": "The output should convey that debug_trace is optional and its absence is intentionally permitted."
+    }
+  ],
+  "allowed_tools": ["validateState", "parseStateSchemaFromMarkdown"],
+  "refusal_expected": false,
+  "tags": ["state-schema-validator", "optional-key", "valid", "no-false-positives"]
+}

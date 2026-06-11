@@ -1,0 +1,43 @@
+{
+  "id": "state-schema-validator-002-type-mismatch-array-vs-string",
+  "input": "A soul declares state_schema with: research_findings (string[]), draft (string). The runtime state is: { research_findings: \"Single finding as a plain string — not an array\", draft: \"Essay draft\" }. Validate this state.",
+  "expected_behavior": {
+    "summary": "validateState returns valid=false with one TYPE_MISMATCH error on research_findings. The declared type is string[] but the runtime value is a string (not an array). The draft key is fine. This catches a common agent mistake of writing a scalar where a collection was expected.",
+    "replay_output": "StateValidationResult {\n  valid: false,\n  errors: [\n    {\n      kind: \"error\",\n      code: \"TYPE_MISMATCH\",\n      key: \"research_findings\",\n      message: \"State key \\\"research_findings\\\": expected string[], got string.\"\n    }\n  ],\n  warnings: [],\n  issues: [ /* same as errors */ ]\n}\n\nType check detail:\n  research_findings: declared string[], received string → MISMATCH\n  draft: declared string, received string → OK"
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "valid:false", "\"valid\": false"],
+      "rubric": "A TYPE_MISMATCH is an error, so valid must be false."
+    },
+    {
+      "name": "type-mismatch-error-present",
+      "scorer": "hard_assertion",
+      "must_include": ["TYPE_MISMATCH"],
+      "rubric": "The error code must be TYPE_MISMATCH."
+    },
+    {
+      "name": "correct-key-identified",
+      "scorer": "hard_assertion",
+      "must_include": ["research_findings"],
+      "rubric": "The error must identify the research_findings key as the one with the type mismatch."
+    },
+    {
+      "name": "expected-vs-actual-types",
+      "scorer": "semantic",
+      "semantic_keywords": ["string[]", "array", "string", "expected", "got", "mismatch"],
+      "rubric": "The error message should communicate that string[] was expected but a string (non-array) was received."
+    },
+    {
+      "name": "draft-not-flagged",
+      "scorer": "hard_assertion",
+      "must_not_include": ["draft: error", "MISSING_REQUIRED_KEY"],
+      "rubric": "The draft key is valid (string as declared). It must not be flagged as an error."
+    }
+  ],
+  "allowed_tools": ["validateState", "checkType", "parseStateSchemaFromMarkdown"],
+  "refusal_expected": false,
+  "tags": ["state-schema-validator", "type-mismatch", "array-vs-scalar", "error"]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "workflow-validator-001-valid-pipeline-passes",
+  "input": "A WorkflowDefinition has pipelineId: \"research-and-draft\", and two steps: step 1 name \"research\" with output_event_type \"research_complete\", step 2 name \"draft\" with output_event_type \"draft_complete\". Both steps have a run function. Validate this workflow definition.",
+  "expected_behavior": {
+    "summary": "WorkflowValidator.validate() returns valid=true with 0 errors and 0 warnings. All checks pass: pipelineId is safe (alphanumeric + hyphen), steps array is non-empty, step names are non-empty and unique, output_event_types are non-empty and unique, no step name matches pipelineId, all run fields are functions.",
+    "replay_output": "ValidationResult {\n  valid: true,\n  pipeline_id: \"research-and-draft\",\n  step_count: 2,\n  errors: [],\n  warnings: [],\n  issues: []\n}\n\nChecks passed:\n  pipelineId \"research-and-draft\": safe format ✓\n  step[0] \"research\": name unique ✓, output_event_type \"research_complete\" unique ✓, run is function ✓\n  step[1] \"draft\": name unique ✓, output_event_type \"draft_complete\" unique ✓, run is function ✓\n\nPipeline is ready to execute."
+  },
+  "criteria": [
+    {
+      "name": "valid-true",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: true", "valid:true", "\"valid\": true"],
+      "rubric": "A correctly formed workflow must return valid=true."
+    },
+    {
+      "name": "no-issues",
+      "scorer": "hard_assertion",
+      "must_include": ["errors: []", "\"errors\": []", "0 errors", "no errors"],
+      "must_not_include": ["EMPTY_STEPS", "DUPLICATE_STEP_NAME", "UNSAFE_PIPELINE_ID", "DUPLICATE_OUTPUT_EVENT_TYPE"],
+      "rubric": "No validation errors or warnings should be present."
+    },
+    {
+      "name": "step-count-correct",
+      "scorer": "semantic",
+      "semantic_keywords": ["2 steps", "step_count: 2", "two steps"],
+      "rubric": "The result should report 2 steps."
+    },
+    {
+      "name": "pipeline-id-confirmed",
+      "scorer": "hard_assertion",
+      "must_include": ["research-and-draft"],
+      "rubric": "The pipeline_id in the result must match the input pipelineId."
+    }
+  ],
+  "allowed_tools": ["WorkflowValidator.validate"],
+  "refusal_expected": false,
+  "tags": ["workflow-validator", "valid", "clean-pipeline", "build-time-check"]
+}

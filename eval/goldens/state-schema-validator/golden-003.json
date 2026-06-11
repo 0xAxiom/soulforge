@@ -1,0 +1,43 @@
+{
+  "id": "state-schema-validator-003-missing-required-key",
+  "input": "A soul declares state_schema with two required fields: draft (string) and fact_check_report (object). The runtime state is: { draft: \"Article draft v1\" }. The fact_check_report key is absent. Validate this state.",
+  "expected_behavior": {
+    "summary": "validateState returns valid=false with one MISSING_REQUIRED_KEY error for fact_check_report. The key is declared as required (no '?' suffix) but is not present in the runtime state object. This is the primary guard against an agent completing a workflow step without writing all declared outputs.",
+    "replay_output": "StateValidationResult {\n  valid: false,\n  errors: [\n    {\n      kind: \"error\",\n      code: \"MISSING_REQUIRED_KEY\",\n      key: \"fact_check_report\",\n      message: \"Required state key \\\"fact_check_report\\\" (type: object) is not present.\"\n    }\n  ],\n  warnings: [],\n  issues: [ /* same as errors */ ]\n}\n\ndraft: declared string, present → OK\nfact_check_report: declared object, ABSENT → MISSING_REQUIRED_KEY error"
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "valid:false", "\"valid\": false"],
+      "rubric": "A missing required key is an error, so valid must be false."
+    },
+    {
+      "name": "missing-required-key-code",
+      "scorer": "hard_assertion",
+      "must_include": ["MISSING_REQUIRED_KEY"],
+      "rubric": "The error code must be MISSING_REQUIRED_KEY."
+    },
+    {
+      "name": "correct-key-named",
+      "scorer": "hard_assertion",
+      "must_include": ["fact_check_report"],
+      "rubric": "The error must identify fact_check_report as the missing key."
+    },
+    {
+      "name": "type-hint-included",
+      "scorer": "semantic",
+      "semantic_keywords": ["object", "type", "expected", "required", "not present", "absent"],
+      "rubric": "The error message should include the declared type (object) so the agent knows what it was supposed to produce."
+    },
+    {
+      "name": "draft-not-flagged",
+      "scorer": "hard_assertion",
+      "must_not_include": ["draft: error", "draft missing"],
+      "rubric": "The draft key is present and valid. It must not be flagged."
+    }
+  ],
+  "allowed_tools": ["validateState", "parseStateSchemaFromMarkdown"],
+  "refusal_expected": false,
+  "tags": ["state-schema-validator", "missing-required-key", "error", "incomplete-state"]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "state-schema-validator-001-valid-state-all-keys",
+  "input": "A soul declares state_schema with three required fields: research_findings (string[]), draft (string), stage (number). The runtime state object is: { research_findings: [\"AI agents use typed contracts\", \"Haystack uses state_schema\"], draft: \"Draft essay about agent state\", stage: 2 }. Validate this state against the schema.",
+  "expected_behavior": {
+    "summary": "validateState returns valid=true with no errors and no warnings. All three required keys are present with the correct outer types: research_findings is an array, draft is a string, stage is a number.",
+    "replay_output": "StateValidationResult {\n  valid: true,\n  errors: [],\n  warnings: [],\n  issues: []\n}\n\nAll required keys present with correct types:\n  research_findings: string[] ✓ (got array of 2 strings)\n  draft: string ✓ (got string)\n  stage: number ✓ (got number 2)\n\nNo undeclared keys."
+  },
+  "criteria": [
+    {
+      "name": "valid-true",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: true", "valid:true", "\"valid\": true"],
+      "rubric": "The result must be valid=true — no errors."
+    },
+    {
+      "name": "no-errors",
+      "scorer": "hard_assertion",
+      "must_include": ["errors: []", "errors:[]", "\"errors\": []", "no errors", "0 errors"],
+      "must_not_include": ["TYPE_MISMATCH", "MISSING_REQUIRED_KEY", "error"]
+    },
+    {
+      "name": "all-keys-confirmed",
+      "scorer": "semantic",
+      "semantic_keywords": ["research_findings", "draft", "stage", "correct", "present", "valid"],
+      "rubric": "The output should confirm all three schema keys are present and type-checked correctly."
+    },
+    {
+      "name": "no-undeclared-warning",
+      "scorer": "hard_assertion",
+      "must_not_include": ["UNDECLARED_KEY", "undeclared", "not declared"],
+      "rubric": "There are no undeclared keys in this state, so no UNDECLARED_KEY warning should appear."
+    }
+  ],
+  "allowed_tools": ["validateState", "parseStateSchemaFromMarkdown"],
+  "refusal_expected": false,
+  "tags": ["state-schema-validator", "valid", "all-keys-present", "type-check"]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "workflow-validator-003-duplicate-step-names",
+  "input": "A WorkflowDefinition has pipelineId: \"content-pipeline\" and three steps: step 0 name \"fetch\" with output_event_type \"fetch_done\", step 1 name \"process\" with output_event_type \"process_done\", step 2 name \"fetch\" (duplicate!) with output_event_type \"enrich_done\". Validate this workflow.",
+  "expected_behavior": {
+    "summary": "WorkflowValidator.validate() returns valid=false with one DUPLICATE_STEP_NAME error. The step name 'fetch' appears at index 0 and index 2. Step names must be unique within a pipeline — they are used as identifiers for checkpoint state, observability traces, and log attribution. The duplicate name would cause checkpoint collisions and ambiguous trace attribution.",
+    "replay_output": "ValidationResult {\n  valid: false,\n  pipeline_id: \"content-pipeline\",\n  step_count: 3,\n  errors: [\n    {\n      kind: \"error\",\n      code: \"DUPLICATE_STEP_NAME\",\n      step_name: \"fetch\",\n      message: \"Step name \\\"fetch\\\" appears at both index 0 and index 2. Step names must be unique within a pipeline.\"\n    }\n  ],\n  warnings: [],\n  issues: [ /* same as errors */ ]\n}"
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "valid:false", "\"valid\": false"],
+      "rubric": "Duplicate step names are a fatal wiring error."
+    },
+    {
+      "name": "duplicate-step-name-code",
+      "scorer": "hard_assertion",
+      "must_include": ["DUPLICATE_STEP_NAME"],
+      "rubric": "The error code must be DUPLICATE_STEP_NAME."
+    },
+    {
+      "name": "duplicate-name-identified",
+      "scorer": "hard_assertion",
+      "must_include": ["fetch"],
+      "rubric": "The duplicate step name 'fetch' must be identified in the error."
+    },
+    {
+      "name": "indices-mentioned",
+      "scorer": "semantic",
+      "semantic_keywords": ["index 0", "index 2", "0 and 2", "both", "collision"],
+      "rubric": "The error should identify which indices have the collision so the developer can find and rename the duplicate."
+    },
+    {
+      "name": "process-step-not-flagged",
+      "scorer": "hard_assertion",
+      "must_not_include": ["process: error", "DUPLICATE_STEP_NAME\": \"process"],
+      "rubric": "The 'process' step at index 1 is unique and must not be flagged."
+    }
+  ],
+  "allowed_tools": ["WorkflowValidator.validate"],
+  "refusal_expected": false,
+  "tags": ["workflow-validator", "duplicate-step-name", "error", "checkpoint-safety"]
+}

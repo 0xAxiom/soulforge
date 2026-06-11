@@ -1,0 +1,43 @@
+{
+  "id": "workflow-validator-005-duplicate-output-event-types",
+  "input": "A WorkflowDefinition has pipelineId: \"fanout-pipeline\" and three steps: step 0 name \"fetch-a\" with output_event_type \"data_ready\", step 1 name \"fetch-b\" with output_event_type \"data_ready\" (duplicate!), step 2 name \"merge\" with output_event_type \"merge_complete\". Validate this workflow.",
+  "expected_behavior": {
+    "summary": "WorkflowValidator.validate() returns valid=false with one DUPLICATE_OUTPUT_EVENT_TYPE error. The output_event_type 'data_ready' is declared by both step[0] 'fetch-a' and step[1] 'fetch-b'. Per the Haystack socket discipline, event types must be unique within a pipeline so downstream steps can unambiguously consume outputs — if two steps emit the same event, any step listening for 'data_ready' cannot know which producer's output to use. This is a wiring ambiguity caught at assembly time.",
+    "replay_output": "ValidationResult {\n  valid: false,\n  pipeline_id: \"fanout-pipeline\",\n  step_count: 3,\n  errors: [\n    {\n      kind: \"error\",\n      code: \"DUPLICATE_OUTPUT_EVENT_TYPE\",\n      step_name: \"fetch-b\",\n      message: \"output_event_type \\\"data_ready\\\" is declared by both step[0] and step[1] (\\\"fetch-b\\\"). Event types must be unique so downstream steps can unambiguously consume outputs.\"\n    }\n  ],\n  warnings: [],\n  issues: [ /* same as errors */ ]\n}"
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "valid:false", "\"valid\": false"],
+      "rubric": "Duplicate output_event_types cause wiring ambiguity — the pipeline must be rejected."
+    },
+    {
+      "name": "duplicate-event-type-code",
+      "scorer": "hard_assertion",
+      "must_include": ["DUPLICATE_OUTPUT_EVENT_TYPE"],
+      "rubric": "The error code must be DUPLICATE_OUTPUT_EVENT_TYPE."
+    },
+    {
+      "name": "duplicate-type-name-identified",
+      "scorer": "hard_assertion",
+      "must_include": ["data_ready"],
+      "rubric": "The duplicate event type name 'data_ready' must be identified."
+    },
+    {
+      "name": "both-steps-identified",
+      "scorer": "semantic",
+      "semantic_keywords": ["fetch-a", "fetch-b", "step[0]", "step[1]", "both steps", "0 and 1"],
+      "rubric": "The error should identify both steps that claim the same output event type."
+    },
+    {
+      "name": "haystack-socket-rationale",
+      "scorer": "semantic",
+      "semantic_keywords": ["unambiguous", "downstream", "consume", "wiring", "socket", "ambiguity"],
+      "rubric": "The output should explain the Haystack socket discipline rationale: unique event types allow unambiguous downstream consumption."
+    }
+  ],
+  "allowed_tools": ["WorkflowValidator.validate"],
+  "refusal_expected": false,
+  "tags": ["workflow-validator", "duplicate-output-event-type", "haystack-socket", "wiring-ambiguity", "error"]
+}

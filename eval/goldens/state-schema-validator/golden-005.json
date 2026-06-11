@@ -1,0 +1,43 @@
+{
+  "id": "state-schema-validator-005-undeclared-key-warning",
+  "input": "A soul declares state_schema with one required field: draft (string). The runtime state is: { draft: \"Article v2\", internal_scratchpad: \"temp notes\", _retry_count: 3 }. The draft key is correctly typed. The internal_scratchpad and _retry_count keys are not declared in state_schema. Validate this state.",
+  "expected_behavior": {
+    "summary": "validateState returns valid=true (warnings do not make valid=false) with two UNDECLARED_KEY warnings — one for internal_scratchpad and one for _retry_count. The draft required key passes. Undeclared keys are warnings, not errors, because agents may legitimately write transient working state. But they should be surfaced so the developer can decide whether to declare them in the schema or clean them up.",
+    "replay_output": "StateValidationResult {\n  valid: true,\n  errors: [],\n  warnings: [\n    {\n      kind: \"warning\",\n      code: \"UNDECLARED_KEY\",\n      key: \"internal_scratchpad\",\n      message: \"State key \\\"internal_scratchpad\\\" is not declared in state_schema.\"\n    },\n    {\n      kind: \"warning\",\n      code: \"UNDECLARED_KEY\",\n      key: \"_retry_count\",\n      message: \"State key \\\"_retry_count\\\" is not declared in state_schema.\"\n    }\n  ],\n  issues: [ /* same as warnings */ ]\n}\n\ndraft: declared string, present → OK\ninternal_scratchpad: not in schema → UNDECLARED_KEY warning\n_retry_count: not in schema → UNDECLARED_KEY warning"
+  },
+  "criteria": [
+    {
+      "name": "valid-true-warnings-dont-fail",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: true", "valid:true", "\"valid\": true"],
+      "rubric": "Warnings must not set valid=false. The state is usable even with undeclared keys."
+    },
+    {
+      "name": "undeclared-key-code-present",
+      "scorer": "hard_assertion",
+      "must_include": ["UNDECLARED_KEY"],
+      "rubric": "The warning code UNDECLARED_KEY must be used for keys present in state but absent from schema."
+    },
+    {
+      "name": "both-undeclared-keys-flagged",
+      "scorer": "hard_assertion",
+      "must_include": ["internal_scratchpad", "_retry_count"],
+      "rubric": "Both undeclared keys must be identified in the warnings."
+    },
+    {
+      "name": "warnings-not-errors",
+      "scorer": "semantic",
+      "semantic_keywords": ["warning", "not error", "valid", "allowed", "surfaced"],
+      "rubric": "The output should make clear these are warnings (not errors) — the state is still valid, but the developer should review the undeclared keys."
+    },
+    {
+      "name": "draft-passes",
+      "scorer": "hard_assertion",
+      "must_not_include": ["draft: error", "MISSING_REQUIRED_KEY"],
+      "rubric": "The declared draft key is present and typed correctly. It must not generate any issue."
+    }
+  ],
+  "allowed_tools": ["validateState", "parseStateSchemaFromMarkdown"],
+  "refusal_expected": false,
+  "tags": ["state-schema-validator", "undeclared-key", "warning", "valid-with-warnings"]
+}
