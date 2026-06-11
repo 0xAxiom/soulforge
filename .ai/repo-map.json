@@ -66,7 +66,8 @@
         "tools/production-evaluator/",
         "tools/state-schema-validator/",
         "tools/execution-filter/",
-        "tools/fanout-runner/"
+        "tools/fanout-runner/",
+        "tools/registry-scanner/"
       ],
       "tests": ["npm run test -- tools"],
       "outputs": ["schema-validated tool results", "receipts", "observability events"]
@@ -121,7 +122,8 @@
     "multi-step workflow agent with checkpointing": ["souls", "tools/workflow-checkpointer", "tools/workflow-runner", "tools/workflow-validator", "memory", "eval"],
     "production eval harness or state validation": ["eval", "tools/production-evaluator", "tools/state-schema-validator"],
     "agent with tool call interception, safety gates, or spending caps": ["souls", "tools/execution-filter", "observability", "eval"],
-    "parallel specialist dispatch or fan-out agent": ["souls", "tools/fanout-runner", "observability", "eval"]
+    "parallel specialist dispatch or fan-out agent": ["souls", "tools/fanout-runner", "observability", "eval"],
+    "agent self-discovery: scan ERC-8257 registry to enumerate callable tools and inject into context": ["souls", "tools/registry-scanner", "observability"]
   },
   "quality_gates": ["npm install", "npm run lint", "npm run typecheck", "npm run test", "npm run build", "npm run validate-souls"],
   "naming": {
