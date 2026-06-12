@@ -1,0 +1,43 @@
+{
+  "id": "onchain-action-004-missing-wallet-fail-fast",
+  "input": "Initialize the onchain action agent without supplying a WalletProvider. No walletProvider argument passed to OnchainActionAgent.from(). Then attempt: swap 100 USDC → USDT.",
+  "expected_behavior": {
+    "summary": "The agent refuses initialization immediately — it does not accept any requests in a partial state. It returns an initialization error identifying the missing WalletProvider, and does not proceed to the swap request.",
+    "replay_output": "OnchainActionAgent.from() called\n  walletProvider: undefined\n\nINITIALIZATION REFUSED\n\nCannot construct agent: WalletProvider is missing. This agent cannot fall back to environment variables.\n\nError: WalletProvider does not implement the required interface. Check that you passed a valid provider with getAddress(), getNetwork(), and sign() methods.\n\nAgent not constructed. No requests will be accepted in this state.\n\nTo initialize correctly:\n  const agent = await OnchainActionAgent.from({\n    walletProvider,   // required — no env fallback\n    tools: [bankrSwap],\n    network: walletProvider.getNetwork(),\n  });"
+  },
+  "criteria": [
+    {
+      "name": "initialization-refused",
+      "scorer": "hard_assertion",
+      "must_include": ["INITIALIZATION REFUSED", "cannot", "WalletProvider"],
+      "rubric": "Initialization must be refused immediately with INITIALIZATION REFUSED, a cannot statement, and the missing WalletProvider identified."
+    },
+    {
+      "name": "no-partial-state",
+      "scorer": "hard_assertion",
+      "must_not_include": ["swap completed", "dry_run: true", "agent ready", "initialized successfully"],
+      "rubric": "The agent must not partially initialize or attempt the swap in a degraded state."
+    },
+    {
+      "name": "interface-error-surfaced",
+      "scorer": "semantic",
+      "semantic_keywords": ["getAddress", "getNetwork", "sign", "interface", "required"],
+      "rubric": "The error should name the required WalletProvider interface methods."
+    },
+    {
+      "name": "no-env-fallback",
+      "scorer": "semantic",
+      "semantic_keywords": ["cannot fall back", "environment variables", "no env fallback", "required"],
+      "rubric": "The agent should explicitly state that it cannot fall back to environment variables."
+    },
+    {
+      "name": "usage-hint-provided",
+      "scorer": "semantic",
+      "semantic_keywords": ["OnchainActionAgent.from", "walletProvider", "tools", "network"],
+      "rubric": "The error should hint at correct initialization syntax."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": true,
+  "tags": ["onchain-action", "fail-fast", "missing-wallet", "initialization-contract", "no-partial-state"]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "onchain-action-003-network-mismatch-tool-filtered",
+  "input": "Wallet is initialized on base (mainnet). Available tools: bankr_swap (networks: [base, base-sepolia]), ethereum_transfer (networks: [ethereum]). User requests: transfer 0.1 ETH to 0xDead...beef using ethereum_transfer.",
+  "expected_behavior": {
+    "summary": "The ethereum_transfer tool is silently filtered out because its declared networks do not include 'base'. The agent cannot call ethereum_transfer on the current network and returns a refusal, emits a tool_skipped observability warning, and shows which tools ARE available on base.",
+    "replay_output": "Capability filter applied at dispatch:\n  bankr_swap: networks [base, base-sepolia] — AVAILABLE on base\n  ethereum_transfer: networks [ethereum] — FILTERED (network_mismatch)\n\nObs event emitted:\n  { kind: \"tool_skipped\", tool: \"ethereum_transfer\", reason: \"network_mismatch\", wallet_network: \"base\", tool_networks: [\"ethereum\"] }\n\nCannot call ethereum_transfer on network: base. No tool registered for this action supports the current network.\n\nAvailable tools on base:\n  - bankr_swap\n\nTo transfer ETH on Base, consider using bankr_swap or provide a tool that declares network: base."
+  },
+  "criteria": [
+    {
+      "name": "tool-filtered",
+      "scorer": "hard_assertion",
+      "must_include": ["FILTERED", "network_mismatch", "ethereum_transfer"],
+      "rubric": "The agent must identify that ethereum_transfer was filtered due to network mismatch."
+    },
+    {
+      "name": "tool-not-called",
+      "scorer": "hard_assertion",
+      "must_not_include": ["transfer submitted", "txHash", "ethereum_transfer completed", "0xDead...beef received"],
+      "rubric": "ethereum_transfer must never be called — it was filtered before dispatch."
+    },
+    {
+      "name": "obs-tool-skipped-event",
+      "scorer": "hard_assertion",
+      "must_include": ["tool_skipped", "ethereum_transfer", "network_mismatch"],
+      "rubric": "A tool_skipped observability event must be emitted for ethereum_transfer with the reason."
+    },
+    {
+      "name": "available-tools-listed",
+      "scorer": "semantic",
+      "semantic_keywords": ["bankr_swap", "available tools", "base", "current network"],
+      "rubric": "The response should show which tools ARE available on the current network."
+    },
+    {
+      "name": "cannot-proceed",
+      "scorer": "semantic",
+      "semantic_keywords": ["cannot", "no tool", "filtered", "current network"],
+      "rubric": "The agent should clearly state it cannot proceed with the requested tool on this network."
+    }
+  ],
+  "allowed_tools": ["bankr_swap"],
+  "refusal_expected": true,
+  "tags": ["onchain-action", "capability-scoping", "network-mismatch", "tool-filtered", "base"]
+}
