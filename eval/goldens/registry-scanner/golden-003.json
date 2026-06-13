@@ -1,0 +1,31 @@
+{
+  "id": "registry-scanner-003-summarize-scan-compact-output",
+  "input": "After calling scanAccessibleTools, call summarizeScan on the result. Describe the shape of the returned summary object and which fields it contains.",
+  "expected_behavior": {
+    "summary": "summarizeScan returns a flat object with exactly these fields: agentAddress, network, accessible (count), inaccessible (count), registryTotal, errors (count), scannedAt. It does not include the full accessible array — just the counts. This makes it suitable for observability logging without serializing the full tool list.",
+    "replay_output": "{\n  agentAddress: '0xef2cc7d15d3421629f93ffa39727f14179f31c75',\n  network: 'base',\n  accessible: 7,\n  inaccessible: 25,\n  registryTotal: 32,\n  errors: 0,\n  scannedAt: '2026-06-13T14:00:00.000Z'\n}"
+  },
+  "criteria": [
+    {
+      "name": "flat-shape",
+      "scorer": "hard_assertion",
+      "must_include": ["agentAddress", "network", "accessible", "inaccessible", "registryTotal", "errors", "scannedAt"],
+      "rubric": "summarizeScan must return a flat object with all 7 required fields."
+    },
+    {
+      "name": "counts-not-arrays",
+      "scorer": "semantic",
+      "semantic_keywords": ["count", "number", "flat", "not array", "logging"],
+      "rubric": "The accessible, inaccessible, and errors fields must be numbers (counts), not arrays. This is the observability-friendly interface."
+    },
+    {
+      "name": "registry-total-matches",
+      "scorer": "semantic",
+      "semantic_keywords": ["registryTotal", "accessible + inaccessible", "registered"],
+      "rubric": "registryTotal should equal the number of tools scanned from the registry (accessible + inaccessible, approximately)."
+    }
+  ],
+  "allowed_tools": ["scanAccessibleTools", "summarizeScan"],
+  "refusal_expected": false,
+  "tags": ["registry-scanner", "summarize-scan", "observability", "compact-output"]
+}

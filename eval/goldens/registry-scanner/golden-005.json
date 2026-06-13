@@ -1,0 +1,31 @@
+{
+  "id": "registry-scanner-005-manifest-uri-fallback-no-manifest",
+  "input": "Call scanAccessibleTools with fetchManifests=false. For an accessible tool with metadataURI set but manifest=null, call formatForAgent and verify the URI is shown as the fallback so the agent can fetch it manually.",
+  "expected_behavior": {
+    "summary": "When fetchManifests=false (or manifest fetch failed), accessible tools have manifest=null but metadataURI is still populated. formatForAgent detects manifest=null and falls back to printing '    manifest: <metadataURI>' so the agent can fetch the manifest itself. Tool ID and (if available) a fallback name like 'tool-<N>' are still shown.",
+    "replay_output": "#12 tool-12 — (no description — fetch manifest for details)\n    manifest: https://ipfs.io/ipfs/QmXxx...yyy\n\n#18 tool-18 — (no description — fetch manifest for details)\n    manifest: https://agentic.clawbots.org/manifests/token-info.json"
+  },
+  "criteria": [
+    {
+      "name": "manifest-uri-fallback",
+      "scorer": "hard_assertion",
+      "must_include": ["manifest:", "metadataURI"],
+      "rubric": "When manifest=null and metadataURI is set, formatForAgent must print 'manifest: <URI>' so the agent can retrieve details itself."
+    },
+    {
+      "name": "fallback-name",
+      "scorer": "semantic",
+      "semantic_keywords": ["tool-12", "tool-N", "no description", "fetch manifest"],
+      "rubric": "Without a manifest, formatForAgent must use 'tool-<toolId>' as the name and '(no description — fetch manifest for details)' as the description."
+    },
+    {
+      "name": "tool-id-always-shown",
+      "scorer": "semantic",
+      "semantic_keywords": ["#12", "#18", "toolId", "always"],
+      "rubric": "Tool ID (#N) must always appear regardless of whether the manifest was fetched — it is the stable onchain identifier."
+    }
+  ],
+  "allowed_tools": ["scanAccessibleTools", "formatForAgent"],
+  "refusal_expected": false,
+  "tags": ["registry-scanner", "manifest-fallback", "no-manifests", "uri-shown", "format-agent"]
+}

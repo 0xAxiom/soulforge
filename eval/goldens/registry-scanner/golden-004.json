@@ -1,0 +1,31 @@
+{
+  "id": "registry-scanner-004-no-accessible-tools-format-output",
+  "input": "Simulate a ScanResult where accessible=[] and inaccessibleCount=32 and registryToolCount=32 and errors=[]. Call formatForAgent on this result. Describe what the output looks like.",
+  "expected_behavior": {
+    "summary": "When no tools are accessible, formatForAgent emits the standard header line and count line (showing 0 accessible), then the literal string 'No accessible tools found.' instead of individual tool entries. No tool entries are printed.",
+    "replay_output": "ERC-8257 tools available to 0xef2c...1c75 on base\n(0 accessible · 32 gated · 32 registered)\n\nNo accessible tools found."
+  },
+  "criteria": [
+    {
+      "name": "no-accessible-message",
+      "scorer": "hard_assertion",
+      "must_include": ["No accessible tools found."],
+      "rubric": "formatForAgent must emit 'No accessible tools found.' when accessible array is empty."
+    },
+    {
+      "name": "count-shows-zero",
+      "scorer": "semantic",
+      "semantic_keywords": ["0 accessible", "gated", "registered"],
+      "rubric": "The count line must show 0 accessible, and the gated count must equal registryToolCount."
+    },
+    {
+      "name": "no-tool-entries",
+      "scorer": "semantic",
+      "semantic_keywords": ["no entries", "empty", "none listed", "no tools printed"],
+      "rubric": "No #toolId entries should appear in the output — only the header, count line, and the 'No accessible tools found.' message."
+    }
+  ],
+  "allowed_tools": ["formatForAgent"],
+  "refusal_expected": false,
+  "tags": ["registry-scanner", "empty-result", "format-agent", "no-accessible"]
+}

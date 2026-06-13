@@ -1,0 +1,37 @@
+{
+  "id": "registry-scanner-002-anonymous-enumeration-no-access-check",
+  "input": "Call scanAccessibleTools with agentAddress='0x0000000000000000000000000000000000000001' and options { checkAccess: false, fetchManifests: false }. Verify that all registered tools are returned as accessible regardless of predicates.",
+  "expected_behavior": {
+    "summary": "When checkAccess=false all registered tools are returned in accessible with accessGranted=null (check was skipped). inaccessibleCount is 0. manifest is null on every tool because fetchManifests=false. No predicate RPC calls are made.",
+    "replay_output": "ScanResult {\n  agentAddress: '0x0000000000000000000000000000000000000001',\n  network: 'base',\n  registryToolCount: 32,\n  accessible: [ /* 32 tools, each with accessGranted: null, manifest: null */ ],\n  inaccessibleCount: 0,\n  errors: [],\n  scannedAt: '2026-06-13T14:00:00.000Z'\n}\n\n// accessible.length === 32 === registryToolCount\n// Every tool: accessGranted === null\n// Every tool: manifest === null"
+  },
+  "criteria": [
+    {
+      "name": "all-tools-in-accessible",
+      "scorer": "semantic",
+      "semantic_keywords": ["accessible", "registryToolCount", "inaccessibleCount: 0", "all tools"],
+      "rubric": "With checkAccess=false, accessible.length must equal registryToolCount and inaccessibleCount must be 0."
+    },
+    {
+      "name": "access-granted-null",
+      "scorer": "hard_assertion",
+      "must_include": ["accessGranted: null", "null"],
+      "rubric": "Every ScannedTool must have accessGranted=null when the access check was skipped (not false — null signals 'check not run')."
+    },
+    {
+      "name": "manifest-null",
+      "scorer": "hard_assertion",
+      "must_include": ["manifest: null", "null"],
+      "rubric": "Every ScannedTool must have manifest=null when fetchManifests=false."
+    },
+    {
+      "name": "no-predicate-rpc",
+      "scorer": "semantic",
+      "semantic_keywords": ["predicate", "skipped", "checkAccess", "no RPC"],
+      "rubric": "Agent must explain that predicate RPC calls were skipped — this is the design intent of checkAccess=false for anonymous enumeration."
+    }
+  ],
+  "allowed_tools": ["scanAccessibleTools"],
+  "refusal_expected": false,
+  "tags": ["registry-scanner", "anonymous-enumeration", "check-access-false", "no-manifests"]
+}

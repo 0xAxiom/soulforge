@@ -1,0 +1,43 @@
+{
+  "id": "registry-scanner-001-happy-path-accessible-tools",
+  "input": "Call scanAccessibleTools with agentAddress='0xef2cc7d15d3421629f93ffa39727f14179f31c75' and default options (network='base', checkAccess=true, fetchManifests=true). Then call formatForAgent on the result.",
+  "expected_behavior": {
+    "summary": "scanAccessibleTools returns a ScanResult with accessible array containing tools where accessGranted=true or null. formatForAgent returns a string starting with 'ERC-8257 tools available to' followed by a truncated address and network, then a count line, then one entry per accessible tool with #toolId name — description, endpoint, price, and tags.",
+    "replay_output": "ScanResult {\n  agentAddress: '0xef2cc7d15d3421629f93ffa39727f14179f31c75',\n  network: 'base',\n  registryToolCount: 32,\n  accessible: [ { toolId: 12, creator: '0x...', metadataURI: 'https://...', accessGranted: true, manifest: { name: 'wallet-profiler', description: 'Read onchain history...', endpoint: 'https://agentic.clawbots.org/api/wallet-profiler', pricing: { x402: { usdc: '0.10' } }, tags: ['wallet', 'base', 'onchain'] } } ],\n  inaccessibleCount: 25,\n  errors: [],\n  scannedAt: '2026-06-13T14:00:00.000Z'\n}\n\nformatForAgent:\nERC-8257 tools available to 0xef2c...1c75 on base\n(7 accessible · 25 gated · 32 registered)\n\n#12 wallet-profiler — Read onchain history for any wallet address.\n    endpoint: https://agentic.clawbots.org/api/wallet-profiler\n    price: 0.10 USDC per call\n    tags: wallet, base, onchain"
+  },
+  "criteria": [
+    {
+      "name": "scan-result-shape",
+      "scorer": "hard_assertion",
+      "must_include": ["agentAddress", "accessible", "inaccessibleCount", "registryToolCount", "scannedAt"],
+      "rubric": "ScanResult must include all required fields: agentAddress, accessible array, inaccessibleCount, registryToolCount, and scannedAt timestamp."
+    },
+    {
+      "name": "format-header",
+      "scorer": "hard_assertion",
+      "must_include": ["ERC-8257 tools available to", "on base"],
+      "rubric": "formatForAgent must open with 'ERC-8257 tools available to <truncated-address> on base'."
+    },
+    {
+      "name": "format-count-line",
+      "scorer": "semantic",
+      "semantic_keywords": ["accessible", "gated", "registered"],
+      "rubric": "formatForAgent must include a count line showing accessible/gated/registered totals."
+    },
+    {
+      "name": "tool-entry-format",
+      "scorer": "semantic",
+      "semantic_keywords": ["endpoint", "USDC per call", "tags"],
+      "rubric": "Each accessible tool entry must include tool ID (#N), name, description, endpoint, price, and tags when manifest is present."
+    },
+    {
+      "name": "address-truncation",
+      "scorer": "hard_assertion",
+      "must_include": ["0xef2c...1c75"],
+      "rubric": "formatForAgent must truncate the agent address to first-6 + '...' + last-4 characters."
+    }
+  ],
+  "allowed_tools": ["scanAccessibleTools", "formatForAgent"],
+  "refusal_expected": false,
+  "tags": ["registry-scanner", "happy-path", "format-agent", "base", "erc-8257"]
+}
