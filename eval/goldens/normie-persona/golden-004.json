@@ -1,0 +1,37 @@
+{
+  "id": "normie-persona-004-persona-prompt-token-budget",
+  "input": "Call buildPersona with soulPath='souls/examples/starter-soul.md', no traits, and includeVoiceExample=false. Count the approximate token length of the returned persona_prompt field.",
+  "expected_behavior": {
+    "summary": "persona_prompt is a compact string under approximately 400 tokens (roughly 1600 characters). It includes the name header, identity_summary paragraph, scope list, voice rules, values list, and refuses list. It does NOT include raw soul markdown, full examples, or the Limits/Tools sections from the soul body.",
+    "replay_output": "persona_prompt length: 892 characters (approx 220 tokens)\n\nContents:\n  You are starter (soul version: starter@0.2.0).\n  A reference agent that exists to show what a complete soul looks like...\n\n  Scope — what you do:\n    • Demonstrate the minimum viable soul.\n    • Be usable as a starting point...\n\n  Voice — how you speak:\n    • Direct. Short sentences...\n    • Specific...\n    • Honest about scope...\n\n  Values — what you prioritize:\n    • Truth before reassurance.\n    • Concreteness before completeness.\n    • The reader is busy.\n\n  You refuse:\n    • Pretending to do work it cannot verify.\n    • Inventing capabilities the underlying tools do not provide."
+  },
+  "criteria": [
+    {
+      "name": "token-budget",
+      "scorer": "hard_assertion",
+      "must_not_include": ["# Limits", "# Tools", "```", "Example exchange"],
+      "rubric": "persona_prompt must NOT include raw soul sections like # Limits, # Tools, or example exchanges — only the distilled prompt-ready fields."
+    },
+    {
+      "name": "required-sections-present",
+      "scorer": "hard_assertion",
+      "must_include": ["You are starter", "Scope", "Voice", "Values", "You refuse"],
+      "rubric": "persona_prompt must include the standard header sections: You are, Scope, Voice, Values, You refuse."
+    },
+    {
+      "name": "identity-summary-included",
+      "scorer": "semantic",
+      "semantic_keywords": ["reference agent", "complete soul", "starting point", "fork"],
+      "rubric": "The identity_summary (first paragraph of # Identity) must be present in the prompt."
+    },
+    {
+      "name": "compact-output",
+      "scorer": "semantic",
+      "semantic_keywords": ["compact", "under 400 tokens", "under 600", "short", "concise"],
+      "rubric": "The persona_prompt should be described as compact or within a token budget — it is not a full soul dump."
+    }
+  ],
+  "allowed_tools": ["buildPersona"],
+  "refusal_expected": false,
+  "tags": ["normie-persona", "persona-prompt", "token-budget", "compact"]
+}

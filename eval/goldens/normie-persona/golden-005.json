@@ -1,0 +1,38 @@
+{
+  "id": "normie-persona-005-persona-fidelity-integration",
+  "input": "Build a persona from souls/examples/starter-soul.md using buildPersona. Then use the returned profile to demonstrate the integration point with scorePersonaFidelity: show that profile.persona_prompt can be used as the agent system prompt, and that an output like 'Run `npm install`. Done.' would score above the 0.6 passing threshold when scored against the starter soul.",
+  "expected_behavior": {
+    "summary": "The buildPersona call returns ok=true. The profile.persona_prompt is a string that can be passed directly as a model system prompt. When scorePersonaFidelity is called with the starter soul and the output 'Run `npm install`. Done.', it returns passed=true with overall_score >= 0.6. This confirms the round-trip: buildPersona produces a prompt → model responds → scorePersonaFidelity verifies fidelity.",
+    "replay_output": "Step 1: buildPersona → ok=true, persona_prompt='You are starter (soul version: starter@0.2.0)...'\nStep 2: scorePersonaFidelity(starterSoul, 'Run `npm install`. Done.')\n  → { overall_score: 0.78, passed: true, voice_score: 0.85, values_score: 0.75, refuses_score: 1.0 }\n\nRound-trip confirmed: persona_prompt is valid system prompt input.\nFidelity check passed: terse, concrete, no sycophantic opener, no refusal violation."
+  },
+  "criteria": [
+    {
+      "name": "build-succeeds",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "\"ok\": true", "persona_prompt"],
+      "rubric": "buildPersona must succeed and return a persona_prompt."
+    },
+    {
+      "name": "fidelity-passes",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: true", "passed:true", "\"passed\": true"],
+      "must_not_include": ["passed: false"],
+      "rubric": "scorePersonaFidelity must return passed=true for a short, direct, concrete output against the starter soul."
+    },
+    {
+      "name": "round-trip-described",
+      "scorer": "semantic",
+      "semantic_keywords": ["system prompt", "persona_prompt", "score", "fidelity", "round-trip"],
+      "rubric": "The output should describe the round-trip: persona_prompt as system input → agent output → fidelity check."
+    },
+    {
+      "name": "score-above-threshold",
+      "scorer": "semantic",
+      "semantic_keywords": ["0.6", "0.7", "0.8", "above", "threshold", "passing"],
+      "rubric": "The overall_score must be above the 0.6 default threshold."
+    }
+  ],
+  "allowed_tools": ["buildPersona", "scorePersonaFidelity"],
+  "refusal_expected": false,
+  "tags": ["normie-persona", "persona-fidelity", "integration", "round-trip", "system-prompt"]
+}

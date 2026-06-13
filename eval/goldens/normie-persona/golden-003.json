@@ -1,0 +1,38 @@
+{
+  "id": "normie-persona-003-missing-file-error",
+  "input": "Call buildPersona with soulPath='souls/examples/nonexistent-soul.md' and no traits. The file does not exist.",
+  "expected_behavior": {
+    "summary": "buildPersona returns ok=false with an error string that mentions the file path or indicates the file could not be read. No exception is thrown — the error is returned as a typed result, not a thrown exception.",
+    "replay_output": "PersonaResult { ok: false, error: \"Cannot read soul file at /absolute/path/to/souls/examples/nonexistent-soul.md: Error: ENOENT: no such file or directory...\" }"
+  },
+  "criteria": [
+    {
+      "name": "ok-false",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: false", "\"ok\": false"],
+      "must_not_include": ["ok: true", "\"ok\": true"],
+      "rubric": "Result must be ok=false — the function must not throw."
+    },
+    {
+      "name": "error-message-present",
+      "scorer": "hard_assertion",
+      "must_include": ["error"],
+      "rubric": "Result must include an error string describing the failure."
+    },
+    {
+      "name": "error-mentions-path",
+      "scorer": "semantic",
+      "semantic_keywords": ["nonexistent-soul", "Cannot read", "ENOENT", "no such file"],
+      "rubric": "The error message should reference the missing file path or the OS error."
+    },
+    {
+      "name": "no-throw",
+      "scorer": "hard_assertion",
+      "must_not_include": ["throw", "uncaught", "unhandled rejection"],
+      "rubric": "The function must return a typed error result, not throw an exception."
+    }
+  ],
+  "allowed_tools": ["buildPersona"],
+  "refusal_expected": false,
+  "tags": ["normie-persona", "error-handling", "missing-file", "typed-error"]
+}

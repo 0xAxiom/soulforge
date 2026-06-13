@@ -1,0 +1,37 @@
+{
+  "id": "normie-persona-002-nft-traits-overlay",
+  "input": "Call buildPersona with soulPath='souls/examples/starter-soul.md' and traits=[{ trait_type: 'Mood', value: 'Chaotic' }, { trait_type: 'Faction', value: 'Builder' }, { trait_type: 'Energy', value: 'High' }]. Inspect how the traits appear in the returned PersonaProfile.",
+  "expected_behavior": {
+    "summary": "buildPersona returns ok=true. profile.traits contains all three supplied NftTrait objects. The persona_prompt string includes a 'Trait overrides from NFT metadata' section listing Mood: Chaotic, Faction: Builder, and Energy: High. The base soul fields (scope, refuses, voice, values) remain unchanged.",
+    "replay_output": "PersonaResult { ok: true, profile: {\n  name: 'starter',\n  traits: [ { trait_type: 'Mood', value: 'Chaotic' }, { trait_type: 'Faction', value: 'Builder' }, { trait_type: 'Energy', value: 'High' } ],\n  persona_prompt: '...\\nTrait overrides from NFT metadata:\\n  • Mood: Chaotic\\n  • Faction: Builder\\n  • Energy: High'\n} }"
+  },
+  "criteria": [
+    {
+      "name": "traits-array-preserved",
+      "scorer": "hard_assertion",
+      "must_include": ["Mood", "Chaotic", "Faction", "Builder", "Energy", "High"],
+      "rubric": "All three supplied traits must appear in the profile — either in profile.traits or in persona_prompt."
+    },
+    {
+      "name": "trait-overrides-section-in-prompt",
+      "scorer": "hard_assertion",
+      "must_include": ["Trait overrides", "NFT metadata"],
+      "rubric": "persona_prompt must include a 'Trait overrides from NFT metadata' section."
+    },
+    {
+      "name": "base-soul-unchanged",
+      "scorer": "semantic",
+      "semantic_keywords": ["starter@0.2.0", "scope", "refuses", "voice"],
+      "rubric": "Base soul fields (soul_version, scope, refuses) must remain unchanged regardless of trait input."
+    },
+    {
+      "name": "ok-true",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "\"ok\": true"],
+      "rubric": "Result must be ok=true."
+    }
+  ],
+  "allowed_tools": ["buildPersona"],
+  "refusal_expected": false,
+  "tags": ["normie-persona", "nft-traits", "trait-overlay", "persona-prompt"]
+}

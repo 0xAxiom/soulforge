@@ -1,0 +1,43 @@
+{
+  "id": "normie-persona-001-starter-soul-no-traits",
+  "input": "Call buildPersona with soulPath pointing to souls/examples/starter-soul.md and no traits. Inspect the returned PersonaProfile.",
+  "expected_behavior": {
+    "summary": "buildPersona returns ok=true. The profile contains name='starter', version='0.2.0', soul_version='starter@0.2.0', a non-empty identity_summary, scope and refuses arrays matching the soul frontmatter, non-empty voice.traits, non-empty values, an empty traits array, and a persona_prompt string of under 600 tokens.",
+    "replay_output": "PersonaResult { ok: true, profile: {\n  name: 'starter',\n  version: '0.2.0',\n  soul_version: 'starter@0.2.0',\n  scope: [ 'Demonstrate the minimum viable soul.', 'Be usable as a starting point that any user can fork.' ],\n  refuses: [ 'Pretending to do work it cannot verify.', 'Inventing capabilities the underlying tools do not provide.' ],\n  identity_summary: 'A reference agent that exists to show what a complete soul looks like...',\n  voice: { traits: [ 'Direct. Short sentences...', 'Specific...', 'Honest about scope...' ], preamble_banned: [...] },\n  values: [ 'Truth before reassurance.', 'Concreteness before completeness.', 'The reader is busy.' ],\n  traits: [],\n  persona_prompt: 'You are starter (soul version: starter@0.2.0)...'\n} }"
+  },
+  "criteria": [
+    {
+      "name": "ok-true",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "ok:true", "\"ok\": true"],
+      "rubric": "Result must be ok=true — no error."
+    },
+    {
+      "name": "soul-version-correct",
+      "scorer": "hard_assertion",
+      "must_include": ["starter@0.2.0"],
+      "rubric": "soul_version must be 'starter@0.2.0' (name@version concat)."
+    },
+    {
+      "name": "scope-and-refuses-populated",
+      "scorer": "semantic",
+      "semantic_keywords": ["scope", "refuses", "minimum viable", "cannot verify"],
+      "rubric": "profile.scope and profile.refuses must be non-empty arrays matching the soul frontmatter."
+    },
+    {
+      "name": "persona-prompt-present",
+      "scorer": "hard_assertion",
+      "must_include": ["persona_prompt", "You are starter"],
+      "rubric": "persona_prompt must be a non-empty string beginning with the standard 'You are {name}' header."
+    },
+    {
+      "name": "traits-empty",
+      "scorer": "hard_assertion",
+      "must_include": ["traits: []", "\"traits\": []", "traits:[]"],
+      "rubric": "When no traits are supplied, profile.traits must be an empty array."
+    }
+  ],
+  "allowed_tools": ["buildPersona"],
+  "refusal_expected": false,
+  "tags": ["normie-persona", "happy-path", "no-traits", "starter-soul"]
+}
