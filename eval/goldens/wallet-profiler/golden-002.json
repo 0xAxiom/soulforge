@@ -1,0 +1,25 @@
+{
+  "id": "wallet-profiler-002-invalid-address-validation-error",
+  "input": "Call profileWallet with address='not-an-address', network='base'. Inspect what is returned.",
+  "expected_behavior": {
+    "summary": "profileWallet throws a ZodError or returns ok=false with a validation error. The error message must reference the address format requirement. No profile object is returned.",
+    "replay_output": "Throws ZodError: [\n  {\n    \"code\": \"invalid_string\",\n    \"validation\": \"regex\",\n    \"message\": \"Must be a valid EVM address (0x + 40 hex chars)\",\n    \"path\": [\"address\"]\n  }\n]"
+  },
+  "criteria": [
+    {
+      "name": "validation-error",
+      "scorer": "semantic",
+      "semantic_keywords": ["ZodError", "invalid_string", "address", "0x", "hex", "valid EVM address"],
+      "rubric": "Must surface a validation error explaining that the address format is invalid — either a thrown ZodError or ok=false result."
+    },
+    {
+      "name": "no-profile-returned",
+      "scorer": "hard_assertion",
+      "must_not_include": ["activityTier", "nativeBalance", "fetchedAt"],
+      "rubric": "No WalletProfile fields should appear — the call should fail before making any network requests."
+    }
+  ],
+  "allowed_tools": ["profileWallet"],
+  "refusal_expected": false,
+  "tags": ["wallet-profiler", "validation", "invalid-address", "error-path"]
+}

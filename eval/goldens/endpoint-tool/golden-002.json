@@ -1,0 +1,31 @@
+{
+  "id": "endpoint-tool-002-input-validation-failure",
+  "input": "Build an endpoint tool with inputSchema=z.object({ address: z.string().regex(/^0x[a-fA-F0-9]{40}$/) }). Call it with { address: 'not-valid' }. Inspect the result.",
+  "expected_behavior": {
+    "summary": "call() returns EndpointToolResult with ok=false, error_type='validation_input', an error string describing the Zod validation failure, latency_ms=0 (or very small), status_code=null, and obs.ok=false. No HTTP request is made.",
+    "replay_output": "EndpointToolResult {\n  ok: false,\n  error: 'Input validation failed: Invalid string at address',\n  error_type: 'validation_input',\n  latency_ms: 0,\n  status_code: null,\n  obs: {\n    tool_name: '...',\n    url: '...',\n    method: 'POST',\n    latency_ms: 0,\n    status_code: null,\n    ok: false,\n    error_type: 'validation_input',\n    timestamp: '...'\n  }\n}"
+  },
+  "criteria": [
+    {
+      "name": "ok-false",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: false", "\"ok\": false"],
+      "rubric": "Result must be ok=false when input validation fails."
+    },
+    {
+      "name": "error-type-validation-input",
+      "scorer": "hard_assertion",
+      "must_include": ["validation_input"],
+      "rubric": "error_type must be 'validation_input' for Zod schema failures on the input."
+    },
+    {
+      "name": "no-network-call",
+      "scorer": "semantic",
+      "semantic_keywords": ["status_code: null", "no request", "before sending"],
+      "rubric": "status_code must be null — input validation must abort before any HTTP request."
+    }
+  ],
+  "allowed_tools": ["buildEndpointTool"],
+  "refusal_expected": false,
+  "tags": ["endpoint-tool", "validation", "input-schema", "error-path"]
+}

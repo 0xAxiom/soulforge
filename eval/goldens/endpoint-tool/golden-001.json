@@ -1,0 +1,37 @@
+{
+  "id": "endpoint-tool-001-happy-path-post-success",
+  "input": "Use buildEndpointTool to wrap a POST endpoint. Define name='wallet-profiler', description='Profile a wallet', url='https://agentic.clawbots.org/api/wallet-profiler', inputSchema=z.object({ address: z.string() }), outputSchema=z.object({ ok: z.boolean(), summary: z.string() }). Then call the resulting tool with { address: '0xef2cc7d15d3421629f93ffa39727f14179f31c75' }. Inspect the CallableEndpointTool result.",
+  "expected_behavior": {
+    "summary": "buildEndpointTool returns a CallableEndpointTool with name, description, inputSchema, and outputSchema fields matching the definition. Calling .call({ address: '...' }) returns EndpointToolResult with ok=true, an output object matching outputSchema, a latency_ms number, a status_code of 200, and an obs object with tool_name='wallet-profiler', method='POST', ok=true.",
+    "replay_output": "EndpointToolResult {\n  ok: true,\n  output: { ok: true, summary: '...' },\n  latency_ms: 342,\n  status_code: 200,\n  obs: {\n    tool_name: 'wallet-profiler',\n    url: 'https://agentic.clawbots.org/api/wallet-profiler',\n    method: 'POST',\n    latency_ms: 342,\n    status_code: 200,\n    ok: true,\n    error_type: null,\n    timestamp: '2026-06-13T...'\n  }\n}"
+  },
+  "criteria": [
+    {
+      "name": "callable-tool-shape",
+      "scorer": "hard_assertion",
+      "must_include": ["name", "description", "inputSchema", "call"],
+      "rubric": "buildEndpointTool must return an object with name, description, inputSchema, and call function."
+    },
+    {
+      "name": "result-ok-true",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "\"ok\": true"],
+      "rubric": "call() must return ok=true on a successful HTTP response."
+    },
+    {
+      "name": "obs-event-present",
+      "scorer": "hard_assertion",
+      "must_include": ["obs", "tool_name", "latency_ms", "status_code"],
+      "rubric": "Every result must include an obs observability event with tool_name, latency_ms, and status_code."
+    },
+    {
+      "name": "latency-is-number",
+      "scorer": "semantic",
+      "semantic_keywords": ["latency_ms", "number", "milliseconds"],
+      "rubric": "latency_ms must be a non-negative number present in both the result and the obs event."
+    }
+  ],
+  "allowed_tools": ["buildEndpointTool"],
+  "refusal_expected": false,
+  "tags": ["endpoint-tool", "happy-path", "post", "output-schema"]
+}

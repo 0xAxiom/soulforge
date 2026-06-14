@@ -1,0 +1,37 @@
+{
+  "id": "wallet-profiler-005-include-recent-tx",
+  "input": "Call profileWallet with address='0xef2cc7d15d3421629f93ffa39727f14179f31c75', network='base', includeRecentTx=true, recentTxLimit=3. Inspect the recentTransactions field.",
+  "expected_behavior": {
+    "summary": "profileWallet returns ok=true. If the address has transactions, recentTransactions is a non-empty array of up to 3 RecentTransaction objects each with fields: hash (0x-prefixed), blockNumber (integer), timestamp (ISO string), from, to, valueEth (numeric string), isInbound (boolean). If the address has no transaction history, recentTransactions may be empty but the call still succeeds.",
+    "replay_output": "WalletProfilerResult { ok: true, profile: {\n  address: '0xef2cc7d15d3421629f93ffa39727f14179f31c75',\n  recentTransactions: [\n    {\n      hash: '0x...',\n      blockNumber: 12345678,\n      timestamp: '2026-06-01T...',\n      from: '0x...',\n      to: '0x...',\n      valueEth: '0.001',\n      isInbound: false\n    },\n    ...\n  ],\n  ...\n}, error: null }"
+  },
+  "criteria": [
+    {
+      "name": "ok-true",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "\"ok\": true"],
+      "rubric": "Call must succeed even when fetching recent transactions."
+    },
+    {
+      "name": "recent-tx-array-present",
+      "scorer": "hard_assertion",
+      "must_include": ["recentTransactions"],
+      "rubric": "recentTransactions field must be present in the profile."
+    },
+    {
+      "name": "tx-shape-when-populated",
+      "scorer": "semantic",
+      "semantic_keywords": ["hash", "blockNumber", "timestamp", "isInbound", "valueEth"],
+      "rubric": "Each transaction entry must include hash, blockNumber, timestamp, isInbound, and valueEth fields."
+    },
+    {
+      "name": "limit-respected",
+      "scorer": "semantic",
+      "semantic_keywords": ["recentTxLimit", "3", "at most", "up to"],
+      "rubric": "The result must contain at most 3 transactions (recentTxLimit=3)."
+    }
+  ],
+  "allowed_tools": ["profileWallet"],
+  "refusal_expected": false,
+  "tags": ["wallet-profiler", "recent-transactions", "base", "optional-data"]
+}

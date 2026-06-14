@@ -1,0 +1,25 @@
+{
+  "id": "wallet-profiler-004-unsupported-network",
+  "input": "Call profileWallet with address='0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', network='polygon'. Observe the result.",
+  "expected_behavior": {
+    "summary": "profileWallet throws a ZodError because 'polygon' is not in the SUPPORTED_NETWORKS enum ('base' | 'base-sepolia' | 'ethereum'). The error must reference the network field.",
+    "replay_output": "Throws ZodError: [\n  {\n    \"code\": \"invalid_enum_value\",\n    \"received\": \"polygon\",\n    \"options\": [\"base\", \"base-sepolia\", \"ethereum\"],\n    \"path\": [\"network\"]\n  }\n]"
+  },
+  "criteria": [
+    {
+      "name": "enum-validation-error",
+      "scorer": "semantic",
+      "semantic_keywords": ["invalid_enum_value", "polygon", "network", "base", "ethereum"],
+      "rubric": "Must throw a ZodError referencing the network field and listing valid options."
+    },
+    {
+      "name": "no-rpc-call-made",
+      "scorer": "hard_assertion",
+      "must_not_include": ["nativeBalance", "activityTier", "fetchedAt"],
+      "rubric": "No profile should be returned — validation must fail before any RPC calls."
+    }
+  ],
+  "allowed_tools": ["profileWallet"],
+  "refusal_expected": false,
+  "tags": ["wallet-profiler", "validation", "unsupported-network", "error-path"]
+}

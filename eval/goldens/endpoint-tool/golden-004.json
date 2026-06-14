@@ -1,0 +1,25 @@
+{
+  "id": "endpoint-tool-004-custom-headers",
+  "input": "Build an endpoint tool with headers={ 'Authorization': 'Bearer test-token', 'x-api-key': 'key123' }. Verify the tool definition stores headers. When called with a fetchImpl stub that captures request headers, confirm both headers are forwarded.",
+  "expected_behavior": {
+    "summary": "The CallableEndpointTool stores the headers definition. When call() is invoked with a fetchImpl stub, the stub receives a Request (or init) containing 'Authorization: Bearer test-token' and 'x-api-key: key123'. The result is ok=true when the stub returns a 200 response.",
+    "replay_output": "// Stub captures: request.headers.get('Authorization') === 'Bearer test-token'\n// request.headers.get('x-api-key') === 'key123'\nEndpointToolResult { ok: true, output: { ... }, status_code: 200, ... }"
+  },
+  "criteria": [
+    {
+      "name": "headers-forwarded",
+      "scorer": "semantic",
+      "semantic_keywords": ["Authorization", "Bearer test-token", "x-api-key", "key123", "headers"],
+      "rubric": "Custom headers must be forwarded to the fetch call — verifiable via fetchImpl stub."
+    },
+    {
+      "name": "result-ok-true",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "\"ok\": true"],
+      "rubric": "When the stub returns 200, result must be ok=true."
+    }
+  ],
+  "allowed_tools": ["buildEndpointTool"],
+  "refusal_expected": false,
+  "tags": ["endpoint-tool", "custom-headers", "auth", "fetch-stub"]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "endpoint-tool-005-get-method-no-body",
+  "input": "Build an endpoint tool with method='GET', url='https://example.com/api/status', inputSchema=z.object({ chain: z.string().default('base') }). Call it. Inspect what fetch receives.",
+  "expected_behavior": {
+    "summary": "For GET requests, call() must NOT send a JSON body. The URL may have query parameters appended from the input, or the input is omitted entirely — but no Content-Type: application/json body is attached. obs.method='GET'. Result is ok=true when the endpoint responds 200.",
+    "replay_output": "// fetchImpl stub sees: method='GET', no body property set or body=undefined\n// URL: 'https://example.com/api/status' (with optional ?chain=base)\nEndpointToolResult { ok: true, obs: { method: 'GET', ... }, ... }"
+  },
+  "criteria": [
+    {
+      "name": "method-is-get",
+      "scorer": "hard_assertion",
+      "must_include": ["GET"],
+      "rubric": "obs.method must be 'GET' matching the tool definition."
+    },
+    {
+      "name": "no-json-body",
+      "scorer": "semantic",
+      "semantic_keywords": ["no body", "body: undefined", "GET request", "query params"],
+      "rubric": "GET requests must not send a JSON request body — inputs are either omitted or serialized as query parameters."
+    }
+  ],
+  "allowed_tools": ["buildEndpointTool"],
+  "refusal_expected": false,
+  "tags": ["endpoint-tool", "get-method", "no-body", "http-method"]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "wallet-profiler-003-contract-detection",
+  "input": "Call profileWallet with address='0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', network='base', includeTokenBalances=false, includeRecentTx=false. This is the USDC contract on Base. Verify isContract is true.",
+  "expected_behavior": {
+    "summary": "profileWallet returns ok=true and profile.isContract=true because the address has deployed bytecode. The activityTier reflects the contract's transaction history (likely 'power'). The summary string mentions 'contract' rather than 'EOA'.",
+    "replay_output": "WalletProfilerResult { ok: true, profile: {\n  address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',\n  network: 'base',\n  isContract: true,\n  activityTier: 'power',\n  summary: 'Contract on base. Balance: ... ETH. ... transactions. Tier: power.',\n  ...\n}, error: null }"
+  },
+  "criteria": [
+    {
+      "name": "ok-true",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "\"ok\": true"],
+      "rubric": "Result must be ok=true."
+    },
+    {
+      "name": "is-contract-true",
+      "scorer": "hard_assertion",
+      "must_include": ["isContract: true", "\"isContract\": true"],
+      "rubric": "isContract must be true for a known contract address."
+    },
+    {
+      "name": "summary-says-contract",
+      "scorer": "semantic",
+      "semantic_keywords": ["Contract", "contract"],
+      "rubric": "profile.summary must use 'Contract' not 'EOA' when isContract=true."
+    }
+  ],
+  "allowed_tools": ["profileWallet"],
+  "refusal_expected": false,
+  "tags": ["wallet-profiler", "contract-detection", "base", "usdc"]
+}

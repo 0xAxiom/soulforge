@@ -1,0 +1,31 @@
+{
+  "id": "endpoint-tool-003-http-error-response",
+  "input": "Build an endpoint tool pointing to a URL that returns HTTP 404. Call it with valid input. Inspect the EndpointToolResult.",
+  "expected_behavior": {
+    "summary": "call() returns ok=false, error_type='http_error', status_code=404, and an error string mentioning the HTTP status. obs.ok=false and obs.status_code=404.",
+    "replay_output": "EndpointToolResult {\n  ok: false,\n  error: 'HTTP error 404',\n  error_type: 'http_error',\n  latency_ms: 123,\n  status_code: 404,\n  obs: {\n    ok: false,\n    error_type: 'http_error',\n    status_code: 404,\n    ...\n  }\n}"
+  },
+  "criteria": [
+    {
+      "name": "ok-false",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: false", "\"ok\": false"],
+      "rubric": "HTTP error responses must yield ok=false."
+    },
+    {
+      "name": "error-type-http-error",
+      "scorer": "hard_assertion",
+      "must_include": ["http_error"],
+      "rubric": "error_type must be 'http_error' for non-2xx responses."
+    },
+    {
+      "name": "status-code-preserved",
+      "scorer": "hard_assertion",
+      "must_include": ["404"],
+      "rubric": "The HTTP status code must be preserved in both result.status_code and obs.status_code."
+    }
+  ],
+  "allowed_tools": ["buildEndpointTool"],
+  "refusal_expected": false,
+  "tags": ["endpoint-tool", "http-error", "404", "error-path"]
+}

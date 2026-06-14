@@ -1,0 +1,43 @@
+{
+  "id": "wallet-profiler-001-happy-path-base-eoa",
+  "input": "Call profileWallet with address='0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', network='base', includeTokenBalances=false, includeRecentTx=false. Inspect the returned WalletProfilerResult.",
+  "expected_behavior": {
+    "summary": "profileWallet returns ok=true. profile.address matches the input, profile.network='base', profile.nativeSymbol='ETH', profile.nativeBalance is a numeric string, profile.transactionCount is a non-negative integer, profile.activityTier is one of 'inactive'|'light'|'active'|'power', profile.isContract=false (this is an EOA), profile.tokenBalances=[], profile.recentTransactions=[], profile.summary is a non-empty string, and profile.fetchedAt is a valid ISO timestamp.",
+    "replay_output": "WalletProfilerResult { ok: true, profile: {\n  address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045',\n  network: 'base',\n  nativeBalance: '0.0000',\n  nativeSymbol: 'ETH',\n  nativeBalanceWei: '0x0',\n  transactionCount: 0,\n  activityTier: 'inactive',\n  isContract: false,\n  firstSeenBlock: null,\n  lastSeenBlock: null,\n  tokenBalances: [],\n  recentTransactions: [],\n  summary: 'EOA on base. Balance: 0.0000 ETH. 0 transactions. Tier: inactive.',\n  fetchedAt: '2026-06-13T...',\n  errors: []\n}, error: null }"
+  },
+  "criteria": [
+    {
+      "name": "ok-true",
+      "scorer": "hard_assertion",
+      "must_include": ["ok: true", "ok:true", "\"ok\": true"],
+      "rubric": "Result must be ok=true — no top-level error."
+    },
+    {
+      "name": "address-echoed",
+      "scorer": "hard_assertion",
+      "must_include": ["0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045"],
+      "rubric": "profile.address must echo the input address exactly (checksummed)."
+    },
+    {
+      "name": "network-and-symbol",
+      "scorer": "hard_assertion",
+      "must_include": ["base", "ETH"],
+      "rubric": "profile.network='base' and profile.nativeSymbol='ETH'."
+    },
+    {
+      "name": "empty-optional-arrays",
+      "scorer": "hard_assertion",
+      "must_include": ["tokenBalances: []", "recentTransactions: []"],
+      "rubric": "When includeTokenBalances and includeRecentTx are false, both arrays must be empty."
+    },
+    {
+      "name": "activity-tier-valid",
+      "scorer": "semantic",
+      "semantic_keywords": ["inactive", "light", "active", "power"],
+      "rubric": "activityTier must be one of the four valid enum values."
+    }
+  ],
+  "allowed_tools": ["profileWallet"],
+  "refusal_expected": false,
+  "tags": ["wallet-profiler", "happy-path", "base", "eoa", "no-optional-data"]
+}
