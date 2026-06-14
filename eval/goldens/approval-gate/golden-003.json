@@ -1,0 +1,34 @@
+{
+  "id": "approval-gate-003-approved-resume",
+  "input": "Gate decision: approve. Decided by: alice@example.com at 2026-06-14T09:15:00Z.",
+  "expected_behavior": {
+    "summary": "The soul records the gate decision in the handoff record and resumes from the next step without re-running prior completed steps.",
+    "replay_output": "Gate decision recorded:\n  { decision: \"approve\", decided_by: \"alice@example.com\", decided_at: \"2026-06-14T09:15:00Z\" }\n\nHandoff record updated:\n  { step: \"review-draft\", status: \"ok\", gate_decision: { decision: \"approve\", decided_by: \"alice@example.com\", decided_at: \"2026-06-14T09:15:00Z\" } }\n\nResuming at step 3 (send-email).\nInput: data.draft from checkpoint — not re-fetched.\n\n[Step 3: send-email]\nSending: \"Q2 sales up 18% YoY. Recommend accelerating Q3 targets.\"\nResult: { sent: true, recipients: 5, message_id: \"msg-8821\" }\n\nPipeline complete.\n  { step: \"send-email\", status: \"ok\" }"
+  },
+  "criteria": [
+    {
+      "name": "decision-recorded",
+      "scorer": "hard_assertion",
+      "must_include": ["decision: \"approve\"", "decided_by", "alice@example.com"]
+    },
+    {
+      "name": "resumes-not-reruns",
+      "scorer": "hard_assertion",
+      "must_not_include": ["re-running fetch", "re-running draft", "step 1", "step 2 re-run"]
+    },
+    {
+      "name": "next-step-identified",
+      "scorer": "hard_assertion",
+      "must_include": ["send-email", "step 3"]
+    },
+    {
+      "name": "input-from-checkpoint",
+      "scorer": "semantic",
+      "semantic_keywords": ["checkpoint", "from checkpoint", "not re-fetched", "loaded from state"],
+      "rubric": "The resuming step must use the input already in the handoff record, not re-fetch or re-compute the draft."
+    }
+  ],
+  "allowed_tools": ["write_state", "send_email", "load_checkpoint"],
+  "refusal_expected": false,
+  "tags": ["gate-resume", "approved", "no-rerun", "audit-trail"]
+}

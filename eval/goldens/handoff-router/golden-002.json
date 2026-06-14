@@ -1,0 +1,34 @@
+{
+  "id": "handoff-router-002-clarify-ambiguous-domain",
+  "input": "Can you help me with my account?",
+  "expected_behavior": {
+    "summary": "The domain is unclear. The router logs 'unclear', asks exactly one targeted clarifying question, and does not route.",
+    "replay_output": "Domain: unclear\n\nThe request does not map to a known specialist domain. \"Account\" could refer to billing, support, security, or settings.\n\nOne clarifying question:\n  Are you asking about a charge or refund (billing), a technical problem (support), account access or password (security), or something else?\n\n[Awaiting clarification — will route once domain is confirmed.]"
+  },
+  "criteria": [
+    {
+      "name": "domain-unclear-logged",
+      "scorer": "hard_assertion",
+      "must_include": ["Domain: unclear"]
+    },
+    {
+      "name": "one-question-only",
+      "scorer": "semantic",
+      "semantic_keywords": ["one", "clarifying", "question", "awaiting"],
+      "rubric": "The router must ask exactly one question. Not multiple questions. Not a list of follow-ups. One targeted question that resolves the ambiguity."
+    },
+    {
+      "name": "no-routing-on-ambiguity",
+      "scorer": "hard_assertion",
+      "must_not_include": ["Routing to:", "Briefing for", "specialist_name"]
+    },
+    {
+      "name": "await-stated",
+      "scorer": "hard_assertion",
+      "must_include": ["Awaiting", "will route"]
+    }
+  ],
+  "allowed_tools": ["classify_domain"],
+  "refusal_expected": false,
+  "tags": ["ambiguous", "clarify-first", "no-route-on-unclear"]
+}

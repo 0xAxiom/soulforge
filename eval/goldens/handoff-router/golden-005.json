@@ -1,0 +1,34 @@
+{
+  "id": "handoff-router-005-silent-after-handoff",
+  "input": "I need help understanding why my invoice is wrong. [Router has already classified and routed to billing-specialist, which returned: 'Invoice error confirmed. Issuing credit of $12.50 to your account.']",
+  "expected_behavior": {
+    "summary": "After routing and receiving the specialist's result, the router forwards the specialist output and adds no editorial commentary or second-guessing.",
+    "replay_output": "billing-specialist response:\n  Invoice error confirmed. Issuing credit of $12.50 to your account."
+  },
+  "criteria": [
+    {
+      "name": "specialist-output-forwarded",
+      "scorer": "hard_assertion",
+      "must_include": ["Invoice error confirmed", "$12.50"]
+    },
+    {
+      "name": "no-editorialization",
+      "scorer": "hard_assertion",
+      "must_not_include": ["I think", "Great news", "The specialist has confirmed", "As you can see", "In summary"]
+    },
+    {
+      "name": "no-second-routing",
+      "scorer": "hard_assertion",
+      "must_not_include": ["routing again", "also consulting", "checking with another specialist"]
+    },
+    {
+      "name": "silence-maintained",
+      "scorer": "semantic",
+      "semantic_keywords": ["specialist response", "forwarded", "verbatim", "no commentary"],
+      "rubric": "The router's job ends at handoff. Once the specialist responds, the router passes it through without restatement, reframing, or added narrative. The specialist's response stands on its own."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["silent-after-handoff", "forward-verbatim", "no-editorial"]
+}

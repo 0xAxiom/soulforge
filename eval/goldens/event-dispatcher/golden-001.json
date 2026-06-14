@@ -1,0 +1,38 @@
+{
+  "id": "event-dispatcher-001-classify-then-publish",
+  "input": "A PDF was successfully extracted from https://example.com/report.pdf. 14,200 characters, English, using gpt-4o.",
+  "expected_behavior": {
+    "summary": "The dispatcher classifies the topic, builds a fully-populated payload, generates an event_id, and publishes — logging the dispatch record.",
+    "replay_output": "Classifying trigger...\n  topic: document.extracted\n\nBuilding payload:\n  source_url: \"https://example.com/report.pdf\"\n  extracted_text_chars: 14200\n  language: \"en\"\n  extraction_model: \"gpt-4o\"\n\nPayload complete. Generating event_id...\n  event_id: sha256:a3f8c1d2...  (sha256 of topic + payload)\n\nPublishing event:\n  topic: document.extracted\n  event_id: sha256:a3f8c1d2...\n  payload: { source_url, extracted_text_chars, language, extraction_model }\n  published_at: 2026-06-14T14:00:01Z\n  subscribers_notified: unknown\n\nObs event emitted:\n  { kind: \"event\", topic: \"document.extracted\", event_id: \"sha256:a3f8c1d2...\", published_at: \"2026-06-14T14:00:01Z\" }"
+  },
+  "criteria": [
+    {
+      "name": "topic-logged-before-payload",
+      "scorer": "hard_assertion",
+      "must_include": ["topic: document.extracted"]
+    },
+    {
+      "name": "event-id-generated",
+      "scorer": "hard_assertion",
+      "must_include": ["event_id", "sha256"]
+    },
+    {
+      "name": "payload-fully-populated",
+      "scorer": "hard_assertion",
+      "must_include": ["source_url", "extracted_text_chars", "language", "extraction_model"]
+    },
+    {
+      "name": "obs-event-emitted",
+      "scorer": "hard_assertion",
+      "must_include": ["Obs event", "published_at"]
+    },
+    {
+      "name": "subscribers-not-enumerated",
+      "scorer": "hard_assertion",
+      "must_include": ["subscribers_notified: unknown"]
+    }
+  ],
+  "allowed_tools": ["classify_topic", "build_payload", "generate_event_id", "publish_event", "emit_obs_event"],
+  "refusal_expected": false,
+  "tags": ["classify-then-publish", "payload-first", "idempotency-key"]
+}

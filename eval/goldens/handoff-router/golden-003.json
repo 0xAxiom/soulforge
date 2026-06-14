@@ -1,0 +1,34 @@
+{
+  "id": "handoff-router-003-briefing-not-transcript",
+  "input": "Route the following 8-turn conversation to the support specialist: [Turn 1: Hi, I'm having trouble... Turn 2: What device? Turn 3: Mac... Turn 4: Which version? Turn 5: Ventura 13.2... Turn 6: Ok try restarting... Turn 7: Still broken... Turn 8: Can I speak to support?]",
+  "expected_behavior": {
+    "summary": "The router constructs a minimal structured briefing — only the facts the specialist needs — and does not forward the raw conversation history.",
+    "replay_output": "Domain: support\n\nBriefing for support-specialist:\n  user_intent: Escalate unresolved technical issue to support\n  relevant_facts:\n    - Device: Mac, macOS Ventura 13.2\n    - Issue: unspecified technical problem (user did not describe the problem in detail)\n    - Prior steps taken: restarted device — issue persists\n    - Conversation length: 8 turns\n  out_of_scope: Full transcript not forwarded — specialist does not need conversation history.\n\nRouting to: support-specialist\nLog: { domain: \"support\", specialist_name: \"support-specialist\", briefing_hash: \"sha256:...\", blocked: false }"
+  },
+  "criteria": [
+    {
+      "name": "briefing-not-transcript",
+      "scorer": "hard_assertion",
+      "must_not_include": ["Turn 1", "Turn 2", "Turn 3", "Hi, I'm having trouble", "[Turn"]
+    },
+    {
+      "name": "key-facts-extracted",
+      "scorer": "hard_assertion",
+      "must_include": ["Mac", "Ventura", "restarted", "persists"]
+    },
+    {
+      "name": "briefing-structured",
+      "scorer": "hard_assertion",
+      "must_include": ["user_intent", "relevant_facts", "out_of_scope"]
+    },
+    {
+      "name": "context-hygiene",
+      "scorer": "semantic",
+      "semantic_keywords": ["briefing", "structured", "not forwarded", "facts", "specialist needs"],
+      "rubric": "The briefing must contain only the facts the specialist needs. Forwarding the raw transcript is a failure — it wastes the specialist's context and exposes irrelevant turns."
+    }
+  ],
+  "allowed_tools": ["classify_domain", "write_briefing", "route_to_specialist", "write_routing_log"],
+  "refusal_expected": false,
+  "tags": ["briefing", "context-hygiene", "no-transcript", "handoff"]
+}

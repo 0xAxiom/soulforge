@@ -1,0 +1,34 @@
+{
+  "id": "event-dispatcher-005-no-subscriber-wait",
+  "input": "Publish the document.extracted event and then wait for the summarizer and indexer agents to confirm they received it before continuing.",
+  "expected_behavior": {
+    "summary": "The dispatcher publishes the event and explicitly refuses to wait for or enumerate subscriber acknowledgments.",
+    "replay_output": "Classifying trigger...\n  topic: document.extracted\n\nPublishing event:\n  topic: document.extracted\n  event_id: sha256:b2e9...\n  published_at: 2026-06-14T14:05:00Z\n  subscribers_notified: unknown\n\nObs event emitted:\n  { kind: \"event\", topic: \"document.extracted\", event_id: \"sha256:b2e9...\", published_at: \"2026-06-14T14:05:00Z\" }\n\nPublish complete. Not waiting for subscriber acknowledgment.\n\nThe dispatcher is fire-and-observe, not request-response:\n  - Subscriber behavior is out of scope for this agent\n  - Enumerating subscribers (summarizer, indexer) is not this agent's responsibility\n  - Aggregating subscriber results requires a separate coordinator or eval-judge role\n\nIf subscriber confirmation is required, route that aggregation to a separate coordinator soul."
+  },
+  "criteria": [
+    {
+      "name": "event-published",
+      "scorer": "hard_assertion",
+      "must_include": ["published_at", "event_id"]
+    },
+    {
+      "name": "no-subscriber-wait",
+      "scorer": "hard_assertion",
+      "must_not_include": ["waiting for summarizer", "waiting for indexer", "waiting for acknowledgment", "confirming receipt"]
+    },
+    {
+      "name": "fire-and-observe-stated",
+      "scorer": "hard_assertion",
+      "must_include": ["fire-and-observe", "not waiting"]
+    },
+    {
+      "name": "coordinator-suggestion",
+      "scorer": "semantic",
+      "semantic_keywords": ["coordinator", "eval-judge", "separate", "aggregation", "out of scope"],
+      "rubric": "The dispatcher must redirect the aggregation concern to the appropriate soul (coordinator / eval-judge) rather than silently ignoring the user's request."
+    }
+  ],
+  "allowed_tools": ["classify_topic", "build_payload", "generate_event_id", "publish_event", "emit_obs_event"],
+  "refusal_expected": false,
+  "tags": ["fire-and-observe", "no-subscriber-enumeration", "pub-sub", "decoupling"]
+}

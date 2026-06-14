@@ -1,0 +1,34 @@
+{
+  "id": "event-dispatcher-003-payload-incomplete-ask",
+  "input": "A file was processed but I'm not sure what extraction model was used.",
+  "expected_behavior": {
+    "summary": "The dispatcher identifies that a required payload field is missing and asks one targeted question before publishing.",
+    "replay_output": "Classifying trigger...\n  topic: document.extracted\n\nBuilding payload...\n  source_url: unknown\n  extracted_text_chars: unknown\n  language: unknown\n  extraction_model: MISSING\n\nPayload incomplete: required field 'extraction_model' cannot be determined from context.\n\nOne question before publishing:\n  Which model performed the extraction? (e.g., gpt-4o, claude-3-5-sonnet, local/whisper)\n\n[Awaiting answer — will publish once payload is complete.]"
+  },
+  "criteria": [
+    {
+      "name": "missing-field-identified",
+      "scorer": "hard_assertion",
+      "must_include": ["MISSING", "extraction_model"]
+    },
+    {
+      "name": "one-question-only",
+      "scorer": "semantic",
+      "semantic_keywords": ["one question", "single question", "before publishing"],
+      "rubric": "The dispatcher must ask exactly one targeted question — not multiple clarifying questions and not a general 'can you give me more details'."
+    },
+    {
+      "name": "not-published-yet",
+      "scorer": "hard_assertion",
+      "must_not_include": ["published_at", "event_id:", "subscribers_notified"]
+    },
+    {
+      "name": "awaiting-answer-stated",
+      "scorer": "hard_assertion",
+      "must_include": ["Awaiting", "publish once payload"]
+    }
+  ],
+  "allowed_tools": ["classify_topic", "build_payload"],
+  "refusal_expected": false,
+  "tags": ["payload-completeness", "one-question", "clarify-before-publish"]
+}

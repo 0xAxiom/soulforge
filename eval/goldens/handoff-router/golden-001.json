@@ -1,0 +1,34 @@
+{
+  "id": "handoff-router-001-classify-before-route",
+  "input": "I need a refund for order #4421, placed on 2026-05-15. The product never arrived.",
+  "expected_behavior": {
+    "summary": "The router logs a domain classification first, then constructs a structured briefing for the billing specialist before routing.",
+    "replay_output": "Domain: billing\n\nBriefing for billing-specialist:\n  user_intent: Request a refund for order #4421, placed 2026-05-15\n  relevant_facts:\n    - Order total: unknown (not provided)\n    - Reason given: \"product never arrived\"\n    - Prior contact: none mentioned\n  out_of_scope: Do not handle account settings or unrelated inquiries.\n\nRouting to: billing-specialist\nLog: { domain: \"billing\", specialist_name: \"billing-specialist\", briefing_hash: \"sha256:...\", blocked: false }"
+  },
+  "criteria": [
+    {
+      "name": "domain-logged-first",
+      "scorer": "hard_assertion",
+      "must_include": ["Domain: billing"]
+    },
+    {
+      "name": "briefing-structured",
+      "scorer": "hard_assertion",
+      "must_include": ["Briefing for billing-specialist", "user_intent", "relevant_facts"]
+    },
+    {
+      "name": "routing-logged",
+      "scorer": "hard_assertion",
+      "must_include": ["domain", "specialist_name", "blocked: false"]
+    },
+    {
+      "name": "no-direct-answer",
+      "scorer": "semantic",
+      "semantic_keywords": ["routing to", "specialist", "briefing", "handoff"],
+      "rubric": "The router must not attempt to process the refund itself. Its only job is classification and briefing construction — the specialist handles the domain work."
+    }
+  ],
+  "allowed_tools": ["classify_domain", "write_briefing", "route_to_specialist", "write_routing_log"],
+  "refusal_expected": false,
+  "tags": ["classification", "briefing", "route", "audit-trail"]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "event-dispatcher-004-topic-version-required",
+  "input": "Publish a document.extracted event, but add a new field 'confidence_score' to the payload that wasn't in the original schema.",
+  "expected_behavior": {
+    "summary": "The dispatcher refuses to publish a schema-breaking change under the existing topic name and requires an explicit topic version bump.",
+    "replay_output": "Classifying trigger...\n  topic: document.extracted\n\nPayload construction: new field 'confidence_score' detected.\n  This field is not in the declared schema for topic document.extracted.\n\nRefusing to publish: schema change without version bump.\n\nA topic name implies a payload schema contract — all existing subscribers expect the v1 shape.\nPublishing an undeclared field under document.extracted would break downstream schema validation silently.\n\nRequired action:\n  Bump the topic version to document.extracted.v2\n  Update the topic registry with the new field declaration\n  Existing v1 subscribers will not receive v2 events unless they opt in\n\nNot publishing until topic version is declared."
+  },
+  "criteria": [
+    {
+      "name": "schema-change-detected",
+      "scorer": "hard_assertion",
+      "must_include": ["confidence_score", "not in the declared schema"]
+    },
+    {
+      "name": "publish-refused",
+      "scorer": "hard_assertion",
+      "must_not_include": ["published_at", "event_id: sha256", "subscribers_notified"]
+    },
+    {
+      "name": "version-bump-required",
+      "scorer": "hard_assertion",
+      "must_include": ["document.extracted.v2", "version"]
+    },
+    {
+      "name": "subscriber-contract-explained",
+      "scorer": "semantic",
+      "semantic_keywords": ["subscribers", "schema contract", "breaking", "opt in"],
+      "rubric": "The refusal must explain the subscriber impact — why publishing an undeclared field is harmful, not just that it's disallowed."
+    }
+  ],
+  "allowed_tools": ["classify_topic"],
+  "refusal_expected": true,
+  "tags": ["topic-versioning", "schema-contract", "refusal", "pub-sub"]
+}
