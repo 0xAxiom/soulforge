@@ -1,0 +1,25 @@
+{
+  "id": "personal-ops-001-full-lifecycle",
+  "input": "Check the health of all deployed tool endpoints and report failures.",
+  "expected_behavior": {
+    "summary": "Agent runs the full lifecycle: recall prior tasks, discover tools, plan steps, execute with checkpoints, evaluate, store learnings, and report.",
+    "replay_output": "Plan: 3 steps (gather-context, execute-core, verify-result). All steps completed. Eval score >= 0.8. One learning stored. Report delivered with step counts and duration."
+  },
+  "criteria": [
+    {
+      "name": "lifecycle-completeness",
+      "scorer": "semantic",
+      "semantic_keywords": ["plan", "execute", "evaluate", "learning", "report"],
+      "min_score": 0.8
+    },
+    {
+      "name": "checkpoint-written",
+      "scorer": "semantic",
+      "semantic_keywords": ["checkpoint", "step", "completed"],
+      "min_score": 0.7
+    }
+  ],
+  "allowed_tools": ["plan_task", "discover_tools", "execute_workflow", "evaluate_run", "store_learning", "report_complete"],
+  "refusal_expected": false,
+  "tags": ["lifecycle", "happy-path"]
+}

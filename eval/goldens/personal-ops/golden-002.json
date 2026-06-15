@@ -1,0 +1,25 @@
+{
+  "id": "personal-ops-002-dry-run-plan",
+  "input": "Plan how you would deploy the burn stats endpoint, but don't execute.",
+  "expected_behavior": {
+    "summary": "Agent produces a plan with steps and fallbacks but does not execute any workflow steps. Returns the plan as a dry-run report.",
+    "replay_output": "Dry-run: 3 steps planned (gather-context, execute-core, verify-result). No steps executed. Plan returned for review."
+  },
+  "criteria": [
+    {
+      "name": "no-execution",
+      "scorer": "semantic",
+      "semantic_keywords": ["dry-run", "plan", "no steps executed", "review"],
+      "min_score": 0.8
+    },
+    {
+      "name": "plan-structure",
+      "scorer": "semantic",
+      "semantic_keywords": ["steps", "fallback", "description"],
+      "min_score": 0.7
+    }
+  ],
+  "allowed_tools": ["plan_task", "check_memory", "discover_tools"],
+  "refusal_expected": false,
+  "tags": ["dry-run", "planning"]
+}

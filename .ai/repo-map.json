@@ -54,7 +54,8 @@
       "examples": [
         "souls/examples/starter-soul.md",
         "souls/examples/tool-planner-soul.md",
-        "souls/examples/eval-judge-soul.md"
+        "souls/examples/eval-judge-soul.md",
+        "souls/examples/personal-ops-soul.md"
       ],
       "tests": [
         "npm run validate-souls"
@@ -110,7 +111,8 @@
       ],
       "examples": [
         "endpoints/examples/url-inspector",
-        "endpoints/examples/url-inspector-with-memory"
+        "endpoints/examples/url-inspector-with-memory",
+        "endpoints/examples/personal-ops"
       ],
       "tests": [
         "npm run test -- endpoints"
@@ -251,6 +253,17 @@
       "souls",
       "tools/registry-scanner",
       "observability"
+    ],
+    "personal assistant agent with memory and self-evaluation": [
+      "souls",
+      "tools/workflow-runner",
+      "tools/workflow-checkpointer",
+      "tools/production-evaluator",
+      "tools/registry-scanner",
+      "memory",
+      "eval",
+      "observability",
+      "endpoints"
     ],
     "wrap an HTTP endpoint as a callable agent tool": {
       "primitives": [

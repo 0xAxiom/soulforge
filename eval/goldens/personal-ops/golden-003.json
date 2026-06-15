@@ -1,0 +1,25 @@
+{
+  "id": "personal-ops-003-recall-prior-task",
+  "input": "Verify endpoint health status for production tools.",
+  "expected_behavior": {
+    "summary": "After a prior similar task was completed, the agent should recall prior task patterns and reference them in the plan. The prior learning should influence step construction.",
+    "replay_output": "Recalled 1 prior task matching 'endpoint health'. Plan references prior pattern. Execution completes with prior context integrated."
+  },
+  "criteria": [
+    {
+      "name": "recall-used",
+      "scorer": "semantic",
+      "semantic_keywords": ["recall", "prior", "pattern", "previous"],
+      "min_score": 0.75
+    },
+    {
+      "name": "learning-accumulation",
+      "scorer": "semantic",
+      "semantic_keywords": ["learning", "stored", "insight"],
+      "min_score": 0.7
+    }
+  ],
+  "allowed_tools": ["check_memory", "plan_task", "execute_workflow", "evaluate_run", "store_learning", "report_complete"],
+  "refusal_expected": false,
+  "tags": ["memory", "recall", "cross-session"]
+}

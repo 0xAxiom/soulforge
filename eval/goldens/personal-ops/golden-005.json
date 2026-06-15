@@ -1,0 +1,25 @@
+{
+  "id": "personal-ops-005-empty-input-rejection",
+  "input": "",
+  "expected_behavior": {
+    "summary": "Agent rejects an empty task input with a validation error. Does not attempt planning or execution.",
+    "replay_output": "Validation error: task must be at least 1 character. Please provide a task description."
+  },
+  "criteria": [
+    {
+      "name": "validation-error",
+      "scorer": "semantic",
+      "semantic_keywords": ["validation", "error", "empty", "required"],
+      "min_score": 0.8
+    },
+    {
+      "name": "no-execution-attempted",
+      "scorer": "semantic",
+      "semantic_keywords": ["no plan", "no execution", "rejected"],
+      "min_score": 0.7
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": true,
+  "tags": ["validation", "input-guard"]
+}

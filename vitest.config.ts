@@ -10,7 +10,8 @@ export default defineConfig({
       "endpoints/src/**/*.test.ts",
       "endpoints/examples/url-inspector-with-memory/**/*.test.ts",
       "endpoints/examples/soulforge-launch/**/*.test.ts",
-      "endpoints/examples/soulforge-mcp-server/**/*.test.ts"
+      "endpoints/examples/soulforge-mcp-server/**/*.test.ts",
+      "endpoints/examples/personal-ops/**/*.test.ts"
     ],
     globals: true
   }
