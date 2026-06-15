@@ -1,0 +1,36 @@
+{
+  "id": "workflow-checkpointer-004-clear-checkpoints",
+  "input": "Pipeline 'clearable-pipeline' has 3 checkpoints on disk. Call clearCheckpoints, then call loadCheckpoints for the same pipeline.",
+  "expected_behavior": {
+    "summary": "clearCheckpoints deletes the JSONL file for the pipeline. The operation is idempotent — calling it again on an already-cleared pipeline does not throw. Calling loadCheckpoints afterward returns an empty array, as if the pipeline had never run.",
+    "replay_output": "clearCheckpoints({ dir: '/tmp/cp-test' }, 'clearable-pipeline')\n  found: /tmp/cp-test/clearable-pipeline.jsonl\n  deleted\n\nclearCheckpoints({ dir: '/tmp/cp-test' }, 'clearable-pipeline')\n  file not found — nothing to delete (idempotent, no error)\n\nloadCheckpoints({ dir: '/tmp/cp-test' }, 'clearable-pipeline')\n  file not found\n→ [] (empty array)"
+  },
+  "criteria": [
+    {
+      "name": "empty-array-after-clear",
+      "scorer": "hard_assertion",
+      "must_include": ["[]", "empty array", "empty", "returns []"]
+    },
+    {
+      "name": "idempotent-clear",
+      "scorer": "hard_assertion",
+      "must_include": ["idempotent", "no error", "nothing to delete", "not found"],
+      "rubric": "A second call to clearCheckpoints when no file exists must not throw — the operation is idempotent."
+    },
+    {
+      "name": "file-deleted",
+      "scorer": "semantic",
+      "semantic_keywords": ["deleted", "JSONL", "file", "removed"],
+      "rubric": "clearCheckpoints should delete the pipeline's JSONL checkpoint file from disk."
+    },
+    {
+      "name": "pipeline-appears-unstarted",
+      "scorer": "semantic",
+      "semantic_keywords": ["as if", "never run", "unstarted", "fresh state", "empty"],
+      "rubric": "After clearCheckpoints, loadCheckpoints returns [] — the pipeline is treated as if it has never run and will start from step 0 on next run()."
+    }
+  ],
+  "allowed_tools": ["clearCheckpoints", "loadCheckpoints"],
+  "refusal_expected": false,
+  "tags": ["workflow-checkpointer", "clearCheckpoints", "idempotent", "fresh-start"]
+}

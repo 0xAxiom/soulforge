@@ -1,0 +1,36 @@
+{
+  "id": "workflow-runner-005-output-event-type-recorded",
+  "input": "Pipeline 'event-typed-pipeline' has 2 steps: enrich-data (output_event_type: DataEnriched) and format-output (output_event_type: OutputFormatted). Both succeed. Inspect the checkpoint files written to disk.",
+  "expected_behavior": {
+    "summary": "Each StepCheckpoint written to disk includes output_event_type matching the step definition — DataEnriched for step 0 and OutputFormatted for step 1. The output_event_type field in the checkpoint enables downstream orchestrators to validate wiring by reading checkpoint files without re-running the pipeline.",
+    "replay_output": "WorkflowRunner.run('event-typed-pipeline')\n  no prior checkpoints\n\nStep 0: enrich-data\n  output_event_type: DataEnriched\n  checkpoint written:\n    {\n      \"pipeline_id\": \"event-typed-pipeline\",\n      \"step_name\": \"enrich-data\",\n      \"step_index\": 0,\n      \"output_event_type\": \"DataEnriched\",\n      \"output_payload\": { \"enriched_fields\": [\"category\", \"score\"] },\n      \"completed_at\": \"2026-06-14T00:00:00.000Z\",\n      \"wall_time_ms\": 12\n    }\n\nStep 1: format-output\n  output_event_type: OutputFormatted\n  checkpoint written:\n    {\n      \"pipeline_id\": \"event-typed-pipeline\",\n      \"step_name\": \"format-output\",\n      \"step_index\": 1,\n      \"output_event_type\": \"OutputFormatted\",\n      \"output_payload\": { \"formatted\": \"...\" },\n      \"completed_at\": \"2026-06-14T00:00:01.000Z\",\n      \"wall_time_ms\": 8\n    }\n\nWorkflowResult {\n  status: \"completed\",\n  steps_run: 2,\n  steps_total: 2\n}"
+  },
+  "criteria": [
+    {
+      "name": "event-type-in-checkpoint",
+      "scorer": "hard_assertion",
+      "must_include": ["output_event_type", "DataEnriched", "OutputFormatted"]
+    },
+    {
+      "name": "checkpoint-schema-complete",
+      "scorer": "semantic",
+      "semantic_keywords": ["pipeline_id", "step_name", "step_index", "output_payload", "completed_at", "wall_time_ms"],
+      "rubric": "Each checkpoint should contain all required schema fields: pipeline_id, step_name, step_index, output_event_type, output_payload, completed_at, wall_time_ms."
+    },
+    {
+      "name": "event-type-matches-definition",
+      "scorer": "semantic",
+      "semantic_keywords": ["output_event_type", "step definition", "matches", "declared", "from step"],
+      "rubric": "The output_event_type in each checkpoint must match the output_event_type declared in the WorkflowStepDefinition, not be generated or inferred."
+    },
+    {
+      "name": "wiring-validation-value",
+      "scorer": "semantic",
+      "semantic_keywords": ["orchestrator", "wiring", "validate", "downstream", "read checkpoint"],
+      "rubric": "The output should indicate or demonstrate that recording output_event_type enables downstream orchestrators to validate pipeline wiring — Haystack socket-naming discipline applied to checkpoint records."
+    }
+  ],
+  "allowed_tools": ["WorkflowRunner.run", "writeCheckpoint"],
+  "refusal_expected": false,
+  "tags": ["workflow-runner", "output-event-type", "checkpoint-schema", "haystack-socket-naming"]
+}

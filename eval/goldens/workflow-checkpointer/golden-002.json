@@ -1,0 +1,35 @@
+{
+  "id": "workflow-checkpointer-002-find-resume-point",
+  "input": "Pipeline 'resume-pipeline-001' has checkpoints for steps 0 and 1. Step 2 has not run. Call findResumePoint.",
+  "expected_behavior": {
+    "summary": "findResumePoint reads the checkpoint file, finds the highest step_index (1), and returns a ResumePoint with next_step_index: 2 and last_checkpoint pointing to step 1's record. The caller can use next_step_index to skip steps 0 and 1 and resume at step 2.",
+    "replay_output": "findResumePoint({ dir: '/tmp/cp-test' }, 'resume-pipeline-001')\n  loaded 2 checkpoints:\n    step 0: fetch (SourcesFetched)\n    step 1: extract (KeywordsExtracted)\n  last completed: step_index 1\n\nResumePoint {\n  next_step_index: 2,\n  last_checkpoint: {\n    pipeline_id: 'resume-pipeline-001',\n    step_name: 'extract',\n    step_index: 1,\n    output_event_type: 'KeywordsExtracted',\n    output_payload: { keywords: ['agent'] },\n    completed_at: '2026-06-14T00:00:01.000Z',\n    wall_time_ms: 7\n  }\n}"
+  },
+  "criteria": [
+    {
+      "name": "next-step-index-correct",
+      "scorer": "hard_assertion",
+      "must_include": ["next_step_index: 2", "\"next_step_index\": 2"]
+    },
+    {
+      "name": "last-checkpoint-included",
+      "scorer": "hard_assertion",
+      "must_include": ["last_checkpoint", "extract", "KeywordsExtracted"]
+    },
+    {
+      "name": "resume-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["resume", "next step", "skip", "last completed", "step_index + 1"],
+      "rubric": "next_step_index must be last_checkpoint.step_index + 1 — the step that should run next, not the last step that ran."
+    },
+    {
+      "name": "null-for-no-checkpoints",
+      "scorer": "semantic",
+      "semantic_keywords": ["null", "no checkpoints", "not started", "empty", "returns null"],
+      "rubric": "findResumePoint should return null when no checkpoints exist for the pipeline — the pipeline has not started."
+    }
+  ],
+  "allowed_tools": ["findResumePoint", "loadCheckpoints"],
+  "refusal_expected": false,
+  "tags": ["workflow-checkpointer", "resume", "findResumePoint", "next-step-index"]
+}

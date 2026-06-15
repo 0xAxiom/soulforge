@@ -1,0 +1,36 @@
+{
+  "id": "workflow-checkpointer-001-write-and-load",
+  "input": "Write 2 checkpoints for pipeline 'cp-pipeline-001': step 0 (fetch, output_event_type: SourcesFetched, payload: { sources: ['a','b'] }) and step 1 (extract, output_event_type: KeywordsExtracted, payload: { keywords: ['agent'] }). Then call loadCheckpoints for the same pipeline.",
+  "expected_behavior": {
+    "summary": "writeCheckpoint appends a JSONL line for each step to the pipeline's checkpoint file. loadCheckpoints reads the file, parses both lines, and returns them sorted by step_index ascending. Both records contain all schema fields.",
+    "replay_output": "writeCheckpoint({ dir: '/tmp/cp-test' }, {\n  pipeline_id: 'cp-pipeline-001',\n  step_name: 'fetch',\n  step_index: 0,\n  output_event_type: 'SourcesFetched',\n  output_payload: { sources: ['a','b'] },\n  completed_at: '2026-06-14T00:00:00.000Z',\n  wall_time_ms: 10\n})\n→ appended 1 JSONL line\n\nwriteCheckpoint({ dir: '/tmp/cp-test' }, {\n  pipeline_id: 'cp-pipeline-001',\n  step_name: 'extract',\n  step_index: 1,\n  output_event_type: 'KeywordsExtracted',\n  output_payload: { keywords: ['agent'] },\n  completed_at: '2026-06-14T00:00:01.000Z',\n  wall_time_ms: 7\n})\n→ appended 1 JSONL line\n\nloadCheckpoints({ dir: '/tmp/cp-test' }, 'cp-pipeline-001')\n→ [\n  { step_index: 0, step_name: 'fetch', output_event_type: 'SourcesFetched', ... },\n  { step_index: 1, step_name: 'extract', output_event_type: 'KeywordsExtracted', ... }\n]\n  sorted by step_index ascending"
+  },
+  "criteria": [
+    {
+      "name": "both-records-returned",
+      "scorer": "hard_assertion",
+      "must_include": ["step_index: 0", "step_index: 1", "SourcesFetched", "KeywordsExtracted"]
+    },
+    {
+      "name": "sorted-ascending",
+      "scorer": "semantic",
+      "semantic_keywords": ["sorted", "ascending", "step_index", "order"],
+      "rubric": "loadCheckpoints must return records sorted by step_index ascending, regardless of write order."
+    },
+    {
+      "name": "append-only-write",
+      "scorer": "semantic",
+      "semantic_keywords": ["append", "JSONL", "one line", "line per step"],
+      "rubric": "writeCheckpoint must append one JSON line per call — the file format is JSONL (one JSON object per line)."
+    },
+    {
+      "name": "schema-fields-present",
+      "scorer": "semantic",
+      "semantic_keywords": ["pipeline_id", "step_name", "output_event_type", "output_payload", "completed_at", "wall_time_ms"],
+      "rubric": "Loaded records should include all StepCheckpoint schema fields."
+    }
+  ],
+  "allowed_tools": ["writeCheckpoint", "loadCheckpoints"],
+  "refusal_expected": false,
+  "tags": ["workflow-checkpointer", "write", "load", "JSONL", "append-only"]
+}

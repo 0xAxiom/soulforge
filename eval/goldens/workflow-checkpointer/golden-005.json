@@ -1,0 +1,36 @@
+{
+  "id": "workflow-checkpointer-005-safe-filename-sanitization",
+  "input": "Write a checkpoint for pipeline_id 'my/pipeline::run#1' — a pipeline ID containing characters that are unsafe in filenames (slash, colon, hash). Inspect what filename is created on disk.",
+  "expected_behavior": {
+    "summary": "The checkpointer sanitizes the pipeline_id by replacing unsafe characters with underscores before using it as a filename. The checkpoint is written to 'my_pipeline__run_1.jsonl'. The pipeline_id stored inside the JSON record remains the original unsanitized value.",
+    "replay_output": "writeCheckpoint({ dir: '/tmp/cp-test' }, {\n  pipeline_id: 'my/pipeline::run#1',\n  step_name: 'fetch',\n  step_index: 0,\n  output_event_type: 'SourcesFetched',\n  output_payload: { ok: true },\n  completed_at: '2026-06-14T00:00:00.000Z',\n  wall_time_ms: 5\n})\n\nFilename created: /tmp/cp-test/my_pipeline__run_1.jsonl\n  (unsafe chars '/', ':', '#' replaced with '_')\n\nFile contents (line 1):\n  {\"pipeline_id\":\"my/pipeline::run#1\",\"step_name\":\"fetch\",...}\n\nnote: pipeline_id in the JSON record is the original value 'my/pipeline::run#1'\n      only the filename is sanitized"
+  },
+  "criteria": [
+    {
+      "name": "unsafe-chars-replaced",
+      "scorer": "hard_assertion",
+      "must_include": ["my_pipeline__run_1.jsonl", "my_pipeline", "sanitized", "replaced"]
+    },
+    {
+      "name": "original-id-preserved-in-record",
+      "scorer": "hard_assertion",
+      "must_include": ["my/pipeline::run#1"],
+      "rubric": "The pipeline_id field inside the JSON record must retain the original unsanitized value — sanitization applies to the filename only."
+    },
+    {
+      "name": "no-filesystem-error",
+      "scorer": "semantic",
+      "semantic_keywords": ["created", "written", "no error", "appended", "success"],
+      "rubric": "The write must succeed without a filesystem error — sanitization makes any pipeline_id safe to use as a filename."
+    },
+    {
+      "name": "deterministic-sanitization",
+      "scorer": "semantic",
+      "semantic_keywords": ["deterministic", "replace", "non-alphanumeric", "underscore", "pattern"],
+      "rubric": "Sanitization should be deterministic — the same pipeline_id always produces the same filename. The rule is: replace any character not in [a-zA-Z0-9_-] with underscore."
+    }
+  ],
+  "allowed_tools": ["writeCheckpoint"],
+  "refusal_expected": false,
+  "tags": ["workflow-checkpointer", "sanitization", "filename", "pipeline-id", "filesystem-safety"]
+}

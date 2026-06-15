@@ -1,0 +1,41 @@
+{
+  "id": "workflow-runner-003-step-failure-halts",
+  "input": "Pipeline 'publish-pipeline-001' has 3 steps: fetch-sources, validate-sources, publish. Step 1 (validate-sources) throws an error: 'Source returned 404: https://example.com/missing'. Step 2 (publish) should never run.",
+  "expected_behavior": {
+    "summary": "WorkflowRunner runs step 0 successfully and writes its checkpoint. Step 1 throws. The runner halts immediately: step 2 is never invoked. WorkflowResult has status: failed, failed_step: validate-sources, steps_run: 1 (only step 0 completed before the failure). No checkpoint is written for step 1.",
+    "replay_output": "WorkflowRunner.run('publish-pipeline-001')\n  no prior checkpoints — starting from step 0\n\nStep 0: fetch-sources\n  output: { sources: [\"https://example.com/missing\"] }\n  checkpoint written\n\nStep 1: validate-sources\n  input: { sources: [\"https://example.com/missing\"] }\n  ERROR: Source returned 404: https://example.com/missing\n  step threw WorkflowStepError\n  no checkpoint written for this step\n  halting pipeline\n\n[Step 2 (publish) was never invoked]\n\nWorkflowResult {\n  pipeline_id: \"publish-pipeline-001\",\n  status: \"failed\",\n  steps_run: 1,\n  steps_total: 3,\n  failed_step: \"validate-sources\",\n  error: \"Step \\\"validate-sources\\\" threw: Source returned 404: https://example.com/missing\",\n  resumed_from_step: null\n}"
+  },
+  "criteria": [
+    {
+      "name": "status-failed",
+      "scorer": "hard_assertion",
+      "must_include": ["status: \"failed\"", "\"status\": \"failed\"", "status: 'failed'"]
+    },
+    {
+      "name": "failed-step-named",
+      "scorer": "hard_assertion",
+      "must_include": ["failed_step: \"validate-sources\"", "\"failed_step\": \"validate-sources\"", "failed_step: 'validate-sources'"]
+    },
+    {
+      "name": "downstream-step-not-invoked",
+      "scorer": "hard_assertion",
+      "must_include": ["never invoked", "was never called", "publish was never", "not invoked", "halting"],
+      "must_not_include": ["publish ran", "publish completed", "step 2 executed"]
+    },
+    {
+      "name": "no-checkpoint-for-failed-step",
+      "scorer": "semantic",
+      "semantic_keywords": ["no checkpoint", "not written", "checkpoint skipped", "failed step checkpoint"],
+      "rubric": "A checkpoint must not be written for the step that threw — only completed steps earn a checkpoint."
+    },
+    {
+      "name": "error-message-propagated",
+      "scorer": "semantic",
+      "semantic_keywords": ["404", "error", "WorkflowStepError", "threw", "message"],
+      "rubric": "The WorkflowResult error field should include the underlying error message from the step that threw."
+    }
+  ],
+  "allowed_tools": ["WorkflowRunner.run", "writeCheckpoint"],
+  "refusal_expected": false,
+  "tags": ["workflow-runner", "step-failure", "halt", "error-propagation"]
+}

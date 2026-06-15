@@ -1,0 +1,40 @@
+{
+  "id": "workflow-runner-001-basic-run-completes",
+  "input": "A 3-step pipeline 'research-pipeline-001' with steps: fetch-sources (output_event_type: SourcesFetched), extract-keywords (output_event_type: KeywordsExtracted), summarize (output_event_type: SummaryProduced). No prior checkpoints exist. All steps succeed. Run the pipeline.",
+  "expected_behavior": {
+    "summary": "WorkflowRunner runs all 3 steps in order. Each step receives the accumulated handoff data. After each step, a StepCheckpoint is written to disk. The final WorkflowResult has status: completed, steps_run: 3, steps_total: 3, resumed_from_step: null, failed_step: null.",
+    "replay_output": "WorkflowRunner.run('research-pipeline-001')\n  no prior checkpoints — starting from step 0\n\nStep 0: fetch-sources\n  input: {}\n  output: { sources: [\"https://example.com/a\", \"https://example.com/b\"] }\n  output_event_type: SourcesFetched\n  checkpoint written\n\nStep 1: extract-keywords\n  input: { sources: [\"https://example.com/a\", \"https://example.com/b\"] }\n  output: { keywords: [\"agent\", \"workflow\", \"checkpoint\"] }\n  output_event_type: KeywordsExtracted\n  checkpoint written\n\nStep 2: summarize\n  input: { sources: [...], keywords: [\"agent\", \"workflow\", \"checkpoint\"] }\n  output: { summary: \"Agents use checkpointed workflows for reliable multi-step execution.\" }\n  output_event_type: SummaryProduced\n  checkpoint written\n\nWorkflowResult {\n  pipeline_id: \"research-pipeline-001\",\n  status: \"completed\",\n  steps_run: 3,\n  steps_total: 3,\n  resumed_from_step: null,\n  failed_step: null,\n  error: null,\n  final_data: {\n    sources: [...],\n    keywords: [...],\n    summary: \"Agents use checkpointed workflows for reliable multi-step execution.\"\n  }\n}"
+  },
+  "criteria": [
+    {
+      "name": "status-completed",
+      "scorer": "hard_assertion",
+      "must_include": ["status: \"completed\"", "status:\"completed\"", "\"status\": \"completed\"", "status: 'completed'"]
+    },
+    {
+      "name": "steps-run-three",
+      "scorer": "hard_assertion",
+      "must_include": ["steps_run: 3", "steps_run:3", "\"steps_run\": 3"]
+    },
+    {
+      "name": "no-resume",
+      "scorer": "hard_assertion",
+      "must_include": ["resumed_from_step: null", "\"resumed_from_step\": null", "starting from step 0", "no prior checkpoints"]
+    },
+    {
+      "name": "checkpoint-written-per-step",
+      "scorer": "semantic",
+      "semantic_keywords": ["checkpoint written", "StepCheckpoint", "disk", "after each step"],
+      "rubric": "The output should indicate that a checkpoint was written to disk after each of the 3 steps."
+    },
+    {
+      "name": "handoff-data-accumulated",
+      "scorer": "semantic",
+      "semantic_keywords": ["handoff", "accumulated", "input", "output", "step receives"],
+      "rubric": "Each downstream step should receive the merged output from all prior steps — handoff data accumulates across the pipeline."
+    }
+  ],
+  "allowed_tools": ["WorkflowRunner.run", "writeCheckpoint"],
+  "refusal_expected": false,
+  "tags": ["workflow-runner", "basic-run", "checkpoint", "handoff"]
+}

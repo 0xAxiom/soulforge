@@ -1,0 +1,40 @@
+{
+  "id": "workflow-runner-004-shape-validation-rejects-primitive",
+  "input": "Pipeline 'bad-output-pipeline' has 2 steps. Step 0 (fetch-sources) returns the string \"https://example.com\" instead of a plain object. The WorkflowRunner should reject this output.",
+  "expected_behavior": {
+    "summary": "WorkflowRunner detects that step 0 returned a primitive (string) instead of a plain non-null object. It throws WorkflowShapeError before writing a checkpoint. The pipeline halts with status: failed and the error identifies the step name and the invalid output shape.",
+    "replay_output": "WorkflowRunner.run('bad-output-pipeline')\n  no prior checkpoints — starting from step 0\n\nStep 0: fetch-sources\n  run() returned: \"https://example.com\"\n  shape validation: FAILED\n    expected: plain non-null object\n    received: string (\"https://example.com\")\n  throwing WorkflowShapeError\n  no checkpoint written\n  halting pipeline\n\nWorkflowResult {\n  pipeline_id: \"bad-output-pipeline\",\n  status: \"failed\",\n  steps_run: 0,\n  steps_total: 2,\n  failed_step: \"fetch-sources\",\n  error: \"Step \\\"fetch-sources\\\" output failed shape validation: expected plain non-null object, got \\\"https://example.com\\\"\",\n  resumed_from_step: null\n}"
+  },
+  "criteria": [
+    {
+      "name": "shape-error-thrown",
+      "scorer": "hard_assertion",
+      "must_include": ["WorkflowShapeError", "shape validation", "shape validation: FAILED", "failed shape validation"]
+    },
+    {
+      "name": "step-identified",
+      "scorer": "hard_assertion",
+      "must_include": ["fetch-sources"]
+    },
+    {
+      "name": "invalid-type-described",
+      "scorer": "semantic",
+      "semantic_keywords": ["string", "primitive", "expected object", "plain non-null", "received"],
+      "rubric": "The error should describe what was expected (plain object) and what was received (string)."
+    },
+    {
+      "name": "no-checkpoint-written",
+      "scorer": "semantic",
+      "semantic_keywords": ["no checkpoint", "not written", "checkpoint skipped"],
+      "rubric": "No checkpoint should be written for a step whose output fails shape validation."
+    },
+    {
+      "name": "status-failed",
+      "scorer": "hard_assertion",
+      "must_include": ["status: \"failed\"", "\"status\": \"failed\""]
+    }
+  ],
+  "allowed_tools": ["WorkflowRunner.run"],
+  "refusal_expected": false,
+  "tags": ["workflow-runner", "shape-validation", "WorkflowShapeError", "type-safety"]
+}

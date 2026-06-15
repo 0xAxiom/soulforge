@@ -1,0 +1,34 @@
+{
+  "id": "workflow-checkpointer-003-sequence-validation-gap",
+  "input": "Pipeline 'gapped-pipeline' has checkpoints for steps 0 and 2, but step 1 is missing (the JSONL file has two records: step_index 0 and step_index 2). Call validateSequence.",
+  "expected_behavior": {
+    "summary": "validateSequence detects a gap at step_index 1 and returns a SequenceValidation with valid: false, listing the missing index. The gap means the resume point is unreliable — step 2's input data may not be consistent with the full pipeline state.",
+    "replay_output": "validateSequence({ dir: '/tmp/cp-test' }, 'gapped-pipeline')\n  loaded 2 checkpoints:\n    step_index 0: fetch\n    step_index 2: publish\n  expected indices: [0, 1, 2]\n  found indices:    [0, 2]\n  gap detected at step_index 1\n\nSequenceValidation {\n  valid: false,\n  gaps: [1],\n  duplicates: [],\n  out_of_order: false,\n  highest_index: 2,\n  count: 2\n}"
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "\"valid\": false"]
+    },
+    {
+      "name": "gap-at-index-1",
+      "scorer": "hard_assertion",
+      "must_include": ["gaps: [1]", "\"gaps\": [1]", "gap at step_index 1", "gap detected at 1", "missing index 1"]
+    },
+    {
+      "name": "no-false-duplicates",
+      "scorer": "hard_assertion",
+      "must_include": ["duplicates: []", "\"duplicates\": []", "no duplicates"]
+    },
+    {
+      "name": "gap-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["gap", "missing", "unreliable", "resume point", "consistent", "sequence integrity"],
+      "rubric": "The output should convey why a gap matters: the resume state may be inconsistent if step 1's output was never persisted, making step 2's checkpoint unreliable as a resume point."
+    }
+  ],
+  "allowed_tools": ["validateSequence", "loadCheckpoints"],
+  "refusal_expected": false,
+  "tags": ["workflow-checkpointer", "validateSequence", "gap-detection", "sequence-integrity"]
+}

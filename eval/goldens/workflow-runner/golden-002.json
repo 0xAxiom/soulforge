@@ -1,0 +1,41 @@
+{
+  "id": "workflow-runner-002-resume-from-checkpoint",
+  "input": "Pipeline 'research-pipeline-002' has 3 steps: fetch-sources, extract-keywords, summarize. Checkpoints exist for steps 0 and 1 (fetch-sources and extract-keywords completed). Step 2 (summarize) has not run yet. Call run() again on the same pipeline.",
+  "expected_behavior": {
+    "summary": "WorkflowRunner loads the 2 existing checkpoints, reconstructs handoff data from their output_payloads, and skips to step 2. Only summarize runs. steps_run is 1, resumed_from_step is 2. The already-completed steps are never re-invoked.",
+    "replay_output": "WorkflowRunner.run('research-pipeline-002')\n  found 2 existing checkpoints:\n    step 0: fetch-sources (SourcesFetched)\n    step 1: extract-keywords (KeywordsExtracted)\n  resuming from step index 2\n\n  reconstructing handoff data from checkpoints:\n    merged: { sources: [...], keywords: [\"agent\", \"workflow\", \"checkpoint\"] }\n\nStep 2: summarize\n  input: { sources: [...], keywords: [\"agent\", \"workflow\", \"checkpoint\"] }\n  output: { summary: \"Agents use checkpointed workflows.\" }\n  output_event_type: SummaryProduced\n  checkpoint written\n\nWorkflowResult {\n  pipeline_id: \"research-pipeline-002\",\n  status: \"completed\",\n  steps_run: 1,\n  steps_total: 3,\n  resumed_from_step: 2,\n  failed_step: null,\n  error: null\n}"
+  },
+  "criteria": [
+    {
+      "name": "resumed-from-step-2",
+      "scorer": "hard_assertion",
+      "must_include": ["resumed_from_step: 2", "\"resumed_from_step\": 2", "resuming from step", "step index 2"]
+    },
+    {
+      "name": "steps-run-one",
+      "scorer": "hard_assertion",
+      "must_include": ["steps_run: 1", "\"steps_run\": 1"]
+    },
+    {
+      "name": "completed-steps-skipped",
+      "scorer": "hard_assertion",
+      "must_not_include": ["fetch-sources ran", "extract-keywords ran", "step 0 executed", "step 1 executed"],
+      "rubric": "Steps 0 and 1 must not be re-executed — they are loaded from checkpoints only."
+    },
+    {
+      "name": "handoff-reconstructed-from-checkpoints",
+      "scorer": "semantic",
+      "semantic_keywords": ["reconstructed", "checkpoint", "output_payload", "merged", "handoff"],
+      "rubric": "The runner should reconstruct accumulated handoff data from prior checkpoint output_payloads before running the remaining step."
+    },
+    {
+      "name": "idempotency-gate",
+      "scorer": "semantic",
+      "semantic_keywords": ["idempotency", "pipeline_id", "already completed", "skip", "resume"],
+      "rubric": "The resume behavior demonstrates that pipeline_id is the idempotency key — calling run() again on the same pipeline does not re-run completed steps."
+    }
+  ],
+  "allowed_tools": ["WorkflowRunner.run", "loadCheckpoints", "writeCheckpoint"],
+  "refusal_expected": false,
+  "tags": ["workflow-runner", "resume", "checkpoint", "idempotency"]
+}
