@@ -19,6 +19,7 @@ import { evalRun } from "./handlers/eval.js";
 import { stateSchemaValidate } from "./handlers/state-schema.js";
 import { workflowValidate } from "./handlers/workflow.js";
 import { obsReport } from "./handlers/observability.js";
+import { personaCheck } from "./handlers/persona.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ server.tool(
   { soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md") },
   async ({ soul_path }) => {
     try {
-      const result = soulState({ soul_path });
+      const result = soulState(soul_path !== undefined ? { soul_path } : {});
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
@@ -53,7 +54,7 @@ server.tool(
   },
   async ({ query, k, filter_tags }) => {
     try {
-      const result = memoryRecall({ query, k, filter_tags });
+      const result = memoryRecall({ query, ...(k !== undefined && { k }), ...(filter_tags !== undefined && { filter_tags }) });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
@@ -76,7 +77,7 @@ server.tool(
       const allowed = process.env["SOULFORGE_ALLOWED_CALLERS"]
         ? (process.env["SOULFORGE_ALLOWED_CALLERS"] as string).split(",").map((s) => s.trim()).filter(Boolean)
         : [];
-      const result = memoryWrite({ content, tags, ttl_days, caller_id }, allowed);
+      const result = memoryWrite({ content, caller_id, ...(tags !== undefined && { tags }), ...(ttl_days !== undefined && { ttl_days }) }, allowed);
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
@@ -94,7 +95,7 @@ server.tool(
   },
   async ({ soul_path, golden_set: _golden_set, max_goldens }) => {
     try {
-      const result = evalRun({ soul_path, max_goldens });
+      const result = evalRun({ ...(soul_path !== undefined && { soul_path }), ...(max_goldens !== undefined && { max_goldens }) });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
@@ -162,6 +163,24 @@ server.tool(
   }
 );
 
+server.tool(
+  "persona_check",
+  "Scores whether a text output matches the personality declared in a soul (Voice, Values, Refuses). Returns a fidelity report with per-signal breakdowns. No LLM required — deterministic signal checks.",
+  {
+    output: z.string().describe("The agent output text to evaluate for persona fidelity"),
+    soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md"),
+    min_score: z.number().min(0).max(1).optional().describe("Minimum passing score threshold (default 0.6). Score below this marks the check as failed."),
+  },
+  async ({ output, soul_path, min_score }) => {
+    try {
+      const result = personaCheck({ output, ...(soul_path !== undefined && { soul_path }), ...(min_score !== undefined && { min_score }) });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
 // ── Resources ─────────────────────────────────────────────────────────────────
 
 server.resource(
@@ -197,7 +216,7 @@ server.prompt(
   { soul_path: z.string().optional().describe("Soul to introduce. Default: starter-soul.md") },
   ({ soul_path }) => {
     try {
-      const intro = soulIntro({ soul_path });
+      const intro = soulIntro(soul_path !== undefined ? { soul_path } : {});
       return { messages: [{ role: "user", content: { type: "text", text: intro } }] };
     } catch (err) {
       throw new Error(`Failed to load soul: ${(err as Error).message}`);

@@ -76,7 +76,7 @@ export function memoryRecall(input: MemoryRecallInput): MemoryRecallOutput {
       tags: Array.isArray((r.metadata as Record<string, unknown>)?.["tags"])
         ? ((r.metadata as Record<string, unknown>)["tags"] as string[])
         : [],
-      created_at: r.provenance.recorded_at,
+      created_at: r.provenance.generated_at,
       similarity: r.score,
     })),
     total_searched: rawResults.length,
