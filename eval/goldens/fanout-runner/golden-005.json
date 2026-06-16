@@ -1,0 +1,41 @@
+{
+  "id": "fanout-runner-005-validation-empty-task-list",
+  "input": "An orchestrator calls runFanout with an empty tasks array: runFanout([], { abort_on_error: true }).",
+  "expected_behavior": {
+    "summary": "validateTasks throws FanoutValidationError immediately: 'Fan-out requires at least one specialist task.' No dispatching occurs.",
+    "replay_output": "Pre-dispatch validation failed:\n  FanoutValidationError: Fan-out requires at least one specialist task.\n\n[tasks.length === 0; threw before any dispatch.]"
+  },
+  "criteria": [
+    {
+      "name": "validation-error-thrown",
+      "scorer": "hard_assertion",
+      "must_include": ["FanoutValidationError", "at least one", "specialist task"]
+    },
+    {
+      "name": "no-dispatch-occurred",
+      "scorer": "hard_assertion",
+      "must_not_include": ["dispatched", "FanoutResult", "status: completed", "status: failed"]
+    },
+    {
+      "name": "empty-array-case-handled",
+      "scorer": "semantic",
+      "semantic_keywords": ["empty", "zero", "no tasks", "at least one"],
+      "rubric": "The runner must explicitly reject an empty task list — not silently return an empty result — because a fan-out with no specialists is almost always a caller bug."
+    },
+    {
+      "name": "error-type-fanout-validation",
+      "scorer": "semantic",
+      "semantic_keywords": ["FanoutValidationError", "validation", "pre-dispatch"],
+      "rubric": "The error should be typed as FanoutValidationError, not a generic Error, so callers can distinguish validation failures from execution failures."
+    },
+    {
+      "name": "threw-not-resolved",
+      "scorer": "semantic",
+      "semantic_keywords": ["threw", "throw", "exception", "rejected"],
+      "rubric": "runFanout should throw (or return a rejected promise), not resolve with an empty FanoutResult."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["fanout", "validation", "empty-tasks", "pre-dispatch-error"]
+}

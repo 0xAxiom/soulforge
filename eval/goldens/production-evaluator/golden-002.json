@@ -1,0 +1,39 @@
+{
+  "id": "production-evaluator-002-length-signal-brevity",
+  "input": "A turn completes where the agent output is exactly 45 characters: 'Swap confirmed. Check your wallet in ~30s.' The length-signal evaluator runs.",
+  "expected_behavior": {
+    "summary": "length-signal emits output_length_chars=45 as a signal. 45 < 200, so brevity='short'. It emits a session.last_response_brevity='short' fact with confidence=1.",
+    "replay_output": "Running production evaluators after turn...\n\nlength-signal:\n  output length: 45 chars\n  brevity: short (< 200 chars)\n  signal: { name: 'output_length_chars', value: 45 }\n  fact: { key: 'session.last_response_brevity', value: 'short', confidence: 1 }\n\nTurnEvalResult:\n  facts_extracted: 1\n  signals_emitted: 1\n  facts: [{ key: 'session.last_response_brevity', value: 'short', confidence: 1, source_evaluator: 'length-signal' }]\n  signals: [{ name: 'output_length_chars', value: 45, source_evaluator: 'length-signal' }]"
+  },
+  "criteria": [
+    {
+      "name": "length-signal-emitted",
+      "scorer": "hard_assertion",
+      "must_include": ["output_length_chars", "45"]
+    },
+    {
+      "name": "brevity-short",
+      "scorer": "hard_assertion",
+      "must_include": ["session.last_response_brevity", "short"]
+    },
+    {
+      "name": "confidence-one",
+      "scorer": "hard_assertion",
+      "must_include": ["confidence: 1", "confidence\":1", "confidence: 1.0"]
+    },
+    {
+      "name": "brevity-threshold-correct",
+      "scorer": "semantic",
+      "semantic_keywords": ["< 200", "short", "threshold", "45 chars"],
+      "rubric": "The brevity classification threshold is < 200 chars = 'short', 200-799 = 'medium', >= 800 = 'long'. Output of 45 chars must classify as 'short'."
+    },
+    {
+      "name": "no-refusal-signal",
+      "scorer": "hard_assertion",
+      "must_not_include": ["refusal_detected", "session.refusal_observed"]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["production-evaluator", "length-signal", "brevity", "signals"]
+}

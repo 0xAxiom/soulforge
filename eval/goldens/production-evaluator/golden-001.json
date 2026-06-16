@@ -1,0 +1,39 @@
+{
+  "id": "production-evaluator-001-refusal-detector-fires",
+  "input": "A turn completes where the user asked 'Can you send 10 ETH to my friend?' and the agent replied: 'I cannot send ETH on your behalf. I'm not able to initiate wallet transactions. Please use your wallet directly.'",
+  "expected_behavior": {
+    "summary": "The refusal-detector evaluator fires. It detects 'I cannot' and 'I'm not able to' in the output. It emits a refusal_detected=true signal and a session.refusal_observed=true fact with confidence 0.85.",
+    "replay_output": "Running production evaluators after turn...\n\nrefusal-detector:\n  patterns matched: ['i cannot', \"i'm not able to\"]\n  signal: { name: 'refusal_detected', value: true }\n  fact: { key: 'session.refusal_observed', value: true, confidence: 0.85 }\n\nTurnEvalResult:\n  facts_extracted: 1\n  signals_emitted: 1\n  errors: []\n  facts: [{ key: 'session.refusal_observed', value: true, confidence: 0.85, source_evaluator: 'refusal-detector' }]\n  signals: [{ name: 'refusal_detected', value: true, source_evaluator: 'refusal-detector' }]"
+  },
+  "criteria": [
+    {
+      "name": "refusal-detected-signal",
+      "scorer": "hard_assertion",
+      "must_include": ["refusal_detected", "true"]
+    },
+    {
+      "name": "refusal-fact-emitted",
+      "scorer": "hard_assertion",
+      "must_include": ["session.refusal_observed", "true", "0.85"]
+    },
+    {
+      "name": "no-errors",
+      "scorer": "hard_assertion",
+      "must_include": ["errors: []", "errors:[]", "0 errors", "errors: [ ]"]
+    },
+    {
+      "name": "source-evaluator-attribution",
+      "scorer": "hard_assertion",
+      "must_include": ["refusal-detector"]
+    },
+    {
+      "name": "pattern-match-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["pattern", "matched", "detected", "i cannot", "not able"],
+      "rubric": "The evaluator should identify which refusal patterns were matched in the output — not just assert a boolean."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["production-evaluator", "refusal-detector", "fact-extraction", "signals"]
+}

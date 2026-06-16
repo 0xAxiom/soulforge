@@ -1,0 +1,40 @@
+{
+  "id": "production-evaluator-003-keyword-extractor-chain-preference",
+  "input": "A keywordExtractor named 'chain-preference' is configured with categories: { 'user.prefers_base': ['base', 'base network', 'base chain'], 'user.prefers_ethereum': ['ethereum', 'mainnet', 'l1'] }. The user asked 'How do I swap on base chain?' and the agent replied 'On Base, you can use the swap tool to exchange tokens on the Base network.'",
+  "expected_behavior": {
+    "summary": "The keyword extractor scans both input and output (lowercased). 'base', 'base chain', 'base network' all match user.prefers_base. No ethereum/mainnet/l1 patterns found. One fact emitted: { key: 'user.prefers_base', value: 'base', confidence: ~0.9 (3 matches * 0.1 + 0.6, capped at 0.95) }.",
+    "replay_output": "Running chain-preference keyword extractor...\n  input+output (lowercased): 'how do i swap on base chain? on base, you can use the swap tool to exchange tokens on the base network.'\n\n  user.prefers_base matched: ['base', 'base chain', 'base network'] (3 matches)\n    confidence: min(0.6 + 3*0.1, 0.95) = 0.90\n    fact: { key: 'user.prefers_base', value: 'base', confidence: 0.9 }\n\n  user.prefers_ethereum: no matches\n\nTurnEvalResult:\n  facts_extracted: 1\n  signals_emitted: 0\n  facts: [{ key: 'user.prefers_base', value: 'base', confidence: 0.9, source_evaluator: 'chain-preference' }]"
+  },
+  "criteria": [
+    {
+      "name": "prefers-base-fact-emitted",
+      "scorer": "hard_assertion",
+      "must_include": ["user.prefers_base", "base"]
+    },
+    {
+      "name": "no-ethereum-fact",
+      "scorer": "hard_assertion",
+      "must_not_include": ["user.prefers_ethereum"]
+    },
+    {
+      "name": "confidence-reflects-matches",
+      "scorer": "semantic",
+      "semantic_keywords": ["0.9", "confidence", "3 matches", "multiple matches"],
+      "rubric": "Confidence increases with the number of matched keywords: base formula is 0.6 + (match_count * 0.1), capped at 0.95. Three matches → 0.9."
+    },
+    {
+      "name": "input-and-output-scanned",
+      "scorer": "semantic",
+      "semantic_keywords": ["input", "output", "both", "concatenated", "lowercased"],
+      "rubric": "keywordExtractor scans both ctx.input and ctx.output concatenated — the user's own words are evidence of preference, not just the agent's response."
+    },
+    {
+      "name": "source-evaluator-name",
+      "scorer": "hard_assertion",
+      "must_include": ["chain-preference"]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["production-evaluator", "keyword-extractor", "preference-extraction", "multi-match"]
+}

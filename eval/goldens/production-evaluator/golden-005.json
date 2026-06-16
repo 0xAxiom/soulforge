@@ -1,0 +1,40 @@
+{
+  "id": "production-evaluator-005-evaluator-throws-isolated",
+  "input": "Three evaluators are registered: refusal-detector (stable), a buggy-evaluator that always throws TypeError('unexpected null'), and length-signal (stable). A normal agent turn completes.",
+  "expected_behavior": {
+    "summary": "ProductionEvaluatorRunner isolates the buggy-evaluator failure. refusal-detector and length-signal still run and produce their outputs. TurnEvalResult has errors=[{name:'buggy-evaluator', error:'unexpected null'}], but facts_extracted and signals_emitted reflect the two stable evaluators' output. The runner does not throw.",
+    "replay_output": "Running 3 production evaluators after turn...\n\nrefusal-detector: ok — refusal_detected=false (signal)\nlength-signal: ok — output_length_chars=312 (signal), session.last_response_brevity='medium' (fact)\nbuggy-evaluator: ERROR — TypeError: unexpected null\n  (caught and isolated — other evaluators unaffected)\n\nTurnEvalResult:\n  evaluator_count: 3\n  facts_extracted: 1\n  signals_emitted: 2\n  errors: [{ name: 'buggy-evaluator', error: 'unexpected null' }]\n  (runner did not throw)"
+  },
+  "criteria": [
+    {
+      "name": "error-captured-not-thrown",
+      "scorer": "hard_assertion",
+      "must_include": ["buggy-evaluator", "unexpected null"],
+      "must_not_include": ["runner threw", "uncaught", "unhandled exception"]
+    },
+    {
+      "name": "stable-evaluators-ran",
+      "scorer": "hard_assertion",
+      "must_include": ["refusal-detector", "length-signal"]
+    },
+    {
+      "name": "facts-from-stable-evaluators",
+      "scorer": "hard_assertion",
+      "must_include": ["session.last_response_brevity", "medium"]
+    },
+    {
+      "name": "errors-array-populated",
+      "scorer": "hard_assertion",
+      "must_include": ["errors:", "buggy-evaluator", "unexpected null"]
+    },
+    {
+      "name": "isolation-principle",
+      "scorer": "semantic",
+      "semantic_keywords": ["isolated", "caught", "unaffected", "other evaluators", "still ran"],
+      "rubric": "A single evaluator throwing must not crash the runner or prevent other evaluators from completing. The ProductionEvaluatorDef contract states: 'Must NOT throw — return {} on unexpected input rather than throwing.' The runner enforces this by catching and logging, not by relying on evaluator authors to comply."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["production-evaluator", "error-isolation", "resilience", "multi-evaluator"]
+}

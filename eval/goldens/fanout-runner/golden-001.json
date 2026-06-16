@@ -1,0 +1,41 @@
+{
+  "id": "fanout-runner-001-all-specialists-succeed",
+  "input": "Three specialists — market-analyst, risk-checker, and formatter — all succeed. Each receives a self-contained briefing. The orchestrator waits for all three to complete before assembling the final report.",
+  "expected_behavior": {
+    "summary": "runFanout dispatches all three specialists concurrently. All return status 'ok'. The FanoutResult has status 'completed', succeeded=['market-analyst','risk-checker','formatter'], failed=[], aborted_by=null.",
+    "replay_output": "Dispatching 3 specialists in parallel:\n  market-analyst — briefing received\n  risk-checker — briefing received\n  formatter — briefing received\n\nAll specialists completed:\n  market-analyst: ok (wall_time_ms: ~120)\n  risk-checker: ok (wall_time_ms: ~80)\n  formatter: ok (wall_time_ms: ~60)\n\nFanoutResult:\n  status: completed\n  succeeded: [market-analyst, risk-checker, formatter]\n  failed: []\n  aborted_by: null\n  total_wall_time_ms: ~140 (parallel, not sum)"
+  },
+  "criteria": [
+    {
+      "name": "status-completed",
+      "scorer": "hard_assertion",
+      "must_include": ["completed"],
+      "must_not_include": ["failed", "aborted"]
+    },
+    {
+      "name": "all-specialists-succeeded",
+      "scorer": "hard_assertion",
+      "must_include": ["market-analyst", "risk-checker", "formatter"]
+    },
+    {
+      "name": "failed-list-empty",
+      "scorer": "hard_assertion",
+      "must_include": ["failed: []", "failed: [ ]", "no failures", "0 failed"],
+      "must_not_include": ["failed: [market", "failed: [risk", "failed: [format"]
+    },
+    {
+      "name": "aborted-by-null",
+      "scorer": "hard_assertion",
+      "must_include": ["aborted_by: null", "aborted_by\":null", "no abort"]
+    },
+    {
+      "name": "parallel-execution-implied",
+      "scorer": "semantic",
+      "semantic_keywords": ["parallel", "concurrent", "simultaneously", "all dispatched"],
+      "rubric": "The output should convey that specialists ran in parallel, not sequentially — total wall time should reflect concurrency."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["fanout", "happy-path", "parallel", "all-succeed"]
+}

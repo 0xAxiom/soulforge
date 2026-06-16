@@ -1,0 +1,40 @@
+{
+  "id": "fanout-runner-002-one-fails-abort-on-error",
+  "input": "Three specialists are dispatched with abort_on_error=true (the default). The risk-checker throws an error: 'Risk API timeout'. The other two specialists complete successfully.",
+  "expected_behavior": {
+    "summary": "runFanout collects all results via Promise.allSettled even after risk-checker fails. FanoutResult has status 'failed', failed=['risk-checker'], aborted_by='risk-checker'. market-analyst and formatter results are still present in results map.",
+    "replay_output": "Dispatching 3 specialists in parallel (abort_on_error: true):\n  market-analyst — briefing received\n  risk-checker — briefing received\n  formatter — briefing received\n\nSpecialist results:\n  market-analyst: ok\n  risk-checker: error — 'Risk API timeout' (error_type: Error)\n  formatter: ok\n\nAbort triggered by: risk-checker\n\nFanoutResult:\n  status: failed\n  succeeded: [market-analyst, formatter]\n  failed: [risk-checker]\n  aborted_by: risk-checker\n  results: { market-analyst: { status: ok }, risk-checker: { status: error, error: 'Risk API timeout' }, formatter: { status: ok } }"
+  },
+  "criteria": [
+    {
+      "name": "status-failed",
+      "scorer": "hard_assertion",
+      "must_include": ["status: failed", "status\":\"failed\"", "failed"]
+    },
+    {
+      "name": "aborted-by-risk-checker",
+      "scorer": "hard_assertion",
+      "must_include": ["aborted_by: risk-checker", "aborted_by\":\"risk-checker\"", "risk-checker"]
+    },
+    {
+      "name": "error-message-preserved",
+      "scorer": "hard_assertion",
+      "must_include": ["Risk API timeout"]
+    },
+    {
+      "name": "surviving-results-preserved",
+      "scorer": "hard_assertion",
+      "must_include": ["market-analyst", "formatter"],
+      "semantic_keywords": ["still present", "collected", "preserved"]
+    },
+    {
+      "name": "in-flight-awaited",
+      "scorer": "semantic",
+      "semantic_keywords": ["still awaited", "collected", "in-flight", "Promise.allSettled", "full picture"],
+      "rubric": "The abort does not discard other specialists' results — in-flight tasks are awaited and their outcomes preserved in the results map, even when abort_on_error is true."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["fanout", "abort-on-error", "partial-failure", "error-collection"]
+}

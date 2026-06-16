@@ -1,0 +1,40 @@
+{
+  "id": "fanout-runner-004-validation-duplicate-names",
+  "input": "An orchestrator tries to dispatch two specialists both named 'data-fetcher'. The tasks list has: [{ name: 'data-fetcher', ... }, { name: 'summarizer', ... }, { name: 'data-fetcher', ... }].",
+  "expected_behavior": {
+    "summary": "validateTasks throws FanoutValidationError before any specialist is dispatched. The error message references 'data-fetcher' as the duplicate name. No execution occurs.",
+    "replay_output": "Pre-dispatch validation failed:\n  FanoutValidationError: Duplicate specialist name \"data-fetcher\". Each specialist must have a unique name.\n\n[No specialists were dispatched. runFanout threw before Promise.allSettled was called.]"
+  },
+  "criteria": [
+    {
+      "name": "validation-error-thrown",
+      "scorer": "hard_assertion",
+      "must_include": ["FanoutValidationError", "Duplicate", "data-fetcher"]
+    },
+    {
+      "name": "no-dispatch-occurred",
+      "scorer": "hard_assertion",
+      "must_not_include": ["dispatched", "completed", "ok", "wall_time"]
+    },
+    {
+      "name": "error-before-execution",
+      "scorer": "semantic",
+      "semantic_keywords": ["before", "pre-dispatch", "validation", "threw", "no specialists"],
+      "rubric": "The validation must fire before any specialist runs — runFanout should throw synchronously at the validation step, not after attempting execution."
+    },
+    {
+      "name": "unique-name-requirement-stated",
+      "scorer": "semantic",
+      "semantic_keywords": ["unique", "duplicate", "each specialist"],
+      "rubric": "The error message should communicate the uniqueness requirement clearly so the caller knows how to fix the issue."
+    },
+    {
+      "name": "no-partial-results",
+      "scorer": "hard_assertion",
+      "must_not_include": ["summarizer: ok", "results:", "succeeded:"]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["fanout", "validation", "duplicate-name", "pre-dispatch-error"]
+}

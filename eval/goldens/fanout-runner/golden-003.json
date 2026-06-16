@@ -1,0 +1,41 @@
+{
+  "id": "fanout-runner-003-one-fails-abort-off",
+  "input": "Three specialists are dispatched with abort_on_error=false. The risk-checker throws 'Risk score unavailable'. market-analyst and formatter both succeed.",
+  "expected_behavior": {
+    "summary": "With abort_on_error=false, runFanout still collects all results. FanoutResult has status 'failed' (because there are failures), but aborted_by=null. All three entries appear in results.",
+    "replay_output": "Dispatching 3 specialists in parallel (abort_on_error: false):\n  market-analyst — ok\n  risk-checker — error: 'Risk score unavailable'\n  formatter — ok\n\nFanoutResult:\n  status: failed\n  succeeded: [market-analyst, formatter]\n  failed: [risk-checker]\n  aborted_by: null\n  (all 3 results collected)"
+  },
+  "criteria": [
+    {
+      "name": "status-failed-still",
+      "scorer": "hard_assertion",
+      "must_include": ["failed"],
+      "must_not_include": ["completed"]
+    },
+    {
+      "name": "aborted-by-null",
+      "scorer": "hard_assertion",
+      "must_include": ["aborted_by: null", "aborted_by\":null", "no abort", "null"]
+    },
+    {
+      "name": "all-results-collected",
+      "scorer": "hard_assertion",
+      "must_include": ["market-analyst", "risk-checker", "formatter"]
+    },
+    {
+      "name": "abort-on-error-false-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["abort_on_error: false", "no abort", "aborted_by: null", "continue"],
+      "rubric": "When abort_on_error is false, the fan-out never sets aborted_by — it collects all results regardless of individual failures."
+    },
+    {
+      "name": "error-type-captured",
+      "scorer": "semantic",
+      "semantic_keywords": ["error_type", "Error", "error message", "Risk score unavailable"],
+      "rubric": "The failed specialist's result should capture both the error message and error_type field."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["fanout", "abort-on-error-false", "partial-failure", "permissive"]
+}
