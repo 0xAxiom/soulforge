@@ -2,7 +2,14 @@ export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
 export type JsonObject = { readonly [key: string]: JsonValue };
 
-export type ScorerKind = "hard_assertion" | "exact" | "semantic" | "llm_judge";
+export type ScorerKind =
+  | "hard_assertion"
+  | "exact"
+  | "semantic"
+  | "llm_judge"
+  | "persona_fidelity"
+  | "hallucination"
+  | "tool_call_accuracy";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -14,6 +21,10 @@ export interface GoldenCriterion {
   readonly semantic_keywords?: readonly string[];
   readonly rubric?: string;
   readonly min_score?: number;
+  /** For tool_call_accuracy: tool names actually invoked (extracted from trace or supplied inline). */
+  readonly actual_tool_calls?: readonly string[];
+  /** For hallucination: grounding context (e.g. tool result text) to check output against. */
+  readonly context?: string;
 }
 
 export interface GoldenExpectedBehavior {

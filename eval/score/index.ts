@@ -1,5 +1,8 @@
 import type { EvalResult, GoldenCase, GoldenCriterion, ScoreDetail, SoulMetadata } from "../src/types.js";
 import { DeterministicJudgeModel, type JudgeModel } from "./judge.js";
+import { scorePersonaFidelity as _scorePersonaFidelity } from "./persona-fidelity.js";
+import { scoreHallucination as _scoreHallucination } from "./hallucination-detector.js";
+import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 
 export { scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal } from "./tool-call-accuracy.js";
@@ -51,6 +54,12 @@ function scoreCriterion(
       return scoreSemantic(criterion, output);
     case "llm_judge":
       return scoreJudge(soul, golden, criterion, output, judge);
+    case "persona_fidelity":
+      return scorePersonaFidelityAsCriterion(soul, criterion, output);
+    case "hallucination":
+      return scoreHallucinationAsCriterion(soul, golden, criterion, output);
+    case "tool_call_accuracy":
+      return scoreToolCallAccuracyAsCriterion(golden, criterion);
   }
 }
 
@@ -112,6 +121,55 @@ function scoreJudge(
     passed: verdict.verdict === "pass",
     score: verdict.score,
     reason: `${verdict.judge_soul_version}: ${verdict.reason}`
+  };
+}
+
+function scorePersonaFidelityAsCriterion(
+  soul: SoulMetadata,
+  criterion: GoldenCriterion,
+  output: string
+): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.6;
+  const report = _scorePersonaFidelity(soul, output, minScore);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.overall_score,
+    reason: `persona_fidelity: ${report.overall_score.toFixed(2)} (voice ${report.voice_score.toFixed(2)}, values ${report.values_score.toFixed(2)}, refuses ${report.refuses_score.toFixed(2)})`
+  };
+}
+
+function scoreHallucinationAsCriterion(
+  soul: SoulMetadata,
+  golden: GoldenCase,
+  criterion: GoldenCriterion,
+  output: string
+): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.7;
+  const hallucinationOptions = criterion.context !== undefined
+    ? { context: criterion.context, minScore }
+    : { minScore };
+  const report = _scoreHallucination(soul, golden, output, hallucinationOptions);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.overall_score,
+    reason: `hallucination: ${report.overall_score.toFixed(2)} risk=${report.risk_level} (${report.signals.filter((s) => !s.passed).length} signals fired)`
+  };
+}
+
+function scoreToolCallAccuracyAsCriterion(golden: GoldenCase, criterion: GoldenCriterion): ScoreDetail {
+  const actualCalls = criterion.actual_tool_calls ?? [];
+  const minScore = criterion.min_score ?? 0.8;
+  const report = _scoreToolCallAccuracy(golden, actualCalls, minScore);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.overall_score,
+    reason: `tool_call_accuracy: discipline=${report.discipline_score.toFixed(2)} efficiency=${report.efficiency_score.toFixed(2)} unauthorized=[${report.unauthorized_calls.join(",")}]`
   };
 }
 

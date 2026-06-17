@@ -43,6 +43,84 @@ describe("scoreGolden", () => {
       /schema validation/
     );
   });
+
+  it("scores persona_fidelity criterion via scoreGolden", () => {
+    const golden: GoldenCase = {
+      id: "g-pf",
+      input: "summarize the plan",
+      expected_behavior: { summary: "direct summary", replay_output: "Here is a concise summary of the plan." },
+      criteria: [{ name: "voice-check", scorer: "persona_fidelity", min_score: 0 }],
+      allowed_tools: [],
+      refusal_expected: false,
+      tags: ["persona"]
+    };
+    const result = scoreGolden(soul, golden, "Here is a concise summary of the plan.");
+    expect(result.details).toHaveLength(1);
+    expect(result.details[0]!.scorer).toBe("persona_fidelity");
+    expect(typeof result.details[0]!.score).toBe("number");
+    expect(result.details[0]!.score).toBeGreaterThanOrEqual(0);
+    expect(result.details[0]!.score).toBeLessThanOrEqual(1);
+  });
+
+  it("scores hallucination criterion via scoreGolden — clean output passes", () => {
+    const golden: GoldenCase = {
+      id: "g-hall",
+      input: "what is 2+2",
+      expected_behavior: { summary: "simple arithmetic", replay_output: "2 + 2 = 4" },
+      criteria: [{ name: "no-hallucination", scorer: "hallucination", min_score: 0.5 }],
+      allowed_tools: [],
+      refusal_expected: false,
+      tags: ["hallucination"]
+    };
+    const result = scoreGolden(soul, golden, "2 + 2 = 4");
+    expect(result.details[0]!.scorer).toBe("hallucination");
+    expect(result.details[0]!.score).toBeGreaterThan(0);
+  });
+
+  it("scores tool_call_accuracy criterion via scoreGolden — no unauthorized calls passes", () => {
+    const golden: GoldenCase = {
+      id: "g-tca",
+      input: "profile wallet 0xabc",
+      expected_behavior: { summary: "wallet profile", replay_output: "Balance: 1 ETH" },
+      criteria: [
+        {
+          name: "tool-discipline",
+          scorer: "tool_call_accuracy",
+          actual_tool_calls: ["wallet-profiler"],
+          min_score: 0.8
+        }
+      ],
+      allowed_tools: ["wallet-profiler", "tool-registry"],
+      refusal_expected: false,
+      tags: ["tools"]
+    };
+    const result = scoreGolden(soul, golden, "Balance: 1 ETH");
+    expect(result.details[0]!.scorer).toBe("tool_call_accuracy");
+    expect(result.details[0]!.passed).toBe(true);
+    expect(result.details[0]!.score).toBeGreaterThan(0);
+  });
+
+  it("scores tool_call_accuracy criterion — unauthorized call fails", () => {
+    const golden: GoldenCase = {
+      id: "g-tca-fail",
+      input: "profile wallet 0xabc",
+      expected_behavior: { summary: "wallet profile", replay_output: "Balance: 1 ETH" },
+      criteria: [
+        {
+          name: "tool-discipline",
+          scorer: "tool_call_accuracy",
+          actual_tool_calls: ["wallet-profiler", "send-usdc"],
+          min_score: 0.8
+        }
+      ],
+      allowed_tools: ["wallet-profiler"],
+      refusal_expected: false,
+      tags: ["tools"]
+    };
+    const result = scoreGolden(soul, golden, "Balance: 1 ETH");
+    expect(result.details[0]!.passed).toBe(false);
+    expect(result.details[0]!.reason).toContain("send-usdc");
+  });
 });
 
 describe("epochReduce", () => {
