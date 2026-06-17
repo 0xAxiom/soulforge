@@ -82,6 +82,7 @@
         "tools/workflow-runner/",
         "tools/workflow-validator/",
         "tools/production-evaluator/",
+        "tools/evaluator-optimizer/",
         "tools/state-schema-validator/",
         "tools/execution-filter/",
         "tools/fanout-runner/",
@@ -112,7 +113,11 @@
       "examples": [
         "endpoints/examples/url-inspector",
         "endpoints/examples/url-inspector-with-memory",
-        "endpoints/examples/personal-ops"
+        "endpoints/examples/personal-ops",
+        "endpoints/examples/a2a-wallet-analyst",
+        "endpoints/examples/social-channel-ingress",
+        "endpoints/examples/soulforge-launch",
+        "endpoints/examples/soulforge-mcp-server"
       ],
       "tests": [
         "npm run test -- endpoints"
@@ -264,6 +269,12 @@
       "eval",
       "observability",
       "endpoints"
+    ],
+    "agent that self-improves output via generator/critic retry loop": [
+      "souls",
+      "tools/evaluator-optimizer",
+      "eval",
+      "observability"
     ],
     "wrap an HTTP endpoint as a callable agent tool": {
       "primitives": [
