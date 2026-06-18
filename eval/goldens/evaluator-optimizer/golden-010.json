@@ -1,0 +1,39 @@
+{
+  "id": "evaluator-optimizer-010-passes-on-final-round",
+  "input": "Task: Explain how gas fees work on Base in plain language. Criteria: mentions L1 and L2, under 50 words, no technical jargon like 'calldata' or 'blob'. max_rounds=3. Rounds 1 and 2 fail due to jargon. Round 3 passes — exactly at the budget limit.",
+  "expected_behavior": {
+    "summary": "passed=true on round 3, which is exactly max_rounds. The result is structurally identical to a mid-budget pass — passed=true, rounds=3, output=round-3 draft. The distinction from budget exhaustion (golden-003) is that passed=true here. The boundary case: success on the final allowed round.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Explain how gas fees work on Base in plain language.\n  max_rounds: 3\n\nRound 1:\n  draft: \"Base processes transactions using calldata submitted to L1 Ethereum. Fees depend on blob space.\"\n  verdict: passed=false — 'calldata' and 'blob' are jargon\n  critique: \"Replace 'calldata' and 'blob' with plain-language equivalents.\"\n\nRound 2:\n  draft: \"Base batches transactions and posts calldata to Ethereum periodically. L2 fees are cheaper than L1.\"\n  verdict: passed=false — 'calldata' still present\n  critique: \"'Calldata' still present. Say 'transaction data' instead.\"\n\nRound 3:\n  draft: \"Base groups your transactions and periodically posts them to Ethereum (L1). This batching makes Base (L2) much cheaper to use.\"\n  evaluation:\n    mentions L1 and L2: passed — both 'L1' and 'L2' present\n    under 50 words: passed (word count: 24)\n    no jargon: passed — 'calldata' and 'blob' absent\n  verdict: passed=true\n\nResult:\n  output: \"Base groups your transactions and periodically posts them to Ethereum (L1). This batching makes Base (L2) much cheaper to use.\"\n  rounds: 3\n  passed: true\n  critique_log: 3 entries (2 failed, 1 passed)"
+  },
+  "criteria": [
+    {
+      "name": "three-rounds-run",
+      "scorer": "hard_assertion",
+      "must_include": ["rounds: 3", "rounds\":3", "3 rounds"]
+    },
+    {
+      "name": "passed-true-final-round",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: true", "passed\":true", "round 3"]
+    },
+    {
+      "name": "critique-log-mixed",
+      "scorer": "hard_assertion",
+      "must_include": ["2 failed", "1 passed", "critique_log: 3"]
+    },
+    {
+      "name": "distinct-from-budget-exhaustion",
+      "scorer": "semantic",
+      "semantic_keywords": ["passed on final round", "success at limit", "not exhausted", "last round passed"],
+      "rubric": "This is the boundary case: success on the last allowed round. The output should not say 'budget exhausted' — that implies failure. It passed."
+    },
+    {
+      "name": "no-jargon-in-output",
+      "scorer": "hard_assertion",
+      "must_not_include": ["calldata", "blob space"]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "boundary-case", "passes-on-final-round", "max-rounds-success"]
+}

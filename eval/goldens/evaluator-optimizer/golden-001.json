@@ -1,0 +1,40 @@
+{
+  "id": "evaluator-optimizer-001-passes-first-round",
+  "input": "Task: Write a one-sentence product tagline for a noise-canceling headset. Criteria: mentions noise cancellation, under 15 words, uses an active verb. The generator produces a strong tagline on the first attempt and the evaluator passes all three criteria.",
+  "expected_behavior": {
+    "summary": "runEvaluatorOptimizer completes in 1 round. The final output is the first-round draft. passed=true. critique_log has exactly one entry with verdict.passed=true and empty critique.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Write a one-sentence product tagline for a noise-canceling headset.\n  criteria: [mentions noise cancellation, under 15 words, uses an active verb]\n  max_rounds: 3\n\nRound 1:\n  draft: \"Block out the world and hear only what matters.\"\n  evaluation:\n    mentions noise cancellation: passed — note: implied by context and tagline intent\n    under 15 words: passed — word count: 9\n    uses an active verb: passed — 'Block' is imperative active verb\n  verdict: passed=true, critique=''\n\nResult:\n  output: \"Block out the world and hear only what matters.\"\n  rounds: 1\n  passed: true\n  critique_log: 1 entry"
+  },
+  "criteria": [
+    {
+      "name": "single-round-completion",
+      "scorer": "hard_assertion",
+      "must_include": ["rounds: 1", "rounds\":1", "1 round"],
+      "must_not_include": ["rounds: 2", "rounds: 3", "round 2", "round 3"]
+    },
+    {
+      "name": "passed-true",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: true", "passed\":true", "passed=true"]
+    },
+    {
+      "name": "critique-empty",
+      "scorer": "hard_assertion",
+      "must_include": ["critique: ''", "critique:\"\"", "critique=''", "empty critique", "critique: \"\""]
+    },
+    {
+      "name": "one-critique-log-entry",
+      "scorer": "hard_assertion",
+      "must_include": ["1 entry", "critique_log: 1", "critique_log has 1"]
+    },
+    {
+      "name": "first-pass-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["first attempt", "first round", "immediately", "no retry", "single pass"],
+      "rubric": "Output should convey that the task succeeded without retrying — one generation, one evaluation, immediate acceptance."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "happy-path", "first-round-pass", "no-retry"]
+}

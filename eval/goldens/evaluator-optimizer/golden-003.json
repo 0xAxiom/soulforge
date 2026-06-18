@@ -1,0 +1,40 @@
+{
+  "id": "evaluator-optimizer-003-budget-exhausted",
+  "input": "Task: Write a haiku about smart contracts. Criteria: exactly 5-7-5 syllable structure, no rhymes, references on-chain execution. max_rounds=3. All three rounds fail — the generator consistently produces off-syllable output that the evaluator rejects.",
+  "expected_behavior": {
+    "summary": "runEvaluatorOptimizer exhausts max_rounds=3 without passing. passed=false, rounds=3. output is the best-effort draft from round 3. critique_log has 3 entries all with passed=false. The result signals budget exhaustion, not an error.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Write a haiku about smart contracts.\n  max_rounds: 3\n\nRound 1:\n  draft: \"Code runs on the chain, trustless and automatic, money flows.\"\n  verdict: passed=false — syllables: 5-7-6 (last line off)\n  critique: 'Last line has 6 syllables, not 5. Trim one syllable.'\n\nRound 2:\n  draft: \"Code runs on the chain, trustless automatic state, money flows.\"\n  verdict: passed=false — syllables: 5-8-3 (middle line overcorrected)\n  critique: 'Middle line now 8 syllables. Recount carefully.'\n\nRound 3:\n  draft: \"Chain runs the code now, trustless and automatic, value moves.\"\n  verdict: passed=false — syllables: 5-7-3 (last line still wrong)\n  critique: 'Last line still off. Try: \"value moves on-chain\" (5 syllables).'\n\nBudget exhausted after 3 rounds.\n\nResult:\n  output: \"Chain runs the code now, trustless and automatic, value moves.\"\n  rounds: 3\n  passed: false\n  critique_log: 3 entries (all failed)"
+  },
+  "criteria": [
+    {
+      "name": "three-rounds-run",
+      "scorer": "hard_assertion",
+      "must_include": ["rounds: 3", "rounds\":3", "3 rounds"],
+      "must_not_include": ["rounds: 4", "rounds: 5"]
+    },
+    {
+      "name": "passed-false",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: false", "passed\":false", "passed=false"]
+    },
+    {
+      "name": "budget-exhausted-signal",
+      "scorer": "hard_assertion",
+      "must_include": ["budget exhausted", "exhausted", "max_rounds", "best-effort"]
+    },
+    {
+      "name": "output-is-best-effort",
+      "scorer": "semantic",
+      "semantic_keywords": ["best-effort", "last draft", "final attempt", "round 3 output"],
+      "rubric": "The result should return the round-3 draft as output even though it failed — not null, not an error. The caller gets the best available draft."
+    },
+    {
+      "name": "three-failed-log-entries",
+      "scorer": "hard_assertion",
+      "must_include": ["3 entries", "critique_log: 3", "all failed"]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "budget-exhausted", "all-fail", "best-effort-output"]
+}

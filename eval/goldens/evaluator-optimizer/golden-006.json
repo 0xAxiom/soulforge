@@ -1,0 +1,39 @@
+{
+  "id": "evaluator-optimizer-006-critique-visible-in-generate-input",
+  "input": "Task: Write a title for a technical blog post about Uniswap v4 hooks. Criteria: includes 'hooks', 10 words or fewer, avoids generic terms like 'revolutionary' or 'ultimate'. Round 1 uses 'revolutionary' and fails. The critique is passed to the generate function in round 2 as the 'critique' field.",
+  "expected_behavior": {
+    "summary": "The generate function in round 2 receives prior_draft and critique from round 1. The round-2 GenerateDraftInput shows task, round=2, prior_draft=<round 1 draft>, critique=<round 1 critique>. This confirms the loop wires context correctly between rounds.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Write a title for a technical blog post about Uniswap v4 hooks.\n  criteria: [includes 'hooks', 10 words or fewer, avoids 'revolutionary'/'ultimate']\n\nRound 1:\n  GenerateDraftInput: { task: '...', round: 1, prior_draft: undefined, critique: undefined }\n  draft: \"The Revolutionary Guide to Uniswap v4 Hooks\"\n  verdict: passed=false\n    includes 'hooks': passed\n    10 words or fewer: passed (word count: 8)\n    avoids generic terms: FAILED — 'revolutionary' present\n  critique: \"Remove 'revolutionary' — too generic. Use a specific angle instead.\"\n\nRound 2:\n  GenerateDraftInput:\n    task: 'Write a title for a technical blog post about Uniswap v4 hooks.'\n    round: 2\n    prior_draft: 'The Revolutionary Guide to Uniswap v4 Hooks'\n    critique: \"Remove 'revolutionary' — too generic. Use a specific angle instead.\"\n  draft: \"Custom Logic at the Pool Level: Uniswap v4 Hooks\"\n  verdict: passed=true\n\nResult:\n  output: \"Custom Logic at the Pool Level: Uniswap v4 Hooks\"\n  rounds: 2\n  passed: true"
+  },
+  "criteria": [
+    {
+      "name": "round-two-receives-prior-draft",
+      "scorer": "hard_assertion",
+      "must_include": ["prior_draft", "round: 2", "round 2"]
+    },
+    {
+      "name": "round-two-receives-critique",
+      "scorer": "hard_assertion",
+      "must_include": ["critique", "revolutionary", "round 2"]
+    },
+    {
+      "name": "round-one-context-absent",
+      "scorer": "hard_assertion",
+      "must_include": ["round: 1", "prior_draft: undefined", "critique: undefined"]
+    },
+    {
+      "name": "critique-wiring-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["wired", "passed to", "context", "injected", "generate input"],
+      "rubric": "Output should demonstrate that the loop explicitly passes prior_draft and critique to the generate function on retry rounds — not just that the draft improved."
+    },
+    {
+      "name": "final-passes",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: true", "passed\":true"]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "critique-injection", "generate-input-wiring", "context-passing"]
+}

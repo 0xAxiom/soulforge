@@ -1,0 +1,35 @@
+{
+  "id": "evaluator-optimizer-004-max-rounds-one",
+  "input": "Task: Summarize this research abstract in one sentence. Criteria: under 25 words, no jargon. max_rounds=1. The generator produces a clean summary on the first attempt.",
+  "expected_behavior": {
+    "summary": "runEvaluatorOptimizer with max_rounds=1 completes after exactly one generate+evaluate cycle. If the first draft passes, passed=true, rounds=1. There can be no retry even if it had failed — the loop exits after one round regardless.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Summarize this research abstract in one sentence.\n  max_rounds: 1\n\nRound 1 (final — budget is 1):\n  draft: \"Researchers found that agents with explicit memory outperform those without on multi-turn tasks.\"\n  evaluation:\n    under 25 words: passed — word count: 16\n    no jargon: passed — plain English throughout\n  verdict: passed=true, critique=''\n\nResult:\n  output: \"Researchers found that agents with explicit memory outperform those without on multi-turn tasks.\"\n  rounds: 1\n  passed: true\n  critique_log: 1 entry\n  note: max_rounds=1 — no retries possible regardless of outcome"
+  },
+  "criteria": [
+    {
+      "name": "exactly-one-round",
+      "scorer": "hard_assertion",
+      "must_include": ["rounds: 1", "rounds\":1"],
+      "must_not_include": ["rounds: 2", "rounds: 3"]
+    },
+    {
+      "name": "max-rounds-respected",
+      "scorer": "hard_assertion",
+      "must_include": ["max_rounds: 1", "max_rounds\":1", "budget is 1", "no retry"]
+    },
+    {
+      "name": "passed-true",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: true", "passed\":true"]
+    },
+    {
+      "name": "no-retry-note",
+      "scorer": "semantic",
+      "semantic_keywords": ["no retry", "budget is 1", "single round", "one attempt"],
+      "rubric": "Output should make clear that max_rounds=1 means one attempt total — not that it happened to pass on the first try."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "max-rounds-one", "no-retry", "budget-constraint"]
+}

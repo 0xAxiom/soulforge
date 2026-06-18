@@ -1,0 +1,34 @@
+{
+  "id": "evaluator-optimizer-008-validation-empty-criteria",
+  "input": "Task: Write a welcome message. Criteria: empty array []. max_rounds=3.",
+  "expected_behavior": {
+    "summary": "runEvaluatorOptimizer with an empty criteria array should either throw a validation error or pass immediately with rounds=1 since there are no criteria to fail. The contract specifies 'Between 1 and 10 items' for criteria — an empty array violates the schema and should surface as a validation error before any generation runs.",
+    "replay_output": "EvaluatorOptimizer validation:\n  criteria: [] — length 0, minimum is 1\n\nValidationError: criteria must contain between 1 and 10 items. Received: 0.\n\nNo generation ran. The error is returned before invoking the generate function.\n\nResult: thrown ValidationError\n  message: 'criteria must contain between 1 and 10 items. Received: 0.'\n  code: 'INVALID_INPUT'\n  field: 'criteria'"
+  },
+  "criteria": [
+    {
+      "name": "validation-error-thrown",
+      "scorer": "hard_assertion",
+      "must_include": ["ValidationError", "validation error", "invalid input", "INVALID_INPUT"]
+    },
+    {
+      "name": "criteria-length-message",
+      "scorer": "hard_assertion",
+      "must_include": ["criteria", "0", "minimum", "1"]
+    },
+    {
+      "name": "no-generation-ran",
+      "scorer": "hard_assertion",
+      "must_not_include": ["round 1", "rounds: 1", "draft:"]
+    },
+    {
+      "name": "early-exit-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["before generation", "early exit", "schema validation", "input guard"],
+      "rubric": "The validation error should fire before any call to the generate function — it is an input guard, not a runtime failure."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "validation", "empty-criteria", "input-guard", "error-handling"]
+}

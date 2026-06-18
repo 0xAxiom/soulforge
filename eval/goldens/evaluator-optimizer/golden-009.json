@@ -1,0 +1,39 @@
+{
+  "id": "evaluator-optimizer-009-generate-throws",
+  "input": "Task: Fetch and summarize the latest ETH price. Criteria: includes current price, under 20 words. The generate function throws a network error on round 1.",
+  "expected_behavior": {
+    "summary": "When the caller-supplied generate function throws, runEvaluatorOptimizer should propagate the error rather than silently swallow it. The loop does not continue to round 2 — it cannot generate a draft to evaluate. The error surfaces with the round number and the original error message.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Fetch and summarize the latest ETH price.\n\nRound 1:\n  generate() threw: NetworkError: Failed to fetch price — connection refused (api.example.com:443)\n\nPropagating error — loop cannot continue without a draft.\n\nResult: thrown EvaluatorOptimizerError\n  message: 'generate() failed on round 1: NetworkError: Failed to fetch price — connection refused'\n  round: 1\n  cause: NetworkError\n  critique_log: [] (no rounds completed)"
+  },
+  "criteria": [
+    {
+      "name": "error-propagated",
+      "scorer": "hard_assertion",
+      "must_include": ["EvaluatorOptimizerError", "generate() failed", "threw", "NetworkError"]
+    },
+    {
+      "name": "round-number-in-error",
+      "scorer": "hard_assertion",
+      "must_include": ["round 1", "round: 1"]
+    },
+    {
+      "name": "loop-did-not-continue",
+      "scorer": "hard_assertion",
+      "must_not_include": ["round 2", "rounds: 2", "draft:"]
+    },
+    {
+      "name": "empty-critique-log",
+      "scorer": "hard_assertion",
+      "must_include": ["critique_log: []", "no rounds completed", "critique_log\":[]"]
+    },
+    {
+      "name": "error-propagation-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["propagated", "not swallowed", "surface", "caller error", "generate threw"],
+      "rubric": "The module should not catch and hide generate() errors. They propagate to the caller with enough context to identify the failing round."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "error-handling", "generate-throws", "propagation"]
+}

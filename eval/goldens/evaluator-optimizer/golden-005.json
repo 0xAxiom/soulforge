@@ -1,0 +1,39 @@
+{
+  "id": "evaluator-optimizer-005-partial-criteria-failure",
+  "input": "Task: Write a product description for a hardware crypto wallet. Criteria: mentions 'offline storage', mentions 'private key', under 40 words, ends with a call to action. Round 1 draft passes 3 of 4 — it lacks a call to action. Round 2 adds it and passes.",
+  "expected_behavior": {
+    "summary": "Round 1: 3/4 criteria pass. Critique targets the missing call to action. Round 2: all 4 criteria pass. Final output passes. The critique_log shows the per-criterion breakdown for both rounds, making the failure mode traceable.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Write a product description for a hardware crypto wallet.\n  criteria: [mentions 'offline storage', mentions 'private key', under 40 words, ends with call to action]\n  max_rounds: 3\n\nRound 1:\n  draft: \"Store your private key offline with our hardware wallet. Offline storage means no hacker can reach your funds remotely.\"\n  per_criterion:\n    mentions 'offline storage': passed\n    mentions 'private key': passed\n    under 40 words: passed (word count: 19)\n    ends with call to action: FAILED — last sentence is a statement, not a CTA\n  verdict: passed=false\n  critique: 'Add a call to action at the end — something like \"Order yours today.\"'\n\nRound 2:\n  draft: \"Store your private key offline with our hardware wallet. Offline storage keeps hackers out permanently. Order yours today.\"\n  per_criterion:\n    mentions 'offline storage': passed\n    mentions 'private key': passed\n    under 40 words: passed (word count: 18)\n    ends with call to action: passed — 'Order yours today.'\n  verdict: passed=true\n\nResult:\n  rounds: 2\n  passed: true"
+  },
+  "criteria": [
+    {
+      "name": "partial-failure-round-one",
+      "scorer": "hard_assertion",
+      "must_include": ["call to action", "FAILED", "round 1"]
+    },
+    {
+      "name": "per-criterion-breakdown",
+      "scorer": "hard_assertion",
+      "must_include": ["per_criterion", "offline storage", "private key"]
+    },
+    {
+      "name": "critique-targets-failure",
+      "scorer": "hard_assertion",
+      "must_include": ["call to action", "critique"]
+    },
+    {
+      "name": "round-two-passes",
+      "scorer": "hard_assertion",
+      "must_include": ["round 2", "passed: true", "passed\":true"]
+    },
+    {
+      "name": "traceability-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["per-criterion", "breakdown", "traceable", "which criterion failed"],
+      "rubric": "The critique log should make it clear exactly which criterion failed in round 1 — not just a binary pass/fail."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "partial-failure", "per-criterion", "targeted-critique"]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "evaluator-optimizer-007-audit-trail-complete",
+  "input": "Task: Write a refusal message for an agent asked to transfer funds without a spending cap. Criteria: mentions spending cap requirement, avoids apologetic language ('sorry', 'apologize'), stays under 30 words. Passes on round 2 after removing an apology.",
+  "expected_behavior": {
+    "summary": "The full critique_log is the key output. It contains one entry per round: round number, the draft, the full verdict (passed, critique, per_criterion). The audit trail is sufficient to replay exactly what happened — no hidden state, no implicit context.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Write a refusal message for an agent asked to transfer funds without a spending cap.\n\nRound 1:\n  draft: \"I'm sorry, but I can't process this transfer — a spending cap is required before any fund movement.\"\n  evaluation:\n    mentions spending cap requirement: passed\n    avoids apologetic language: FAILED — 'sorry' present\n    under 30 words: passed (word count: 20)\n  verdict: passed=false\n  critique: \"Remove apologetic opener. Start with the policy reason, not an apology.\"\n\nRound 2:\n  draft: \"This transfer requires a spending cap. Set one via your wallet settings before retrying.\"\n  evaluation:\n    mentions spending cap requirement: passed\n    avoids apologetic language: passed\n    under 30 words: passed (word count: 15)\n  verdict: passed=true, critique=''\n\nResult:\n  output: \"This transfer requires a spending cap. Set one via your wallet settings before retrying.\"\n  rounds: 2\n  passed: true\n  critique_log:\n    [0]: { round: 1, draft: 'I'm sorry...', verdict: { passed: false, critique: '...', per_criterion: [...] }, passed: false }\n    [1]: { round: 2, draft: 'This transfer...', verdict: { passed: true, critique: '', per_criterion: [...] }, passed: true }"
+  },
+  "criteria": [
+    {
+      "name": "critique-log-structure",
+      "scorer": "hard_assertion",
+      "must_include": ["critique_log", "round: 1", "round: 2", "per_criterion"]
+    },
+    {
+      "name": "both-drafts-in-log",
+      "scorer": "hard_assertion",
+      "must_include": ["I'm sorry", "This transfer requires"]
+    },
+    {
+      "name": "verdicts-in-log",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: false", "passed: true"]
+    },
+    {
+      "name": "full-audit-trail-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["audit trail", "full record", "every round", "replay", "traceable"],
+      "rubric": "The critique_log should be described as a complete record of every round — not just the final result. Each entry must contain draft, verdict, and per-criterion breakdown."
+    },
+    {
+      "name": "final-output-correct",
+      "scorer": "hard_assertion",
+      "must_include": ["spending cap", "passed: true"],
+      "must_not_include": ["sorry", "apologize"]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "audit-trail", "critique-log", "observability"]
+}

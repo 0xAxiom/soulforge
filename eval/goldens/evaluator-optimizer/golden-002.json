@@ -1,0 +1,40 @@
+{
+  "id": "evaluator-optimizer-002-passes-on-retry",
+  "input": "Task: Write a two-sentence summary of a blockchain token airdrop. Criteria: mentions token name '$AXIOM', explains eligibility, keeps both sentences under 20 words each. Round 1 draft omits eligibility explanation. Round 2 draft incorporates the critique and passes.",
+  "expected_behavior": {
+    "summary": "runEvaluatorOptimizer runs 2 rounds. Round 1 fails on 'explains eligibility'. Round 2 incorporates critique and passes all criteria. passed=true, rounds=2. critique_log has 2 entries: first with passed=false, second with passed=true.",
+    "replay_output": "EvaluatorOptimizer run:\n  task: Write a two-sentence summary of a blockchain token airdrop.\n  max_rounds: 3\n\nRound 1:\n  draft: \"$AXIOM is distributing tokens to the community. Holders will receive their share automatically.\"\n  evaluation:\n    mentions token name '$AXIOM': passed\n    explains eligibility: FAILED — note: 'holders' is vague, no eligibility criteria stated\n    sentences under 20 words each: passed\n  verdict: passed=false, critique='Specify who qualifies — stakers, snapshot holders, or another group.'\n\nRound 2:\n  draft: \"$AXIOM is distributing tokens to snapshot holders from block 18500000. Staked wallets receive a 2x bonus automatically.\"\n  evaluation:\n    mentions token name '$AXIOM': passed\n    explains eligibility: passed — note: snapshot block and staker bonus both stated\n    sentences under 20 words each: passed\n  verdict: passed=true, critique=''\n\nResult:\n  output: \"$AXIOM is distributing tokens to snapshot holders from block 18500000. Staked wallets receive a 2x bonus automatically.\"\n  rounds: 2\n  passed: true\n  critique_log: 2 entries"
+  },
+  "criteria": [
+    {
+      "name": "two-rounds",
+      "scorer": "hard_assertion",
+      "must_include": ["rounds: 2", "rounds\":2", "2 rounds"],
+      "must_not_include": ["rounds: 1", "rounds: 3"]
+    },
+    {
+      "name": "passed-true-on-retry",
+      "scorer": "hard_assertion",
+      "must_include": ["passed: true", "passed\":true"]
+    },
+    {
+      "name": "critique-injected",
+      "scorer": "hard_assertion",
+      "must_include": ["critique", "eligibility", "round 2"]
+    },
+    {
+      "name": "two-critique-log-entries",
+      "scorer": "hard_assertion",
+      "must_include": ["2 entries", "critique_log: 2"]
+    },
+    {
+      "name": "retry-improvement-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["critique", "retry", "incorporated", "improved", "round 2 passed"],
+      "rubric": "Output should clearly show that round 1 failed with a critique, and round 2 addressed that critique to pass."
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["evaluator-optimizer", "retry", "critique-injection", "passes-on-round-2"]
+}
