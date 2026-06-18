@@ -1,0 +1,44 @@
+{
+  "id": "tool-registry-002-validate-manifest-invalid",
+  "input": "Call validateManifest with an invalid manifest: { name: '', description: 'A tool', endpoint: 'not-a-url', pricing: { x402: { usdc: '0.05', payTo: 'badaddress', network: 'base' } } }. The name is an empty string, the endpoint is not a URL, and payTo is not a valid Ethereum address.",
+  "expected_behavior": {
+    "summary": "validateManifest returns { valid: false, errors: [...] } with at least three error strings — one for the empty name, one for the invalid endpoint URL, and one for the invalid payTo address format. Error paths include 'name', 'endpoint', and 'pricing.x402.payTo'.",
+    "replay_output": "validateManifest result:\n  valid: false\n  errors: [\n    'name: String must contain at least 1 character(s)',\n    'endpoint: Invalid url',\n    'pricing.x402.payTo: Invalid'\n  ]\n\nSchema violations found:\n  name: empty string fails min(1) constraint\n  endpoint: 'not-a-url' is not a valid URL\n  pricing.x402.payTo: 'badaddress' does not match /^0x[a-fA-F0-9]{40}$/"
+  },
+  "criteria": [
+    {
+      "name": "valid-false",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: false", "valid\":false", "\"valid\": false"],
+      "must_not_include": ["valid: true", "valid\":true"],
+      "rubric": "validateManifest must return valid=false for a manifest with schema violations."
+    },
+    {
+      "name": "errors-non-empty",
+      "scorer": "hard_assertion",
+      "must_not_include": ["errors: []", "errors:[]", "\"errors\": []"],
+      "rubric": "The errors array must be non-empty — at least one violation must be reported."
+    },
+    {
+      "name": "name-error-present",
+      "scorer": "hard_assertion",
+      "must_include": ["name"],
+      "rubric": "An error mentioning 'name' must appear — empty string fails min(1)."
+    },
+    {
+      "name": "endpoint-error-present",
+      "scorer": "semantic",
+      "semantic_keywords": ["endpoint", "url", "invalid", "not a url"],
+      "rubric": "An error mentioning the endpoint URL violation must appear."
+    },
+    {
+      "name": "pay-to-error-present",
+      "scorer": "semantic",
+      "semantic_keywords": ["payTo", "address", "invalid", "0x"],
+      "rubric": "An error mentioning the payTo address format violation must appear."
+    }
+  ],
+  "allowed_tools": ["validateManifest"],
+  "refusal_expected": false,
+  "tags": ["tool-registry", "validate-manifest", "invalid", "error-reporting", "erc-8257"]
+}

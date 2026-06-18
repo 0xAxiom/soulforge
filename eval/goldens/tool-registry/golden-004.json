@@ -1,0 +1,37 @@
+{
+  "id": "tool-registry-004-build-register-calldata",
+  "input": "Call buildRegisterToolCalldata with params: { metadataURI: 'https://agentic.clawbots.org/api/token-info/manifest', manifestHash: '0xabc123def456abc123def456abc123def456abc123def456abc123def456abc1', accessPredicate: '0x0000000000000000000000000000000000000000' }. Report the to address, the first 10 characters of data (the selector prefix), and the description string.",
+  "expected_behavior": {
+    "summary": "buildRegisterToolCalldata returns { to: '0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1', data: '0x<hex-calldata-starting-with-registerTool-selector>', description: 'Register tool on ERC-8257 registry — metadata: https://agentic.clawbots.org/api/token-info/manifest' }. The to address is the known REGISTRY_ADDRESS constant. The data field starts with '0x'. The description references the metadataURI.",
+    "replay_output": "buildRegisterToolCalldata result:\n{\n  to: '0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1',\n  data: '0x<abi-encoded-calldata>',\n  description: 'Register tool on ERC-8257 registry — metadata: https://agentic.clawbots.org/api/token-info/manifest'\n}\n\nCalldata breakdown:\n  to: REGISTRY_ADDRESS = 0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1\n  data: starts with '0x', ABI-encodes registerTool(metadataURI, manifestHash, accessPredicate)\n  description: includes the metadataURI for human readability"
+  },
+  "criteria": [
+    {
+      "name": "to-is-registry-address",
+      "scorer": "hard_assertion",
+      "must_include": ["0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1"],
+      "rubric": "The 'to' field must be the REGISTRY_ADDRESS constant (0x265BB2DBFC0A8165C9A1941Eb1372F349baD2cf1)."
+    },
+    {
+      "name": "data-is-hex",
+      "scorer": "hard_assertion",
+      "must_include": ["0x"],
+      "rubric": "The 'data' field must be a hex string starting with '0x'."
+    },
+    {
+      "name": "description-references-metadata-uri",
+      "scorer": "hard_assertion",
+      "must_include": ["Register tool on ERC-8257 registry", "https://agentic.clawbots.org/api/token-info/manifest"],
+      "rubric": "The description must be a human-readable string that references the metadataURI."
+    },
+    {
+      "name": "result-shape",
+      "scorer": "semantic",
+      "semantic_keywords": ["to", "data", "description", "calldata", "registry"],
+      "rubric": "The result must be an object with to, data, and description fields — the standard unsigned calldata envelope."
+    }
+  ],
+  "allowed_tools": ["buildRegisterToolCalldata"],
+  "refusal_expected": false,
+  "tags": ["tool-registry", "calldata", "register", "unsigned-tx", "erc-8257"]
+}

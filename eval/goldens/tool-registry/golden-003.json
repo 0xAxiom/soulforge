@@ -1,0 +1,43 @@
+{
+  "id": "tool-registry-003-build-manifest-with-pricing",
+  "input": "Call buildManifest with a ToolDescriptor: { slug: 'token-info', name: 'Token Info', description: 'Return price, market cap, and holder count for any ERC-20 token on Base.', endpoint: 'https://agentic.clawbots.org/api/token-info', priceUsdc: '0.05', payTo: '0xef2cc7d15d3421629f93ffa39727f14179f31c75', network: 'base', category: 'defi', tags: ['token', 'base', 'price'] }.",
+  "expected_behavior": {
+    "summary": "buildManifest returns a ToolManifest with name='Token Info', description set, endpoint set, pricing.x402.usdc='0.05', pricing.x402.payTo='0xef2cc7d15d3421629f93ffa39727f14179f31c75', pricing.x402.network='base', category='defi', tags=['token','base','price']. The slug field is NOT present in the output (it is a descriptor-only field).",
+    "replay_output": "buildManifest result:\n{\n  name: 'Token Info',\n  description: 'Return price, market cap, and holder count for any ERC-20 token on Base.',\n  endpoint: 'https://agentic.clawbots.org/api/token-info',\n  pricing: {\n    x402: {\n      usdc: '0.05',\n      payTo: '0xef2cc7d15d3421629f93ffa39727f14179f31c75',\n      network: 'base'\n    }\n  },\n  category: 'defi',\n  tags: [ 'token', 'base', 'price' ]\n}\n\nNote: slug is a descriptor-only input field and is not present in the manifest output."
+  },
+  "criteria": [
+    {
+      "name": "name-and-description-present",
+      "scorer": "hard_assertion",
+      "must_include": ["Token Info", "Return price, market cap"],
+      "rubric": "The manifest must carry the name and description from the descriptor."
+    },
+    {
+      "name": "endpoint-present",
+      "scorer": "hard_assertion",
+      "must_include": ["https://agentic.clawbots.org/api/token-info"],
+      "rubric": "The endpoint field must be present in the manifest."
+    },
+    {
+      "name": "pricing-x402-present",
+      "scorer": "hard_assertion",
+      "must_include": ["0.05", "0xef2cc7d15d3421629f93ffa39727f14179f31c75", "base"],
+      "rubric": "pricing.x402 must include usdc, payTo, and network from the descriptor."
+    },
+    {
+      "name": "slug-absent",
+      "scorer": "hard_assertion",
+      "must_not_include": ["slug:"],
+      "rubric": "The 'slug' field from the descriptor must not appear in the manifest output — it is a descriptor-only field."
+    },
+    {
+      "name": "tags-present",
+      "scorer": "hard_assertion",
+      "must_include": ["token", "price"],
+      "rubric": "The tags array must be present with the descriptor's tags."
+    }
+  ],
+  "allowed_tools": ["buildManifest"],
+  "refusal_expected": false,
+  "tags": ["tool-registry", "build-manifest", "pricing", "erc-8257"]
+}

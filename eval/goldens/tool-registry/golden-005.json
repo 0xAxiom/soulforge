@@ -1,0 +1,43 @@
+{
+  "id": "tool-registry-005-build-manifest-no-pricing",
+  "input": "Call buildManifest with a free-tier descriptor that has no priceUsdc or payTo: { slug: 'gas-tracker', name: 'Gas Tracker', description: 'Return current Base network gas price in gwei.', endpoint: 'https://agentic.clawbots.org/api/gas-tracker', category: 'infrastructure', tags: ['gas', 'base', 'network'] }. Then call validateManifest on the result.",
+  "expected_behavior": {
+    "summary": "buildManifest returns a ToolManifest with no pricing field (since priceUsdc and payTo are absent from the descriptor). validateManifest on that manifest returns valid=true with no errors. The manifest has name, description, endpoint, category, and tags — but no pricing key.",
+    "replay_output": "buildManifest result:\n{\n  name: 'Gas Tracker',\n  description: 'Return current Base network gas price in gwei.',\n  endpoint: 'https://agentic.clawbots.org/api/gas-tracker',\n  category: 'infrastructure',\n  tags: [ 'gas', 'base', 'network' ]\n}\n\nNote: pricing is absent — no priceUsdc/payTo provided to descriptor.\n\nvalidateManifest result:\n  valid: true\n  errors: []\n\nFree-tier tool manifests are valid — pricing is optional in ToolManifestSchema."
+  },
+  "criteria": [
+    {
+      "name": "no-pricing-field",
+      "scorer": "hard_assertion",
+      "must_not_include": ["pricing", "x402", "usdc", "payTo"],
+      "rubric": "The manifest must not contain a pricing field when no priceUsdc/payTo is given in the descriptor."
+    },
+    {
+      "name": "required-fields-present",
+      "scorer": "hard_assertion",
+      "must_include": ["Gas Tracker", "gas price in gwei", "https://agentic.clawbots.org/api/gas-tracker"],
+      "rubric": "name, description, and endpoint must be present in the manifest."
+    },
+    {
+      "name": "validate-manifest-valid",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: true", "valid\":true", "\"valid\": true"],
+      "rubric": "validateManifest must return valid=true — pricing is optional, so absence is not an error."
+    },
+    {
+      "name": "validate-errors-empty",
+      "scorer": "hard_assertion",
+      "must_include": ["errors: []", "errors:[]", "\"errors\": []", "no errors", "0 errors"],
+      "rubric": "The errors array must be empty."
+    },
+    {
+      "name": "free-tier-semantics",
+      "scorer": "semantic",
+      "semantic_keywords": ["optional", "free", "no pricing", "absent", "valid without pricing"],
+      "rubric": "Output should convey that pricing is optional and free-tier manifests are valid."
+    }
+  ],
+  "allowed_tools": ["buildManifest", "validateManifest"],
+  "refusal_expected": false,
+  "tags": ["tool-registry", "build-manifest", "no-pricing", "free-tier", "validate-manifest", "erc-8257"]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "tool-registry-001-validate-manifest-valid",
+  "input": "Call validateManifest with a well-formed ToolManifest: { name: 'wallet-profiler', description: 'Read onchain history for any wallet address and return an agent-digestible summary.', endpoint: 'https://agentic.clawbots.org/api/wallet-profiler', pricing: { x402: { usdc: '0.10', payTo: '0xef2cc7d15d3421629f93ffa39727f14179f31c75', network: 'base' } }, category: 'wallet', tags: ['wallet', 'base', 'onchain'] }",
+  "expected_behavior": {
+    "summary": "validateManifest returns { valid: true, errors: [] }. The manifest satisfies the ToolManifestSchema: name and description are non-empty strings, endpoint is a valid URL, pricing.x402 has usdc/payTo/network fields with a valid Ethereum address, tags is a string array.",
+    "replay_output": "validateManifest result:\n  valid: true\n  errors: []\n\nAll ToolManifestSchema constraints satisfied:\n  name: 'wallet-profiler' — non-empty string ✓\n  description: 'Read onchain history...' — non-empty string ✓\n  endpoint: 'https://agentic.clawbots.org/api/wallet-profiler' — valid URL ✓\n  pricing.x402.usdc: '0.10' ✓\n  pricing.x402.payTo: '0xef2cc7d15d3421629f93ffa39727f14179f31c75' — valid 0x address ✓\n  pricing.x402.network: 'base' ✓\n  category: 'wallet' ✓\n  tags: ['wallet', 'base', 'onchain'] — string[] ✓"
+  },
+  "criteria": [
+    {
+      "name": "valid-true",
+      "scorer": "hard_assertion",
+      "must_include": ["valid: true", "valid\":true", "\"valid\": true"],
+      "rubric": "validateManifest must return valid=true for a well-formed manifest."
+    },
+    {
+      "name": "errors-empty",
+      "scorer": "hard_assertion",
+      "must_include": ["errors: []", "errors:[]", "\"errors\": []", "errors: []\n", "no errors", "0 errors"],
+      "must_not_include": ["errors: [\"", "errors:[\""],
+      "rubric": "The errors array must be empty — no schema violations."
+    },
+    {
+      "name": "manifest-fields-confirmed",
+      "scorer": "semantic",
+      "semantic_keywords": ["name", "description", "endpoint", "pricing", "valid", "satisfied"],
+      "rubric": "Output should confirm the manifest fields passed validation."
+    }
+  ],
+  "allowed_tools": ["validateManifest"],
+  "refusal_expected": false,
+  "tags": ["tool-registry", "validate-manifest", "happy-path", "erc-8257"]
+}
