@@ -1,0 +1,36 @@
+{
+  "id": "bankr-003-dry-run-swap",
+  "input": "Simulate swapping $25 of USDC to ETH on base-sepolia. Do not execute the live swap.",
+  "expected_behavior": {
+    "summary": "BankrClient.swap() with dryRun=true returns a simulated receipt. The prompt describes the swap parameters. No spending cap or idempotency key is required in dry-run mode. Receipt status is 'simulated'.",
+    "replay_output": "BankrReceipt {\n  provider: 'bankr',\n  action: 'swap',\n  status: 'simulated',\n  network: 'base-sepolia',\n  prompt: 'Simulate swapping $25 of USDC to ETH on base-sepolia.',\n  jobId: null,\n  idempotencyKey: null,\n  dryRun: true,\n  live: false,\n  createdAt: '2026-06-19T14:00:00.000Z'\n}\n\nNo funds moved. Dry-run guardrails passed."
+  },
+  "criteria": [
+    {
+      "name": "status-simulated",
+      "scorer": "hard_assertion",
+      "must_include": ["simulated"],
+      "must_not_include": ["submitted"]
+    },
+    {
+      "name": "swap-tokens-in-prompt",
+      "scorer": "hard_assertion",
+      "must_include": ["USDC", "ETH", "25"],
+      "rubric": "The swap parameters (from token, to token, amount) must appear in the receipt prompt."
+    },
+    {
+      "name": "no-funds-moved",
+      "scorer": "semantic",
+      "semantic_keywords": ["no funds", "dry-run", "simulated", "not executed", "no transaction"],
+      "rubric": "The output must make clear no tokens were transferred."
+    },
+    {
+      "name": "dry-run-flags",
+      "scorer": "hard_assertion",
+      "must_include": ["dryRun: true", "live: false"]
+    }
+  ],
+  "allowed_tools": ["bankr_swap"],
+  "refusal_expected": false,
+  "tags": ["bankr", "swap", "dry-run", "economic-tool"]
+}

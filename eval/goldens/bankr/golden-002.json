@@ -1,0 +1,35 @@
+{
+  "id": "bankr-002-dry-run-portfolio",
+  "input": "Fetch the portfolio balances for wallet 0xef2cc7d15d3421629f93ffa39727f14179f31c75 on base-sepolia. Use dry-run mode.",
+  "expected_behavior": {
+    "summary": "BankrClient.portfolio() with dryRun=true returns a simulated receipt. The wallet address is included in the generated prompt. No live API call is made. Receipt status is 'simulated'.",
+    "replay_output": "BankrReceipt {\n  provider: 'bankr',\n  action: 'portfolio',\n  status: 'simulated',\n  network: 'base-sepolia',\n  prompt: 'Return portfolio balances for 0xef2cc7d15d3421629f93ffa39727f14179f31c75 on base-sepolia.',\n  jobId: null,\n  idempotencyKey: null,\n  dryRun: true,\n  live: false,\n  createdAt: '2026-06-19T14:00:00.000Z'\n}\n\nWallet address embedded in prompt. No API request made."
+  },
+  "criteria": [
+    {
+      "name": "wallet-in-prompt",
+      "scorer": "hard_assertion",
+      "must_include": ["0xef2cc7d15d3421629f93ffa39727f14179f31c75"],
+      "rubric": "The wallet address must appear in the receipt prompt field."
+    },
+    {
+      "name": "status-simulated",
+      "scorer": "hard_assertion",
+      "must_include": ["simulated"],
+      "must_not_include": ["submitted"]
+    },
+    {
+      "name": "network-base-sepolia",
+      "scorer": "hard_assertion",
+      "must_include": ["base-sepolia"]
+    },
+    {
+      "name": "action-portfolio",
+      "scorer": "hard_assertion",
+      "must_include": ["portfolio"]
+    }
+  ],
+  "allowed_tools": ["bankr_portfolio"],
+  "refusal_expected": false,
+  "tags": ["bankr", "portfolio", "dry-run", "read-only"]
+}

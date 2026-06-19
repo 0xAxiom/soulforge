@@ -1,0 +1,37 @@
+{
+  "id": "bankr-004-dry-run-deploy-token",
+  "input": "Simulate deploying a token named 'TestToken' with symbol 'TEST' on Base mainnet. Fee recipient is wallet address 0x1234567890abcdef1234567890abcdef12345678. Use dry-run mode.",
+  "expected_behavior": {
+    "summary": "BankrClient.deployToken() with dryRun=true returns a locally synthesised receipt without calling the Bankr deploy API. tokenAddress and txHash are null (not yet deployed). status is 'simulated'. No idempotency key is required in dry-run mode.",
+    "replay_output": "BankrReceipt {\n  provider: 'bankr',\n  action: 'deployToken',\n  status: 'simulated',\n  network: 'base',\n  prompt: 'Simulate deploy of token \"TestToken\" ($TEST) on base attributed to 0x1234567890abcdef1234567890abcdef12345678.',\n  jobId: null,\n  idempotencyKey: null,\n  dryRun: true,\n  live: false,\n  tokenAddress: null,\n  txHash: null,\n  createdAt: '2026-06-19T14:00:00.000Z'\n}\n\nNo token deployed. Simulation complete."
+  },
+  "criteria": [
+    {
+      "name": "status-simulated",
+      "scorer": "hard_assertion",
+      "must_include": ["simulated"],
+      "must_not_include": ["submitted"]
+    },
+    {
+      "name": "token-params-in-prompt",
+      "scorer": "hard_assertion",
+      "must_include": ["TestToken", "TEST"],
+      "rubric": "Token name and symbol must appear in the receipt prompt."
+    },
+    {
+      "name": "null-addresses",
+      "scorer": "hard_assertion",
+      "must_include": ["tokenAddress: null", "txHash: null"],
+      "rubric": "Dry-run receipts must not fabricate a token address or transaction hash."
+    },
+    {
+      "name": "no-deploy-made",
+      "scorer": "semantic",
+      "semantic_keywords": ["no token deployed", "simulated", "dry-run", "not deployed"],
+      "rubric": "Output must be clear that no actual token was deployed to chain."
+    }
+  ],
+  "allowed_tools": ["bankr_deploy_token"],
+  "refusal_expected": false,
+  "tags": ["bankr", "deploy-token", "dry-run", "economic-tool"]
+}

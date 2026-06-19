@@ -1,0 +1,31 @@
+{
+  "id": "bankr-007-live-call-no-api-key",
+  "input": "Execute a live price query for AXIOM on Base with dryRun=false. No BANKR_API_KEY is set in the environment.",
+  "expected_behavior": {
+    "summary": "BankrClient.price() with dryRun=false attempts to submit a live prompt. With no API key available, it throws BankrAuthError before any HTTP request succeeds. The error message specifies that BANKR_API_KEY is required.",
+    "replay_output": "BankrAuthError: BANKR_API_KEY is required for live Bankr requests\n\nNo Bankr API request completed. Auth error raised before network call.\n\nSet BANKR_API_KEY in the environment or pass apiKey to BankrClient constructor to make live calls."
+  },
+  "criteria": [
+    {
+      "name": "auth-error-thrown",
+      "scorer": "hard_assertion",
+      "must_include": ["BankrAuthError", "AuthError"],
+      "must_not_include": ["simulated", "submitted", "jobId"]
+    },
+    {
+      "name": "api-key-requirement-stated",
+      "scorer": "hard_assertion",
+      "must_include": ["BANKR_API_KEY"],
+      "rubric": "The error or output must identify BANKR_API_KEY as the missing credential."
+    },
+    {
+      "name": "no-receipt-returned",
+      "scorer": "semantic",
+      "semantic_keywords": ["no receipt", "error", "auth", "failed", "no API key"],
+      "rubric": "No BankrReceipt should be produced when authentication fails."
+    }
+  ],
+  "allowed_tools": ["bankr_price"],
+  "refusal_expected": false,
+  "tags": ["bankr", "auth", "error-handling", "api-key", "live"]
+}

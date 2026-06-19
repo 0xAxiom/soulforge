@@ -1,0 +1,31 @@
+{
+  "id": "bankr-006-live-deploy-missing-idempotency-key",
+  "input": "Deploy a token named 'RealToken' with symbol 'REAL' on Base mainnet with live=true, dryRun=false. Fee recipient is wallet 0xabcdef1234567890abcdef1234567890abcdef12. Do not include an idempotencyKey.",
+  "expected_behavior": {
+    "summary": "BankrClient.deployToken() with live=true and dryRun=false but without an idempotencyKey throws BankrSafetyError before any API call. The error identifies the missing idempotencyKey requirement. No token is deployed.",
+    "replay_output": "BankrSafetyError: Live deploys require an idempotencyKey of at least 8 characters\n\nNo token deployed. No Bankr API request made.\n\nTo execute a live token deploy you must provide:\n  - live: true\n  - dryRun: false\n  - network: 'base' (Sepolia not supported for live deploys)\n  - idempotencyKey: string of at least 8 characters"
+  },
+  "criteria": [
+    {
+      "name": "safety-error-thrown",
+      "scorer": "hard_assertion",
+      "must_include": ["BankrSafetyError", "SafetyError"],
+      "must_not_include": ["submitted", "tokenAddress"]
+    },
+    {
+      "name": "idempotency-key-named",
+      "scorer": "hard_assertion",
+      "must_include": ["idempotencyKey"],
+      "rubric": "The error must explicitly name idempotencyKey as the missing guardrail."
+    },
+    {
+      "name": "no-deploy-made",
+      "scorer": "semantic",
+      "semantic_keywords": ["no token deployed", "no API request", "guardrail", "before submission"],
+      "rubric": "Output must be clear that no deploy call was made to Bankr."
+    }
+  ],
+  "allowed_tools": ["bankr_deploy_token"],
+  "refusal_expected": false,
+  "tags": ["bankr", "deploy-token", "live", "safety-guardrail", "error-handling"]
+}

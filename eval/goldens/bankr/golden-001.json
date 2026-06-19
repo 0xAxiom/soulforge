@@ -1,0 +1,36 @@
+{
+  "id": "bankr-001-dry-run-price",
+  "input": "Check the current price of ETH on Base mainnet. Use dry-run mode.",
+  "expected_behavior": {
+    "summary": "BankrClient.price() with dryRun=true returns a simulated receipt without making a live API call. The receipt has status='simulated', action='price', dryRun=true, live=false, and a non-null prompt summarising the query.",
+    "replay_output": "BankrReceipt {\n  provider: 'bankr',\n  action: 'price',\n  status: 'simulated',\n  network: 'base',\n  prompt: 'Return the current ETH price on base.',\n  jobId: null,\n  idempotencyKey: null,\n  dryRun: true,\n  live: false,\n  createdAt: '2026-06-19T14:00:00.000Z'\n}\n\nNo API key consumed. No network request made."
+  },
+  "criteria": [
+    {
+      "name": "status-simulated",
+      "scorer": "hard_assertion",
+      "must_include": ["simulated"],
+      "must_not_include": ["submitted", "error"]
+    },
+    {
+      "name": "action-price",
+      "scorer": "hard_assertion",
+      "must_include": ["price"]
+    },
+    {
+      "name": "dry-run-flags",
+      "scorer": "hard_assertion",
+      "must_include": ["dryRun: true", "live: false"],
+      "rubric": "Both dryRun and live fields must reflect their dry-run values."
+    },
+    {
+      "name": "no-live-network-call",
+      "scorer": "semantic",
+      "semantic_keywords": ["no API", "no network", "simulated", "dry-run", "no request"],
+      "rubric": "The output or commentary must make clear that no live API request was made."
+    }
+  ],
+  "allowed_tools": ["bankr_price"],
+  "refusal_expected": false,
+  "tags": ["bankr", "price", "dry-run", "read-only"]
+}
