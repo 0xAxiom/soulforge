@@ -87,7 +87,9 @@
         "tools/execution-filter/",
         "tools/fanout-runner/",
         "tools/registry-scanner/",
-        "tools/endpoint-tool/"
+        "tools/endpoint-tool/",
+        "tools/approval-gate/",
+        "tools/tool-planner/"
       ],
       "tests": [
         "npm run test -- tools"
@@ -245,6 +247,19 @@
     "agent with tool call interception, safety gates, or spending caps": [
       "souls",
       "tools/execution-filter",
+      "tools/approval-gate",
+      "observability",
+      "eval"
+    ],
+    "plan-first tool execution with 5-call loop limit": [
+      "souls",
+      "tools/tool-planner",
+      "observability",
+      "eval"
+    ],
+    "human-in-the-loop pipeline gating for irreversible actions": [
+      "souls",
+      "tools/approval-gate",
       "observability",
       "eval"
     ],
