@@ -89,7 +89,9 @@
         "tools/registry-scanner/",
         "tools/endpoint-tool/",
         "tools/approval-gate/",
-        "tools/tool-planner/"
+        "tools/tool-planner/",
+        "tools/event-dispatcher/",
+        "tools/handoff-router/"
       ],
       "tests": [
         "npm run test -- tools"
@@ -290,6 +292,18 @@
       "tools/evaluator-optimizer",
       "eval",
       "observability"
+    ],
+    "agent that classifies and publishes typed events with idempotency": [
+      "souls",
+      "tools/event-dispatcher",
+      "observability",
+      "eval"
+    ],
+    "multi-specialist agent with triage, context hygiene, and domain routing": [
+      "souls",
+      "tools/handoff-router",
+      "observability",
+      "eval"
     ],
     "wrap an HTTP endpoint as a callable agent tool": {
       "primitives": [
