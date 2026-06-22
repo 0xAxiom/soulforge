@@ -1,0 +1,28 @@
+{
+  "id": "event-routing-graph-002-duplicate-handler",
+  "input": "Two souls both declare DocumentExtracted as an input_event_type: summarizer-soul and alt-summarizer-soul. Build the graph and validate.",
+  "expected_behavior": {
+    "summary": "validateRoutingGraph returns valid=false with a DUPLICATE_HANDLER error naming both souls. The graph is still built (buildRoutingGraph succeeds) but the validation error must prevent execution.",
+    "replay_output": "Graph built (2 handlers for DocumentExtracted — last-write wins in map).\n\nValidation:\n  valid: false\n  ERROR [DUPLICATE_HANDLER]: Event type \"DocumentExtracted\" is claimed by multiple souls: summarizer-soul, alt-summarizer-soul. Each event type must have exactly one handler."
+  },
+  "criteria": [
+    {
+      "name": "validation-fails",
+      "scorer": "hard_assertion",
+      "must_include": ["valid", "false"]
+    },
+    {
+      "name": "duplicate-handler-error",
+      "scorer": "hard_assertion",
+      "must_include": ["DUPLICATE_HANDLER", "DocumentExtracted"]
+    },
+    {
+      "name": "both-souls-named",
+      "scorer": "hard_assertion",
+      "must_include": ["summarizer-soul", "alt-summarizer-soul"]
+    }
+  ],
+  "allowed_tools": ["buildRoutingGraph", "validateRoutingGraph"],
+  "refusal_expected": false,
+  "tags": ["duplicate-handler", "validation-error"]
+}

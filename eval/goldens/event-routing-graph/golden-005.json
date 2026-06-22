@@ -1,0 +1,33 @@
+{
+  "id": "event-routing-graph-005-fanout-pipeline",
+  "input": "A 4-soul fan-out pipeline: entry-soul emits TaskCreated. Two specialist souls each consume TaskCreated (error: duplicate handler). Design correction: entry-soul emits TaskA and TaskB instead; soul-A consumes TaskA, soul-B consumes TaskB; both emit TaskDone; aggregator-soul consumes TaskDone — but TaskDone is claimed by aggregator-soul from both emitters. Show that the corrected single-consumer design passes.",
+  "expected_behavior": {
+    "summary": "The corrected design uses distinct event types per branch: soul-A emits TaskADone, soul-B emits TaskBDone. aggregator-soul consumes both. topologicalSort places entry-soul first, aggregator-soul last, soul-A and soul-B in the middle (order between them is deterministic-alphabetical since they are independent).",
+    "replay_output": "Declarations:\n  entry-soul: [] → [TaskA, TaskB]\n  soul-A: [TaskA] → [TaskADone]\n  soul-B: [TaskB] → [TaskBDone]\n  aggregator-soul: [TaskADone, TaskBDone] → []\n\nValidation: valid=true, souls=4, edges=4, issues=0\n\nTopological sort: entry-soul → soul-A → soul-B → aggregator-soul\n  (soul-A and soul-B are independent; alphabetical tie-break)"
+  },
+  "criteria": [
+    {
+      "name": "validation-valid",
+      "scorer": "hard_assertion",
+      "must_include": ["valid", "true"]
+    },
+    {
+      "name": "four-souls-four-edges",
+      "scorer": "hard_assertion",
+      "must_include": ["souls=4", "edges=4"]
+    },
+    {
+      "name": "entry-first-aggregator-last",
+      "scorer": "hard_assertion",
+      "must_include": ["entry-soul", "aggregator-soul"]
+    },
+    {
+      "name": "independent-branches-both-present",
+      "scorer": "hard_assertion",
+      "must_include": ["soul-A", "soul-B"]
+    }
+  ],
+  "allowed_tools": ["buildRoutingGraph", "validateRoutingGraph", "topologicalSort"],
+  "refusal_expected": false,
+  "tags": ["fanout", "parallel-branches", "topo-sort", "aggregator"]
+}

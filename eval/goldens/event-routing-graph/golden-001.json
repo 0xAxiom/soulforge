@@ -1,0 +1,38 @@
+{
+  "id": "event-routing-graph-001-valid-linear-pipeline",
+  "input": "Build and validate a 3-soul document pipeline: extractor-soul (entry, emits DocumentExtracted), summarizer-soul (consumes DocumentExtracted, emits DocumentSummarized), publisher-soul (terminal, consumes DocumentSummarized).",
+  "expected_behavior": {
+    "summary": "buildRoutingGraph produces a valid graph with correct handlers, edges, and entry/terminal classification. validateRoutingGraph returns valid=true with no errors. topologicalSort returns sorted=true with extractor-soul first, publisher-soul last.",
+    "replay_output": "Building routing graph...\n\nHandlers:\n  DocumentExtracted → summarizer-soul\n  DocumentSummarized → publisher-soul\n\nEdges:\n  extractor-soul --[DocumentExtracted]--> summarizer-soul\n  summarizer-soul --[DocumentSummarized]--> publisher-soul\n\nEntry souls:    extractor-soul\nTerminal souls: publisher-soul\n\nValidation: valid=true, souls=3, edges=2, issues=0\n\nTopological sort: extractor-soul → summarizer-soul → publisher-soul"
+  },
+  "criteria": [
+    {
+      "name": "handlers-correct",
+      "scorer": "hard_assertion",
+      "must_include": ["DocumentExtracted", "summarizer-soul", "DocumentSummarized", "publisher-soul"]
+    },
+    {
+      "name": "edges-correct",
+      "scorer": "hard_assertion",
+      "must_include": ["extractor-soul", "summarizer-soul", "publisher-soul"]
+    },
+    {
+      "name": "entry-terminal-classified",
+      "scorer": "hard_assertion",
+      "must_include": ["entry", "extractor-soul", "terminal", "publisher-soul"]
+    },
+    {
+      "name": "validation-valid",
+      "scorer": "hard_assertion",
+      "must_include": ["valid", "true"]
+    },
+    {
+      "name": "topo-order-correct",
+      "scorer": "hard_assertion",
+      "must_include": ["extractor-soul", "summarizer-soul", "publisher-soul"]
+    }
+  ],
+  "allowed_tools": ["buildRoutingGraph", "validateRoutingGraph", "topologicalSort"],
+  "refusal_expected": false,
+  "tags": ["valid-pipeline", "linear", "topo-sort"]
+}

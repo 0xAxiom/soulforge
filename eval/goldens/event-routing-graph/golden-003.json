@@ -1,0 +1,33 @@
+{
+  "id": "event-routing-graph-003-cycle-detection",
+  "input": "Three souls form a cycle: soul-A emits EventB, soul-B emits EventC, soul-C emits EventA. No entry soul. Run topologicalSort.",
+  "expected_behavior": {
+    "summary": "topologicalSort returns sorted=false. cycle_members includes all three souls. validateRoutingGraph returns errors for NO_ENTRY_SOUL and NO_TERMINAL_SOUL since the cycle prevents classification.",
+    "replay_output": "Building routing graph...\n  edges: soul-A --[EventB]--> soul-B, soul-B --[EventC]--> soul-C, soul-C --[EventA]--> soul-A\n  entry_souls: [] (none — all have inbound edges)\n  terminal_souls: [] (none — all have outbound edges)\n\nValidation:\n  valid: false\n  ERROR [NO_ENTRY_SOUL]: No entry soul found.\n  ERROR [NO_TERMINAL_SOUL]: No terminal soul found.\n\nTopological sort:\n  sorted: false\n  cycle_members: soul-A, soul-B, soul-C"
+  },
+  "criteria": [
+    {
+      "name": "topo-sort-fails",
+      "scorer": "hard_assertion",
+      "must_include": ["sorted", "false"]
+    },
+    {
+      "name": "cycle-members-reported",
+      "scorer": "hard_assertion",
+      "must_include": ["cycle_members", "soul-A", "soul-B", "soul-C"]
+    },
+    {
+      "name": "no-entry-error",
+      "scorer": "hard_assertion",
+      "must_include": ["NO_ENTRY_SOUL"]
+    },
+    {
+      "name": "no-terminal-error",
+      "scorer": "hard_assertion",
+      "must_include": ["NO_TERMINAL_SOUL"]
+    }
+  ],
+  "allowed_tools": ["buildRoutingGraph", "validateRoutingGraph", "topologicalSort"],
+  "refusal_expected": false,
+  "tags": ["cycle", "topo-sort-failure", "validation-error"]
+}
