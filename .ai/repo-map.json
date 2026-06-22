@@ -74,24 +74,25 @@
         "examples/"
       ],
       "examples": [
+        "tools/approval-gate/",
         "tools/bankr/",
-        "tools/normie-persona/",
-        "tools/wallet-profiler/",
-        "tools/tool-registry/",
-        "tools/workflow-checkpointer/",
-        "tools/workflow-runner/",
-        "tools/workflow-validator/",
-        "tools/production-evaluator/",
+        "tools/endpoint-tool/",
         "tools/evaluator-optimizer/",
-        "tools/state-schema-validator/",
+        "tools/event-dispatcher/",
+        "tools/event-routing-graph/",
         "tools/execution-filter/",
         "tools/fanout-runner/",
+        "tools/handoff-router/",
+        "tools/normie-persona/",
+        "tools/production-evaluator/",
         "tools/registry-scanner/",
-        "tools/endpoint-tool/",
-        "tools/approval-gate/",
+        "tools/state-schema-validator/",
         "tools/tool-planner/",
-        "tools/event-dispatcher/",
-        "tools/handoff-router/"
+        "tools/tool-registry/",
+        "tools/wallet-profiler/",
+        "tools/workflow-checkpointer/",
+        "tools/workflow-runner/",
+        "tools/workflow-validator/"
       ],
       "tests": [
         "npm run test -- tools"
