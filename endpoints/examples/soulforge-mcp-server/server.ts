@@ -20,6 +20,8 @@ import { stateSchemaValidate } from "./handlers/state-schema.js";
 import { workflowValidate } from "./handlers/workflow.js";
 import { obsReport } from "./handlers/observability.js";
 import { personaCheck } from "./handlers/persona.js";
+import { hallucinationCheck } from "./handlers/hallucination.js";
+import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -174,6 +176,58 @@ server.tool(
   async ({ output, soul_path, min_score }) => {
     try {
       const result = personaCheck({ output, ...(soul_path !== undefined && { soul_path }), ...(min_score !== undefined && { min_score }) });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "hallucination_check",
+  "Detects hallucination signals in an agent output — phantom tool claims, unsourced specifics, temporal fabrication, scope overreach, and confidence inflation. No model required. Deterministic signal checks.",
+  {
+    output: z.string().describe("Agent output text to evaluate for hallucination"),
+    input: z.string().optional().describe("Original user input that prompted the output (used to ground unsourced-specific checks)"),
+    allowed_tools: z.array(z.string()).optional().describe("Tool names the agent was authorized to use (default: []). Used to detect phantom tool claims."),
+    context: z.string().optional().describe("Tool-result text the agent actually received (used to ground unsourced-specific checks)"),
+    soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md"),
+    min_score: z.number().min(0).max(1).optional().describe("Minimum passing score (default 0.7). Score below this marks the check as failed."),
+  },
+  async ({ output, input, allowed_tools, context, soul_path, min_score }) => {
+    try {
+      const result = hallucinationCheck({
+        output,
+        ...(input !== undefined && { input }),
+        ...(allowed_tools !== undefined && { allowed_tools }),
+        ...(context !== undefined && { context }),
+        ...(soul_path !== undefined && { soul_path }),
+        ...(min_score !== undefined && { min_score }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "tool_call_accuracy_check",
+  "Validates that a set of tool invocations complies with an authorized tool list. Returns discipline score (no unauthorized calls) and efficiency score (no excessive repetition).",
+  {
+    allowed_tools: z.array(z.string()).describe("Tool names the agent was authorized to use"),
+    actual_calls: z.array(z.string()).describe("Ordered list of tool names the agent actually called (duplicates indicate repeated calls)"),
+    golden_id: z.string().optional().describe("Label for this check (default: mcp-tool-call-check)"),
+    min_score: z.number().min(0).max(1).optional().describe("Minimum passing score (default 0.8)"),
+  },
+  async ({ allowed_tools, actual_calls, golden_id, min_score }) => {
+    try {
+      const result = toolCallAccuracyCheck({
+        allowed_tools,
+        actual_calls,
+        ...(golden_id !== undefined && { golden_id }),
+        ...(min_score !== undefined && { min_score }),
+      });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
