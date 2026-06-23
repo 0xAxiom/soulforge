@@ -20,7 +20,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "validate-souls": "node souls/validate.mjs",
     "memory:example": "tsx memory/examples/reflect-session.ts",
-    "url-inspector-memory:example": "tsx endpoints/examples/url-inspector-with-memory/src/demo.ts"
+    "url-inspector-memory:example": "tsx endpoints/examples/url-inspector-with-memory/src/demo.ts",
+    "obs:traces": "tsx observability/trace-viewer.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

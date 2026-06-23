@@ -12,6 +12,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Errors | `src/errors.ts` | Groups failures by tool, soul version, upstream, and class. |
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
+| Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 
 ## Event contract
 
@@ -109,6 +110,31 @@ const events = sink.read(); // today's events
 const report = buildReport(events);
 console.log(formatReport(report, "today"));
 ```
+
+## Trace viewer CLI
+
+Render events as a hierarchical tree grouped by `trace_id` → `session_id` → `turn_id`:
+
+```bash
+# Today's default file
+npx tsx observability/trace-viewer.ts
+# or
+npm run obs:traces
+
+# A specific date
+npx tsx observability/trace-viewer.ts --date 2026-06-23
+
+# An explicit file
+npx tsx observability/trace-viewer.ts --path /tmp/run.jsonl
+
+# Filter to a single trace
+npx tsx observability/trace-viewer.ts --trace abc123
+
+# Machine-readable JSON
+npx tsx observability/trace-viewer.ts --json
+```
+
+The tree view shows ok/fail badges, per-turn total duration, accumulated cost, and inline tool calls at each event line. Child turns are nested under their parent via `parent_turn_id`.
 
 ## Verify
 
