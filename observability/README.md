@@ -13,6 +13,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
+| Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 
 ## Event contract
 
