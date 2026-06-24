@@ -1,0 +1,230 @@
+/**
+ * tools/socket-validator — Build-time socket compatibility validation.
+ *
+ * Implements the Haystack "socket validation" insight from
+ * research/2026-05-28-haystack.md: most type mismatches between pipeline
+ * steps are detectable at assembly time, before the workflow runs.
+ *
+ * WorkflowStepDefinition steps can declare:
+ *   input_schema  — JSON Schema describing keys this step reads from the handoff
+ *   output_schema — JSON Schema describing keys this step writes to the handoff
+ *
+ * The validator tracks which keys are "available" in the accumulated handoff and
+ * checks, for each step, that every key listed as required in its input_schema
+ * was declared as an output by some earlier step (or by the caller-supplied
+ * initial_keys set). Missing required inputs surface as errors; optional inputs
+ * that are absent surface as warnings. Shadow writes (a step declaring an output
+ * key that already exists in the handoff) surface as warnings.
+ *
+ * This extends, but does not replace, WorkflowValidator (structural checks like
+ * unique step names, safe pipelineId, etc.). Run both: WorkflowValidator first,
+ * then validateSockets on the same step list.
+ */
+
+import type { WorkflowStepDefinition } from "../../workflow-runner/src/index.js";
+
+// ---------------------------------------------------------------------------
+// Schema types
+// ---------------------------------------------------------------------------
+
+/**
+ * A minimal JSON Schema shape. Only the fields this validator inspects are
+ * declared; all others are allowed through (the validator never rejects
+ * unknown schema fields).
+ */
+export interface StepSchema {
+  /** Property declarations. Keys map to minimal schema objects. */
+  readonly properties?: Readonly<Record<string, StepPropertySchema>>;
+  /**
+   * Keys that MUST be present in the handoff before this step runs.
+   * Must be a subset of the properties keys when properties is declared.
+   */
+  readonly required?: readonly string[];
+}
+
+export interface StepPropertySchema {
+  readonly type?: string;
+  readonly description?: string;
+  readonly items?: { readonly type?: string };
+}
+
+// ---------------------------------------------------------------------------
+// TypedStepDefinition
+// ---------------------------------------------------------------------------
+
+/**
+ * A WorkflowStepDefinition augmented with optional typed socket declarations.
+ *
+ * Both schemas are optional. Steps without schemas are skipped by the
+ * validator (no issues generated, no keys added to the provided set unless
+ * output_schema is declared).
+ */
+export interface TypedStepDefinition extends WorkflowStepDefinition {
+  /**
+   * Keys this step reads from the accumulated handoff.
+   * - required[] → keys that MUST be available → missing → error
+   * - properties (non-required) → keys that SHOULD be available → missing → warning
+   */
+  readonly input_schema?: StepSchema;
+
+  /**
+   * Keys this step adds or overwrites in the accumulated handoff.
+   * - properties keys → available to all downstream steps
+   * - Overwriting an existing key → warning (shadow write)
+   */
+  readonly output_schema?: StepSchema;
+}
+
+// ---------------------------------------------------------------------------
+// Issue / result types
+// ---------------------------------------------------------------------------
+
+export type SocketIssueCode =
+  | "MISSING_INPUT_KEY"
+  | "OPTIONAL_INPUT_KEY_MISSING"
+  | "OUTPUT_SHADOWS_EXISTING_KEY";
+
+export interface SocketIssue {
+  readonly kind: "error" | "warning";
+  readonly code: SocketIssueCode;
+  readonly message: string;
+  readonly step_name: string;
+  /** The key that triggered the issue, when applicable. */
+  readonly key?: string;
+}
+
+export interface SocketValidationResult {
+  readonly valid: boolean;
+  readonly issues: readonly SocketIssue[];
+  readonly errors: readonly SocketIssue[];
+  readonly warnings: readonly SocketIssue[];
+  /** Keys available at the end of the pipeline (for chaining validations). */
+  readonly final_provided_keys: ReadonlySet<string>;
+}
+
+// ---------------------------------------------------------------------------
+// Core validation function
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates build-time socket compatibility across an ordered list of
+ * TypedStepDefinitions.
+ *
+ * The validator simulates the handoff as it would be accumulated at runtime:
+ * starting from initial_keys, it processes each step in order, checking
+ * input_schema constraints against the current provided set, then adding
+ * output_schema keys to the set for downstream steps.
+ *
+ * @param steps       - Ordered step list. Steps without schemas generate no issues.
+ * @param initial_keys - Keys in the initial handoff before any step runs.
+ *                      Common use: pass the keys the caller supplies to run().
+ */
+export function validateSockets(
+  steps: readonly TypedStepDefinition[],
+  initial_keys: readonly string[] = []
+): SocketValidationResult {
+  const issues: SocketIssue[] = [];
+  const provided = new Set<string>(initial_keys);
+
+  for (const step of steps) {
+    const name = step.name;
+
+    // --- input_schema: required keys ---
+    const requiredKeys = new Set<string>(step.input_schema?.required ?? []);
+    for (const key of requiredKeys) {
+      if (!provided.has(key)) {
+        issues.push({
+          kind: "error",
+          code: "MISSING_INPUT_KEY",
+          message:
+            `Step "${name}" requires input key "${key}" but no prior step ` +
+            `declares it as an output, and it is not in initial_keys.`,
+          step_name: name,
+          key
+        });
+      }
+    }
+
+    // --- input_schema: optional properties ---
+    if (step.input_schema?.properties) {
+      for (const key of Object.keys(step.input_schema.properties)) {
+        if (requiredKeys.has(key)) continue; // already checked above
+        if (!provided.has(key)) {
+          issues.push({
+            kind: "warning",
+            code: "OPTIONAL_INPUT_KEY_MISSING",
+            message:
+              `Step "${name}" references optional input key "${key}" which is not ` +
+              `declared by any prior step's output_schema. It will be undefined ` +
+              `at runtime unless the caller supplies it externally.`,
+            step_name: name,
+            key
+          });
+        }
+      }
+    }
+
+    // --- output_schema: register keys, warn on shadow writes ---
+    if (step.output_schema?.properties) {
+      for (const key of Object.keys(step.output_schema.properties)) {
+        if (provided.has(key)) {
+          issues.push({
+            kind: "warning",
+            code: "OUTPUT_SHADOWS_EXISTING_KEY",
+            message:
+              `Step "${name}" declares output key "${key}" which already exists ` +
+              `in the accumulated handoff. The new value will overwrite the prior one.`,
+            step_name: name,
+            key
+          });
+        }
+        provided.add(key);
+      }
+    }
+  }
+
+  const errors = issues.filter((i) => i.kind === "error");
+  const warnings = issues.filter((i) => i.kind === "warning");
+  return {
+    valid: errors.length === 0,
+    issues,
+    errors,
+    warnings,
+    final_provided_keys: new Set(provided)
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Convenience wrapper
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates sockets and throws SocketValidationError if any errors are found.
+ * Warnings are surfaced in the error's result but do not cause a throw.
+ */
+export function assertSocketsValid(
+  steps: readonly TypedStepDefinition[],
+  initial_keys?: readonly string[]
+): void {
+  const result = validateSockets(steps, initial_keys);
+  if (!result.valid) {
+    const summary = result.errors
+      .map((e) => `[${e.code} @ ${e.step_name}] ${e.message}`)
+      .join("; ");
+    throw new SocketValidationError(summary, result);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Error class
+// ---------------------------------------------------------------------------
+
+export class SocketValidationError extends Error {
+  readonly result: SocketValidationResult;
+
+  constructor(message: string, result: SocketValidationResult) {
+    super(message);
+    this.name = "SocketValidationError";
+    this.result = result;
+  }
+}
