@@ -17,6 +17,11 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `state_schema_validate` | Validate runtime state against a soul's declared `state_schema` |
 | Tool | `workflow_validate` | Build-time structural validation of a workflow pipeline |
 | Tool | `obs_report` | Read a JSONL observability file, return cost/latency/error summary |
+| Tool | `persona_check` | Score whether agent output matches soul personality (Voice/Values/Refuses) |
+| Tool | `hallucination_check` | Detect hallucination signals in agent output — deterministic, no model required |
+| Tool | `tool_call_accuracy_check` | Validate tool invocations against an authorized list |
+| Tool | `network_filter` | Partition a tool pool into available/pruned sets for a given network |
+| Tool | `socket_validate` | Build-time socket compatibility check across typed workflow steps |
 | Resource | `soulforge://souls/{name}` | Raw soul markdown by filename |
 | Resource | `soulforge://memory/recent?limit=N` | Most recent N memory records |
 | Prompt | `soulforge_intro` | ≤200-word plain-text agent introduction |

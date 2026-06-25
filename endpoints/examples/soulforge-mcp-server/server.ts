@@ -22,6 +22,8 @@ import { obsReport } from "./handlers/observability.js";
 import { personaCheck } from "./handlers/persona.js";
 import { hallucinationCheck } from "./handlers/hallucination.js";
 import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
+import { networkFilter } from "./handlers/network-filter.js";
+import { socketValidate } from "./handlers/socket-validate.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -228,6 +230,64 @@ server.tool(
         ...(golden_id !== undefined && { golden_id }),
         ...(min_score !== undefined && { min_score }),
       });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "network_filter",
+  "Partitions a tool pool into available and pruned sets for a given network. Deterministic — no side effects. Use before dispatching tools to an agent to prevent silent failures on unsupported chains.",
+  {
+    tools: z.array(
+      z.object({
+        name: z.string().describe("Tool identifier"),
+        description: z.string().optional().describe("Human-readable description"),
+        networks: z.array(z.string()).describe("Network IDs this tool supports, e.g. ['base', 'base-sepolia']"),
+      })
+    ).describe("Pool of network-scoped tool descriptors to filter"),
+    network: z.string().describe("Current network ID, e.g. 'base' or 'base-sepolia'"),
+  },
+  async ({ tools, network }) => {
+    try {
+      const result = networkFilter({ tools: tools as Parameters<typeof networkFilter>[0]["tools"], network });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "socket_validate",
+  "Build-time socket compatibility check across an ordered list of typed workflow steps. Catches missing required inputs before execution — implements the Haystack socket-validation pattern. Run after workflow_validate for full structural + type coverage.",
+  {
+    steps: z.array(
+      z.object({
+        name: z.string().describe("Step name — must be unique within the pipeline"),
+        output_event_type: z.string().describe("Event type emitted by this step"),
+        input_schema: z.object({
+          required: z.array(z.string()).optional().describe("Keys that MUST be in the handoff before this step runs"),
+          properties: z.record(z.string(), z.object({
+            type: z.string().optional(),
+            description: z.string().optional(),
+          })).optional().describe("All keys this step may read (required + optional)"),
+        }).optional().describe("Keys this step reads from the accumulated handoff"),
+        output_schema: z.object({
+          properties: z.record(z.string(), z.object({
+            type: z.string().optional(),
+            description: z.string().optional(),
+          })).optional().describe("Keys this step writes to the handoff for downstream steps"),
+        }).optional().describe("Keys this step adds to the accumulated handoff"),
+      })
+    ).describe("Ordered list of typed step descriptors"),
+    initial_keys: z.array(z.string()).optional().describe("Keys available in the initial handoff before any step runs (caller-supplied inputs)"),
+  },
+  async ({ steps, initial_keys }) => {
+    try {
+      const result = socketValidate({ steps: steps as Parameters<typeof socketValidate>[0]["steps"], ...(initial_keys !== undefined && { initial_keys }) });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     } catch (err) {
       return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
