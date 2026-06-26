@@ -17,6 +17,13 @@ export {
 } from "./jsonl.js";
 export { CostLedger } from "./cost.js";
 export type { CostInput, CostSummary } from "./cost.js";
+export { attributeCosts, formatCostAttribution } from "./cost-attribution.js";
+export type {
+  CostAttributionBucket,
+  CostAttributionDimension,
+  CostAttributionOptions,
+  CostAttributionReport
+} from "./cost-attribution.js";
 export { LatencyHistogram, LatencyRecorder } from "./latency.js";
 export type { LatencyInput } from "./latency.js";
 export { ErrorRecorder, groupErrors } from "./errors.js";

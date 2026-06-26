@@ -8,6 +8,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | --- | --- | --- |
 | JSONL sink | `src/jsonl.ts` | Writes and reads local event files. |
 | Cost ledger | `src/cost.ts` | Records token, model, x402, or USDC costs. |
+| Cost attribution | `src/cost-attribution.ts` | Groups cost events by name, tool, soul version, session, or trace to find spend drivers. |
 | Latency | `src/latency.ts` | Records latency events and computes percentiles. |
 | Errors | `src/errors.ts` | Groups failures by tool, soul version, upstream, and class. |
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
@@ -48,6 +49,25 @@ const sink = new JsonlObservabilitySink();
 new CostLedger(sink).record({ trace_id: "trace-1", name: "x402.payment", cost_usd: 0.01 });
 new LatencyRecorder(sink).record({ trace_id: "trace-1", name: "agent.turn", duration_ms: 42 });
 ```
+
+## Cost attribution
+
+Use `attributeCosts` when a cost ledger is no longer enough and you need to answer which tool, soul, session, or trace is driving spend:
+
+```ts
+import { attributeCosts, formatCostAttribution } from "./src/index.js";
+
+const report = attributeCosts(events, { dimension: "tool", limit: 5 });
+console.log(formatCostAttribution(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/cost-attribution.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed `usdc_amount` values are treated as zero so a single bad upstream receipt does not break daily reporting.
 
 ## Span hierarchy
 
