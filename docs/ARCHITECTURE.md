@@ -52,7 +52,7 @@ flowchart LR
 | `tools/` | Typed schema inputs | Schema-validated objects | External calls, local side effects | Receipts and typed errors |
 | `endpoints/` | HTTP/local requests | Structured responses | Tool calls, payment checks | Request and receipt traces |
 | `memory/` | Records, transcripts, recall text | JSON/SQLite records | Local persistence | Provenance and transcript hashes |
-| `eval/` | Souls and goldens | Scores, traces, cache | Local JSONL/cache writes | Deterministic replay |
+| `eval/` | Souls and goldens, repeated epoch runs | Scores, traces, cache, reduced epoch summaries | Local JSONL/cache writes | Deterministic replay plus stable reducers for stochastic runs |
 | `observability/` | Cost, latency, error, receipt events | JSONL events | Local append-only files | Trace/session/turn IDs |
 
 ## Economic Boundary

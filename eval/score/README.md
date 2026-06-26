@@ -6,6 +6,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, and refusal declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
+| Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
 
 ---
 
@@ -147,3 +148,41 @@ npx vitest run eval/score/tool-call-accuracy.test.ts
 ```
 
 8 tests: authorized calls pass, unauthorized fail, missed tools reported, trivial empty pass, excessive calls penalized, shape validation, efficiency invariant, overall score threshold.
+
+---
+
+# eval/score/epoch-reducer
+
+Deterministic epoch reduction for stochastic LLM-backed eval runs.
+
+When a golden is run multiple times, `epochReduce` folds the repeated results into one stable `EvalResult` per golden. Runs are aligned by `golden_id`, not array position, so shuffled runner output is safe. Missing, duplicate, or unexpected goldens throw before producing a misleading score.
+
+## Reducers
+
+| Reducer | Use when |
+| --- | --- |
+| `mean` | General-purpose average score across epochs |
+| `median` | Robust score when one run is noisy |
+| `trimmed_mean` | Robust score for larger epoch sets with tail outliers |
+| `min` | Conservative gating — any bad run should drag the score down |
+| `max` | Exploratory runs where best-case capability matters |
+
+## Usage
+
+```ts
+import { epochReduceWithReport } from "./epoch-reducer.js";
+
+const report = epochReduceWithReport([run1, run2, run3], {
+  reducer: "median",
+  passThreshold: 0.5
+});
+
+console.log(report.results);    // EvalResult[] collapsed to one result per golden
+console.log(report.summaries);  // pass_rate, variance, min/max per golden
+```
+
+## Tests
+
+```bash
+npx vitest run eval/score/epoch-reducer.test.ts
+```
