@@ -15,6 +15,27 @@ export interface RecallDocument {
   readonly importance?: number;
 }
 
+export interface RecallScoreWeights {
+  readonly semantic: number;
+  readonly recency: number;
+  readonly importance: number;
+}
+
+export interface RecallScoreComponents {
+  readonly semantic: number;
+  readonly recency: number;
+  readonly importance: number;
+}
+
+export interface RecallQueryOptions {
+  readonly namespace?: string;
+  readonly limit?: number;
+  /** Composite scoring weights. Values are normalized automatically, but at least one must be positive. */
+  readonly weights?: Partial<RecallScoreWeights>;
+  /** Recency half-life in days for exponential decay. Default: 7. */
+  readonly halfLifeDays?: number;
+}
+
 export interface RecallResult {
   readonly id: string;
   readonly namespace: string;
@@ -22,6 +43,8 @@ export interface RecallResult {
   readonly metadata: JsonObject;
   readonly score: number;
   readonly importance: number;
+  readonly score_components: RecallScoreComponents;
+  readonly score_weights: RecallScoreWeights;
   readonly provenance: MemoryRecordProvenance;
 }
 
@@ -45,7 +68,7 @@ interface RecallRow {
 }
 
 /** Weights for composite recall scoring: semantic similarity, recency, importance. Must sum to 1. */
-export const RECALL_WEIGHTS = {
+export const RECALL_WEIGHTS: RecallScoreWeights = {
   semantic: 0.6,
   recency: 0.3,
   importance: 0.1
@@ -152,12 +175,24 @@ export class SqliteRecallStore {
         now.toISOString(),
         importance
       );
-    return { id: document.id, namespace, text: document.text, metadata, score: 1, importance, provenance };
+    return {
+      id: document.id,
+      namespace,
+      text: document.text,
+      metadata,
+      score: 1,
+      importance,
+      score_components: { semantic: 1, recency: 1, importance },
+      score_weights: RECALL_WEIGHTS,
+      provenance
+    };
   }
 
-  query(text: string, options: { readonly namespace?: string; readonly limit?: number } = {}): RecallResult[] {
+  query(text: string, options: RecallQueryOptions = {}): RecallResult[] {
     const namespace = options.namespace ?? "default";
     const limit = options.limit ?? 5;
+    const weights = normalizeRecallWeights(options.weights);
+    const halfLifeDays = options.halfLifeDays ?? 7;
     const queryVector = this.embeddings.embed(text);
     const now = this.clock.now();
     const rows = this.db
@@ -167,20 +202,21 @@ export class SqliteRecallStore {
       .all(namespace) as RecallRow[];
     return rows
       .map((row) => {
-        const sim = cosineSimilarity(queryVector, JSON.parse(row.vector_json) as number[]);
-        const recency = recencyDecay(new Date(row.created_at), now);
-        const imp = row.importance;
-        const score =
-          RECALL_WEIGHTS.semantic * sim +
-          RECALL_WEIGHTS.recency * recency +
-          RECALL_WEIGHTS.importance * imp;
+        const components: RecallScoreComponents = {
+          semantic: cosineSimilarity(queryVector, JSON.parse(row.vector_json) as number[]),
+          recency: recencyDecay(new Date(row.created_at), now, halfLifeDays),
+          importance: row.importance
+        };
+        const score = scoreRecallComponents(components, weights);
         return {
           id: row.id,
           namespace: row.namespace,
           text: row.text,
           metadata: JSON.parse(row.metadata_json) as JsonObject,
           score,
-          importance: imp,
+          importance: row.importance,
+          score_components: components,
+          score_weights: weights,
           provenance: parseProvenance(row.provenance_json, row.schema_version, row.embedding_version)
         };
       })
@@ -259,6 +295,32 @@ function normalize(vector: number[]): number[] {
   const magnitude = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
   if (magnitude === 0) return vector;
   return vector.map((value) => value / magnitude);
+}
+
+function normalizeRecallWeights(weights: Partial<RecallScoreWeights> = {}): RecallScoreWeights {
+  const semantic = nonNegativeWeight(weights.semantic ?? RECALL_WEIGHTS.semantic, "semantic");
+  const recency = nonNegativeWeight(weights.recency ?? RECALL_WEIGHTS.recency, "recency");
+  const importance = nonNegativeWeight(weights.importance ?? RECALL_WEIGHTS.importance, "importance");
+  const total = semantic + recency + importance;
+  if (total <= 0) {
+    throw new Error("Recall scoring weights must include at least one positive value");
+  }
+  return {
+    semantic: semantic / total,
+    recency: recency / total,
+    importance: importance / total
+  };
+}
+
+function nonNegativeWeight(value: number, name: keyof RecallScoreWeights): number {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`Recall scoring weight ${name} must be a finite non-negative number`);
+  }
+  return value;
+}
+
+function scoreRecallComponents(components: RecallScoreComponents, weights: RecallScoreWeights): number {
+  return weights.semantic * components.semantic + weights.recency * components.recency + weights.importance * components.importance;
 }
 
 function clampImportance(value: number): number {

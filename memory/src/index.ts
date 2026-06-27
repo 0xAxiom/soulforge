@@ -2,8 +2,15 @@ export { ShortTermMemory } from "./short-term.js";
 export type { ShortTermMemoryEntry } from "./short-term.js";
 export { LongTermMemoryStore } from "./long-term.js";
 export type { LongTermMemoryEntry, PutLongTermMemoryInput, ListLongTermMemoryInput } from "./long-term.js";
-export { HashEmbeddingBackend, SqliteRecallStore } from "./recall.js";
-export type { EmbeddingBackend, RecallDocument, RecallResult } from "./recall.js";
+export { HashEmbeddingBackend, RECALL_WEIGHTS, SqliteRecallStore, recencyDecay } from "./recall.js";
+export type {
+  EmbeddingBackend,
+  RecallDocument,
+  RecallQueryOptions,
+  RecallResult,
+  RecallScoreComponents,
+  RecallScoreWeights
+} from "./recall.js";
 export { ExtractiveSummaryGenerator, ReflectionPipeline } from "./reflect.js";
 export { hashTranscript } from "./reflect.js";
 export type {

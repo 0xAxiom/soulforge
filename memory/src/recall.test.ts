@@ -79,10 +79,61 @@ describe("SqliteRecallStore", () => {
 
     const [result] = recall.query("some text", { limit: 1 });
     expect(result).toBeDefined();
-    expect(result!.importance).toBe(0.8);
+    if (result === undefined) throw new Error("expected recall result");
+    expect(result.importance).toBe(0.8);
+    expect(result.score_components.importance).toBe(0.8);
+    expect(result.score_components.recency).toBeGreaterThan(0.99);
+    expect(result.score_weights.semantic).toBeCloseTo(RECALL_WEIGHTS.semantic, 10);
+    expect(result.score_weights.recency).toBeCloseTo(RECALL_WEIGHTS.recency, 10);
+    expect(result.score_weights.importance).toBeCloseTo(RECALL_WEIGHTS.importance, 10);
     // Score must reflect importance contribution (not just cosine similarity of 1.0)
     // At minimum: RECALL_WEIGHTS.importance * 0.8 should be present
-    expect(result!.score).toBeGreaterThanOrEqual(RECALL_WEIGHTS.importance * 0.8);
+    expect(result.score).toBeGreaterThanOrEqual(RECALL_WEIGHTS.importance * 0.8);
+    recall.close();
+  });
+
+  it("normalizes custom recall weights and can favor importance over semantic similarity", () => {
+    const recall = new SqliteRecallStore(makeDbPath(), new HashEmbeddingBackend(256));
+    recall.add({ id: "semantic", text: "x402 payment cost Base USDC", importance: 0.1 });
+    recall.add({ id: "important", text: "design palette typography", importance: 1 });
+
+    const [top] = recall.query("x402 payment cost", {
+      limit: 1,
+      weights: { semantic: 0.1, recency: 0, importance: 0.9 }
+    });
+
+    expect(top?.id).toBe("important");
+    expect(top?.score_weights).toEqual({ semantic: 0.1, recency: 0, importance: 0.9 });
+    recall.close();
+  });
+
+  it("uses configurable recency half-life in composite ranking", () => {
+    let now = new Date("2026-06-01T00:00:00Z");
+    const clock = { now: () => now };
+    const recall = new SqliteRecallStore(makeDbPath(), new HashEmbeddingBackend(256), clock);
+    recall.add({ id: "old", text: "x402 payment cost Base USDC", importance: 0.5 });
+    now = new Date("2026-06-15T00:00:00Z");
+    recall.add({ id: "new", text: "x402 payment cost Base USDC", importance: 0.5 });
+
+    const [top] = recall.query("x402 payment cost", {
+      limit: 1,
+      weights: { semantic: 0, recency: 1, importance: 0 },
+      halfLifeDays: 3
+    });
+
+    expect(top?.id).toBe("new");
+    expect(top?.score_components.recency).toBe(1);
+    recall.close();
+  });
+
+  it("rejects invalid custom recall weights", () => {
+    const recall = new SqliteRecallStore(makeDbPath(), new HashEmbeddingBackend(64));
+    recall.add({ id: "doc", text: "some text" });
+
+    expect(() => recall.query("some text", { weights: { semantic: 0, recency: 0, importance: 0 } })).toThrow(
+      /at least one positive/
+    );
+    expect(() => recall.query("some text", { weights: { semantic: -1 } })).toThrow(/semantic/);
     recall.close();
   });
 });

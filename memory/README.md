@@ -18,7 +18,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | --- | --- | --- |
 | Short-term | `src/short-term.ts` | Per-session scratch state with a typed `Map` API. |
 | Long-term | `src/long-term.ts` | SQLite key/value memory with tags, optional TTL, and provenance metadata. |
-| Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings. |
+| Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
@@ -73,8 +73,15 @@ longTerm.put({
 const recall = new SqliteRecallStore("./data/recall.sqlite");
 recall.add({
   id: "decision-1",
-  text: "Use SQLite for local-first memory persistence."
+  text: "Use SQLite for local-first memory persistence.",
+  importance: 0.8
 });
+
+const matches = recall.query("local memory storage", {
+  weights: { semantic: 0.6, recency: 0.25, importance: 0.15 },
+  halfLifeDays: 14
+});
+console.log(matches[0]?.score_components); // semantic/recency/importance breakdown
 
 const reflection = new ReflectionPipeline({ longTerm, recall });
 reflection.run({
@@ -209,7 +216,20 @@ The backend boundary is `EmbeddingBackend` plus `SqliteRecallStore.add/query`. H
 
 ## Composite Recall Scoring
 
-When a real embedding backend is wired in, raw cosine similarity is not the right ranking signal. Recall results should be ranked by a composite of three factors:
+Recall ranking now uses the CrewAI-inspired composite from `research/2026-05-22-crewai.md` for every backend, including the deterministic hash backend. Results include both normalized weights and score components so evals can explain why a memory surfaced.
+
+```ts
+const results = recall.query("payment policy", {
+  limit: 3,
+  weights: { semantic: 0.6, recency: 0.25, importance: 0.15 },
+  halfLifeDays: 14
+});
+
+console.log(results[0]?.score_components);
+// { semantic: 0.82, recency: 0.95, importance: 0.8 }
+```
+
+Formula:
 
 ```
 score = w_sem * similarity + w_rec * recency_decay(age_ms) + w_imp * importance
@@ -217,12 +237,16 @@ score = w_sem * similarity + w_rec * recency_decay(age_ms) + w_imp * importance
 
 Where:
 - `similarity` — cosine similarity between query embedding and stored embedding (0–1)
-- `recency_decay(age_ms)` — exponential decay: `exp(-λ * age_ms / half_life_ms)`. A memory from one day ago should score higher than the same memory from one month ago.
+- `recency_decay(age_ms)` — exponential half-life decay. A memory from one day ago should score higher than the same memory from one month ago.
 - `importance` — a scalar (0–1) assigned by the agent or reflection pipeline at write time, reflecting how consequential the memory was
 
-Suggested starting weights: `w_sem = 0.6, w_rec = 0.25, w_imp = 0.15`. Tune per agent type — a planner soul benefits from heavier recency weight; an archivist soul weights importance more.
+Defaults: `w_sem = 0.6`, `w_rec = 0.3`, `w_imp = 0.1`, `halfLifeDays = 7`. Query weights are normalized automatically and rejected if all are zero or any value is negative.
 
-The `HashEmbeddingBackend` skips this formula (hash similarity is not meaningful), but any production `EmbeddingBackend` implementation should accept these weights and compute the composite. The `importance` field should be added to the recall record schema before plugging in a real backend.
+Run the focused demo:
+
+```bash
+npx tsx memory/examples/composite-recall.ts
+```
 
 This pattern is drawn from CrewAI's v2 unified memory system (research: `research/2026-05-22-crewai.md`).
 
