@@ -10,6 +10,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Cost ledger | `src/cost.ts` | Records token, model, x402, or USDC costs. |
 | Cost attribution | `src/cost-attribution.ts` | Groups cost events by name, tool, soul version, session, or trace to find spend drivers. |
 | Latency | `src/latency.ts` | Records latency events and computes percentiles. |
+| Latency dashboard | `src/latency-dashboard.ts` | Groups latency by tool, soul, session, trace, or event name with p50/p95/p99, failures, and SLO violations. |
 | Errors | `src/errors.ts` | Groups failures by tool, soul version, upstream, and class. |
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
@@ -68,6 +69,29 @@ npx tsx observability/examples/cost-attribution.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed `usdc_amount` values are treated as zero so a single bad upstream receipt does not break daily reporting.
+
+## Latency dashboard
+
+Use `buildLatencyDashboard` when raw latency percentiles are not enough and you need the slowest tools, sessions, souls, or traces with an explicit service-level objective:
+
+```ts
+import { buildLatencyDashboard, formatLatencyDashboard } from "./src/index.js";
+
+const report = buildLatencyDashboard(events, {
+  dimension: "tool",
+  sloMs: 250,
+  limit: 5
+});
+console.log(formatLatencyDashboard(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/latency-dashboard.ts
+```
+
+Failure behavior: invalid limits or negative SLO thresholds throw synchronously; malformed latency events are skipped so one bad upstream event does not break reporting.
 
 ## Span hierarchy
 

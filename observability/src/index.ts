@@ -26,6 +26,13 @@ export type {
 } from "./cost-attribution.js";
 export { LatencyHistogram, LatencyRecorder } from "./latency.js";
 export type { LatencyInput } from "./latency.js";
+export { buildLatencyDashboard, formatLatencyDashboard } from "./latency-dashboard.js";
+export type {
+  LatencyDashboardBucket,
+  LatencyDashboardDimension,
+  LatencyDashboardOptions,
+  LatencyDashboardReport
+} from "./latency-dashboard.js";
 export { ErrorRecorder, groupErrors } from "./errors.js";
 export type { ErrorGroup, ErrorInput } from "./errors.js";
 export { buildReport, formatReport } from "./report.js";

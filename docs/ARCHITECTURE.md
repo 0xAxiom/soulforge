@@ -53,7 +53,7 @@ flowchart LR
 | `endpoints/` | HTTP/local requests | Structured responses | Tool calls, payment checks | Request and receipt traces |
 | `memory/` | Records, transcripts, recall text | JSON/SQLite records | Local persistence | Provenance and transcript hashes |
 | `eval/` | Souls and goldens, repeated epoch runs | Scores, traces, cache, reduced epoch summaries | Local JSONL/cache writes | Deterministic replay plus stable reducers for stochastic runs |
-| `observability/` | Cost, latency, error, receipt events | JSONL events and spend attribution reports | Local append-only files | Trace/session/turn IDs |
+| `observability/` | Cost, latency, error, receipt events | JSONL events, spend attribution reports, latency SLO dashboards | Local append-only files | Trace/session/turn IDs |
 
 ## Economic Boundary
 
