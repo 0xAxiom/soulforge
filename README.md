@@ -120,7 +120,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `memory/` | Local-first memory contracts: Map KV, SQLite long-term, composite recall scoring, reflection, telemetry | `npm run test -- memory` |
 | `eval/` | JSONL traces, goldens, scoring, diff, cache, deterministic scorers including epoch reduction for repeated LLM evals | `npm run eval -- run --soul souls/examples/starter-soul.md` |
 | `observability/` | JSONL sink, cost ledger, cost attribution, latency histogram/dashboard, error grouping | `npm run test -- observability` |
-| `tools/bankr/` | Dry-run-first Bankr adapter with receipts and guardrails | `npm run test -- tools/bankr` |
+| `tools/bankr/` | Dry-run-first Bankr adapter with receipts, guardrails, and read-only mindshare target ranking | `npm run test -- tools/bankr` |
 | `tools/workflow-checkpointer/` | Persistent JSONL step checkpoints for deterministic pipelines — write, resume, validate sequence, and skip already-completed pending writes | `npx tsx tools/workflow-checkpointer/examples/demo.ts` |
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |

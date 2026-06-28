@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { ObservabilitySink } from "../../../observability/src/index.js";
+export { formatBankrMindshareBrief, rankBankrMindshareTargets } from "./mindshare.js";
+export type { BankrMindshareBrief, BankrMindshareSignal, BankrMindshareTarget } from "./mindshare.js";
 import { ErrorRecorder, LatencyRecorder, MemoryObservabilitySink, nowIso } from "../../../observability/src/index.js";
 
 const BankrNetworkSchema = z.enum(["base", "base-sepolia"]);

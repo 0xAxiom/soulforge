@@ -65,4 +65,25 @@ npm run typecheck
 npm run lint
 npx tsx tools/bankr/examples/dry-run-swap.ts
 npx tsx tools/bankr/examples/dry-run-deploy.ts
+npx tsx tools/bankr/examples/mindshare-brief.ts
+```
+
+## Bankr mindshare intelligence
+
+`rankBankrMindshareTargets` converts public Bankr launch and ecosystem signals into an operator-ready target list for replies, quotes, or artifact follow-up. It is intentionally read-only: it does not post, trade, or call Bankr. The output explains why each target matters, how to steal attention without amplifying scams, and which volume hypothesis to test next.
+
+```ts
+import { formatBankrMindshareBrief, rankBankrMindshareTargets } from "./src/index.js";
+
+const brief = rankBankrMindshareTargets([
+  {
+    project: "Hyro Cloud",
+    handle: "@HyroCloud",
+    token: "HYRO",
+    text: "Cloud runtime that turns any model into an agent with a memory, a rulebook, and a paper trail.",
+    surfaces: ["launch"]
+  }
+]);
+
+console.log(formatBankrMindshareBrief(brief));
 ```
