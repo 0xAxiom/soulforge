@@ -10,8 +10,10 @@
 
 import {
   buildRoutingGraph,
+  validateEventSchemaRegistry,
   validateRoutingGraph,
   topologicalSort,
+  type EventSchemaRegistry,
   type SoulEventDeclaration,
 } from "../src/index.js";
 
@@ -32,6 +34,27 @@ const declarations: SoulEventDeclaration[] = [
     output_event_types: [],
   },
 ];
+
+const eventRegistry: EventSchemaRegistry = {
+  DocumentExtracted: {
+    description: "Raw document text extracted from a source.",
+    schema: { type: "object", required: ["document_id", "text"] },
+  },
+  DocumentSummarized: {
+    description: "Summary ready for publication.",
+    schema: { type: "object", required: ["summary"] },
+  },
+  ExtractionFailed: {
+    description: "Terminal extraction failure.",
+    terminal: true,
+    schema: { type: "object", required: ["reason"] },
+  },
+  SummaryFailed: {
+    description: "Terminal summarization failure.",
+    terminal: true,
+    schema: { type: "object", required: ["reason"] },
+  },
+};
 
 console.log("Building routing graph...\n");
 const graph = buildRoutingGraph(declarations);
@@ -59,6 +82,18 @@ if (validation.errors.length > 0) {
 }
 if (validation.warnings.length > 0) {
   for (const w of validation.warnings) console.log(`  WARN  [${w.code}]: ${w.message}`);
+}
+
+console.log("\n--- Event schema registry ---");
+const registryValidation = validateEventSchemaRegistry(eventRegistry, declarations, graph);
+console.log(`Registry valid: ${registryValidation.valid}`);
+console.log(`Declared events: ${registryValidation.declared_event_count}`);
+console.log(`Terminal events: ${registryValidation.terminal_event_types.join(", ") || "(none)"}`);
+if (registryValidation.errors.length > 0) {
+  for (const e of registryValidation.errors) console.log(`  ERROR [${e.code}]: ${e.message}`);
+}
+if (registryValidation.warnings.length > 0) {
+  for (const w of registryValidation.warnings) console.log(`  WARN  [${w.code}]: ${w.message}`);
 }
 
 console.log("\n--- Topological sort ---");

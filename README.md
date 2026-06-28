@@ -125,6 +125,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |
 | `tools/production-evaluator/` | In-production post-response evaluators: extract facts and quality signals from live turns | `npm run test -- tools/production-evaluator` |
+| `tools/event-routing-graph/` | Type-declared multi-soul routing graph with shared event schema registry validation | `npm run test -- event-routing-graph` |
 | `tools/tool-registry/` | ERC-8257 Agent Tool Registry — scan, lookup, validate, and plan on-chain tool registration (Base + Ethereum) | `npx tsx tools/tool-registry/examples/demo.ts` |
 | `tools/normie-persona/` | Generates a typed `PersonaProfile` + ready-to-use `persona_prompt` from a soul file and optional NFT traits | `npx tsx tools/normie-persona/examples/demo.ts` |
 | `tools/network-capability-filter/` | Network-scoped tool gating — prune unavailable tools before dispatch, with obs events on pruning | `npx tsx tools/network-capability-filter/examples/bankr-filter.ts` |

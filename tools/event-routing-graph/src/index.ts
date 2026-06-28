@@ -99,6 +99,41 @@ export interface TopologicalSortResult {
   readonly cycle_members: readonly string[];
 }
 
+/**
+ * Machine-readable schema metadata for one event type in a pipeline registry.
+ *
+ * The schema is intentionally JSON-Schema-shaped without importing a validator;
+ * this primitive validates registry coverage and event lifecycle contracts, while
+ * endpoint/eval harnesses may pass the schema object to their validator of choice.
+ */
+export interface EventSchemaDefinition {
+  readonly description?: string;
+  readonly schema?: Readonly<Record<string, unknown>>;
+  /** True when this event may intentionally end a pipeline without a handler. */
+  readonly terminal?: boolean;
+}
+
+/** Shared event schema registry keyed by PascalCase event type name. */
+export type EventSchemaRegistry = Readonly<Record<string, EventSchemaDefinition>>;
+
+export interface EventSchemaRegistryIssue {
+  readonly kind: "error" | "warning";
+  readonly code: string;
+  readonly message: string;
+  readonly event_type?: string | undefined;
+  readonly soul?: string | undefined;
+}
+
+export interface EventSchemaRegistryValidationResult {
+  readonly valid: boolean;
+  readonly declared_event_count: number;
+  readonly registry_event_count: number;
+  readonly terminal_event_types: readonly string[];
+  readonly issues: readonly EventSchemaRegistryIssue[];
+  readonly errors: readonly EventSchemaRegistryIssue[];
+  readonly warnings: readonly EventSchemaRegistryIssue[];
+}
+
 // ─── Build ────────────────────────────────────────────────────────────────────
 
 /**
@@ -344,6 +379,119 @@ export function topologicalSort(
   }
 
   return { sorted: true, order, cycle_members: [] };
+}
+
+// ─── Event Schema Registry ────────────────────────────────────────────────────
+
+const PASCAL_CASE_EVENT = /^[A-Z][A-Za-z0-9]*$/;
+
+/**
+ * Validate a shared event schema registry against the event types declared by souls.
+ *
+ * This implements the ARCHITECTURE.md convention that event type names map to a
+ * schema in a shared registry. It does not validate payload instances; it checks
+ * that the pipeline contract is complete before a runner starts.
+ */
+export function validateEventSchemaRegistry(
+  registry: EventSchemaRegistry,
+  declarations: readonly SoulEventDeclaration[],
+  graph: RoutingGraph = buildRoutingGraph(declarations)
+): EventSchemaRegistryValidationResult {
+  const issues: EventSchemaRegistryIssue[] = [];
+  const declaredBySoul = new Map<string, Set<string>>();
+
+  for (const decl of declarations) {
+    for (const eventType of [...decl.input_event_types, ...decl.output_event_types]) {
+      const souls = declaredBySoul.get(eventType) ?? new Set<string>();
+      souls.add(decl.soul_name);
+      declaredBySoul.set(eventType, souls);
+    }
+  }
+
+  for (const [eventType, souls] of declaredBySoul.entries()) {
+    if (!PASCAL_CASE_EVENT.test(eventType)) {
+      issues.push({
+        kind: "error",
+        code: "EVENT_NAME_NOT_PASCAL_CASE",
+        message: `Event type "${eventType}" must be PascalCase to remain globally scannable.`,
+        event_type: eventType,
+        soul: [...souls].sort().join(", "),
+      });
+    }
+
+    if (registry[eventType] === undefined) {
+      issues.push({
+        kind: "error",
+        code: "MISSING_EVENT_SCHEMA",
+        message: `Event type "${eventType}" is declared by ${[...souls].sort().join(", ")} but missing from the shared event schema registry.`,
+        event_type: eventType,
+        soul: [...souls].sort().join(", "),
+      });
+    }
+  }
+
+  for (const [eventType, definition] of Object.entries(registry)) {
+    if (!PASCAL_CASE_EVENT.test(eventType)) {
+      issues.push({
+        kind: "error",
+        code: "REGISTRY_NAME_NOT_PASCAL_CASE",
+        message: `Registry event type "${eventType}" must be PascalCase.`,
+        event_type: eventType,
+      });
+    }
+
+    if (!declaredBySoul.has(eventType)) {
+      issues.push({
+        kind: "warning",
+        code: "UNUSED_EVENT_SCHEMA",
+        message: `Registry event type "${eventType}" is not declared by any soul in this pipeline.`,
+        event_type: eventType,
+      });
+    }
+
+    if (definition.schema !== undefined && !isJsonSchemaLikeObject(definition.schema)) {
+      issues.push({
+        kind: "error",
+        code: "INVALID_SCHEMA_OBJECT",
+        message: `Registry event type "${eventType}" has a schema value that is not a JSON object.`,
+        event_type: eventType,
+      });
+    }
+  }
+
+  for (const eventType of graph.unrouted_event_types) {
+    if (registry[eventType]?.terminal !== true) {
+      const emittingSoul = declarations.find(d => d.output_event_types.includes(eventType))?.soul_name;
+      issues.push({
+        kind: "error",
+        code: "UNDECLARED_TERMINAL_EVENT",
+        message: `Event type "${eventType}" is emitted but has no handler. Mark it terminal in the registry or add a consuming soul.`,
+        event_type: eventType,
+        soul: emittingSoul,
+      });
+    }
+  }
+
+  const errors = issues.filter(i => i.kind === "error");
+  const warnings = issues.filter(i => i.kind === "warning");
+  const terminal_event_types = Object.entries(registry)
+    .filter(([, definition]) => definition.terminal === true)
+    .map(([eventType]) => eventType)
+    .sort();
+
+  return {
+    valid: errors.length === 0,
+    declared_event_count: declaredBySoul.size,
+    registry_event_count: Object.keys(registry).length,
+    terminal_event_types,
+    issues,
+    errors,
+    warnings,
+  };
+}
+
+function isJsonSchemaLikeObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // ─── Parse frontmatter ────────────────────────────────────────────────────────
