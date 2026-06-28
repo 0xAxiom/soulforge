@@ -22,6 +22,31 @@ export interface ResumePoint {
   all_checkpoints: StepCheckpoint[];
 }
 
+/** Result of an idempotent checkpoint write attempt. */
+export interface CheckpointWriteResult {
+  written: boolean;
+  reason: "new_checkpoint" | "already_completed";
+  checkpoint: StepCheckpoint;
+}
+
+/**
+ * Recovery plan for a known set of steps after a partial run.
+ *
+ * This is the LangGraph-style "pending writes" invariant in SoulForge terms:
+ * completed step receipts are idempotency records. On resume, callers skip
+ * every step whose checkpoint already exists and only run the remaining steps.
+ */
+export interface PendingWritesRecoveryPlan {
+  pipeline_id: string;
+  expected_steps: readonly string[];
+  completed_steps: readonly string[];
+  skipped_steps: readonly string[];
+  pending_steps: readonly string[];
+  unexpected_steps: readonly string[];
+  duplicate_steps: readonly string[];
+  can_resume: boolean;
+}
+
 export interface SequenceValidation {
   valid: boolean;
   pipeline_id: string;

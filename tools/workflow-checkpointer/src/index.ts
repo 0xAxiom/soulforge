@@ -5,9 +5,18 @@ import type {
   ResumePoint,
   SequenceValidation,
   CheckpointerOptions,
+  CheckpointWriteResult,
+  PendingWritesRecoveryPlan,
 } from "./types.js";
 
-export type { StepCheckpoint, ResumePoint, SequenceValidation, CheckpointerOptions };
+export type {
+  StepCheckpoint,
+  ResumePoint,
+  SequenceValidation,
+  CheckpointerOptions,
+  CheckpointWriteResult,
+  PendingWritesRecoveryPlan,
+};
 
 function checkpointPath(dir: string, pipelineId: string): string {
   // Sanitize pipeline_id for use as a filename
@@ -27,6 +36,38 @@ export function writeCheckpoint(
   const filePath = checkpointPath(options.dir, record.pipeline_id);
   const line = JSON.stringify(record) + "\n";
   fs.appendFileSync(filePath, line, "utf8");
+}
+
+/**
+ * Idempotent checkpoint write for resume-safe workflows.
+ *
+ * If a checkpoint for the same step_name or step_index already exists, this
+ * returns the existing receipt and does not append a duplicate. Use this when
+ * resuming after a failed batch/super-step: completed sibling steps are skipped
+ * instead of re-run, and their checkpoint remains the idempotency record.
+ */
+export function writeCheckpointOnce(
+  options: CheckpointerOptions,
+  record: StepCheckpoint
+): CheckpointWriteResult {
+  const existing = loadCheckpoints(options, record.pipeline_id).find(
+    (checkpoint) => checkpoint.step_name === record.step_name || checkpoint.step_index === record.step_index
+  );
+
+  if (existing) {
+    return {
+      written: false,
+      reason: "already_completed",
+      checkpoint: existing,
+    };
+  }
+
+  writeCheckpoint(options, record);
+  return {
+    written: true,
+    reason: "new_checkpoint",
+    checkpoint: record,
+  };
 }
 
 /**
@@ -73,6 +114,55 @@ export function findResumePoint(
     last_checkpoint: last,
     all_checkpoints: checkpoints,
   };
+}
+
+/**
+ * Build a pending-writes recovery plan for a known workflow step list.
+ *
+ * The returned plan names which steps should be skipped because their receipts
+ * already exist, and which steps still need to run. `can_resume` is false only
+ * when the checkpoint log contains duplicate or unexpected step names; gaps are
+ * allowed because pending steps are precisely what resume will execute.
+ */
+export function planPendingWritesRecovery(
+  options: CheckpointerOptions,
+  pipelineId: string,
+  expectedSteps: readonly string[]
+): PendingWritesRecoveryPlan {
+  const checkpoints = loadCheckpoints(options, pipelineId);
+  const expected = new Set(expectedSteps);
+  const stepCounts = new Map<string, number>();
+
+  for (const checkpoint of checkpoints) {
+    stepCounts.set(checkpoint.step_name, (stepCounts.get(checkpoint.step_name) ?? 0) + 1);
+  }
+
+  const completed_steps = expectedSteps.filter((step) => stepCounts.has(step));
+  const pending_steps = expectedSteps.filter((step) => !stepCounts.has(step));
+  const unexpected_steps = [...stepCounts.keys()].filter((step) => !expected.has(step));
+  const duplicate_steps = [...stepCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([step]) => step);
+
+  return {
+    pipeline_id: pipelineId,
+    expected_steps: expectedSteps,
+    completed_steps,
+    skipped_steps: completed_steps,
+    pending_steps,
+    unexpected_steps,
+    duplicate_steps,
+    can_resume: unexpected_steps.length === 0 && duplicate_steps.length === 0,
+  };
+}
+
+/** True when a step has a completed receipt and should not be re-run. */
+export function shouldSkipCompletedStep(
+  options: CheckpointerOptions,
+  pipelineId: string,
+  stepName: string
+): boolean {
+  return loadCheckpoints(options, pipelineId).some((checkpoint) => checkpoint.step_name === stepName);
 }
 
 /**

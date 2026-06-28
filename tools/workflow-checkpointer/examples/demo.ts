@@ -12,7 +12,9 @@
 
 import {
   writeCheckpoint,
+  writeCheckpointOnce,
   loadCheckpoints,
+  planPendingWritesRecovery,
   findResumePoint,
   validateSequence,
   clearCheckpoints,
@@ -86,6 +88,23 @@ if (resume) {
   console.log(`Last completed: ${resume.last_checkpoint.step_name}`);
   console.log(`Input for next step:`, resume.last_checkpoint.output_payload);
 }
+
+// --- Pending-writes recovery plan ---
+console.log("\n=== Pending writes recovery plan ===");
+const recoveryPlan = planPendingWritesRecovery(opts, PIPELINE_ID, [
+  "fetch-source",
+  "extract-notes",
+  "draft-article",
+]);
+console.log(JSON.stringify(recoveryPlan, null, 2));
+const duplicateWrite = writeCheckpointOnce(opts, makeCheckpoint(
+  "fetch-source",
+  0,
+  "raw_content",
+  { raw_content: "This would be a duplicate if appended." },
+  5
+));
+console.log("Duplicate receipt write avoided:", duplicateWrite.reason);
 
 // --- Write step 1 (resume execution) ---
 console.log("\nResuming: step 1 extract-notes");

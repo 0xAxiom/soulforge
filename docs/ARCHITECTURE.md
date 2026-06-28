@@ -120,7 +120,7 @@ Every multi-step soul faces a structural choice: does the model control the sequ
 
 **Typed handoff records** are the key invariant for deterministic workflows. Each step declares its input and output schema. The state flowing between steps is a named record, not an untyped context blob. See `souls/examples/deterministic-workflow-soul.md` for the reference pattern.
 
-**Checkpoint after every step.** A deterministic workflow without checkpoints cannot be debugged or resumed. The checkpoint is a serialized copy of the handoff record after a successful step — enough to restart from that point without re-running earlier steps.
+**Checkpoint after every step.** A deterministic workflow without checkpoints cannot be debugged or resumed. The checkpoint is a serialized copy of the handoff record after a successful step — enough to restart from that point without re-running earlier steps. For batch or parallel super-steps, completed sibling step receipts are pending-writes records: resuming must skip every step whose checkpoint already exists and run only the missing siblings. `tools/workflow-checkpointer` implements this with `writeCheckpointOnce`, `planPendingWritesRecovery`, and `shouldSkipCompletedStep`.
 
 ## Multi-Agent Delegation Modes
 

@@ -1,6 +1,6 @@
 # tools/workflow-checkpointer
 
-Persistent step checkpoints for deterministic multi-step pipelines. Implements the checkpoint schema from `souls/examples/deterministic-workflow-soul.md`, named by the LlamaIndex Workflows research (`research/2026-05-27-llamaindex-workflows.md`).
+Persistent step checkpoints for deterministic multi-step pipelines. Implements the checkpoint schema from `souls/examples/deterministic-workflow-soul.md`, named by the LlamaIndex Workflows research (`research/2026-05-27-llamaindex-workflows.md`), with pending-writes recovery from the LangGraph research (`research/2026-05-18-langgraph.md`).
 
 ## Why
 
@@ -11,6 +11,9 @@ The deterministic-workflow soul declares a checkpoint schema in prose and a resu
 | Operation | Inputs | Outputs | Side effects | Replay guarantee |
 |---|---|---|---|---|
 | `writeCheckpoint` | dir, `StepCheckpoint` | void | JSONL append | One line per step, append-only |
+| `writeCheckpointOnce` | dir, `StepCheckpoint` | `CheckpointWriteResult` | JSONL append only when missing | Existing receipts prevent duplicate execution |
+| `planPendingWritesRecovery` | dir, pipelineId, expected steps | `PendingWritesRecoveryPlan` | None | Names completed steps to skip and pending steps to run |
+| `shouldSkipCompletedStep` | dir, pipelineId, step name | boolean | None | Receipt existence acts as idempotency guard |
 | `loadCheckpoints` | dir, pipelineId | `StepCheckpoint[]` ordered by step_index | None | Deterministic sort on step_index |
 | `findResumePoint` | dir, pipelineId | `ResumePoint \| null` | None | next_step_index = last.step_index + 1 |
 | `validateSequence` | dir, pipelineId | `SequenceValidation` | None | Reports gaps, duplicates, out-of-order |
@@ -33,6 +36,29 @@ interface StepCheckpoint {
 ```
 
 The `full_handoff_snapshot` field may hold the full pipeline state at that point. It is a cache only — the authoritative resume state is always reconstructed from the ordered checkpoint sequence.
+
+## Pending writes recovery
+
+LangGraph's pending-writes recovery pattern says that when sibling steps run in a batch and one fails, completed siblings must not be re-run on resume. In SoulForge, the checkpoint receipt is the idempotency record.
+
+```ts
+import {
+  planPendingWritesRecovery,
+  writeCheckpointOnce,
+  shouldSkipCompletedStep,
+} from "./tools/workflow-checkpointer/src/index.js";
+
+const expected = ["fetch-source", "extract-notes", "draft-article"];
+const plan = planPendingWritesRecovery(opts, "pipeline-run-abc123", expected);
+
+for (const step of plan.pending_steps) {
+  if (shouldSkipCompletedStep(opts, "pipeline-run-abc123", step)) continue;
+  // run step, then persist its receipt once
+  writeCheckpointOnce(opts, checkpointFor(step));
+}
+```
+
+`plan.can_resume` is `false` when the log contains duplicate or unexpected step receipts. Missing expected steps are not a failure: they are exactly the pending work resume should execute.
 
 ## Usage
 
