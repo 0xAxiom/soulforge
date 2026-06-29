@@ -20,6 +20,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | --- | --- | --- |
 | Contracts | `src/contracts.ts` | Zod schemas for endpoint manifests, routes, traces, invocations, and x402 receipts. |
 | A2A contracts | `src/a2a.ts` | A2A protocol types (AgentCard, Task, Part, Artifact, JSON-RPC) + `agentCardFromManifest()` builder. |
+| Webhook verifier | `src/webhook.ts` | HMAC signature verification, replay-window checks, typed event envelopes, and verification receipts for webhook endpoints. |
 | x402 template | `templates/x402-endpoint.md` | Next.js + `x402-next` reference template for per-call USDC payment. |
 | API-key template | `templates/api-key-endpoint.md` | Bearer-token authenticated endpoint template; schema-first typed-function pattern. |
 | A2A template | `templates/a2a-endpoint.md` | Agent-to-Agent (A2A) compatible endpoint: Agent Card discovery, JSON-RPC task endpoint, manifest alignment. |
@@ -34,6 +35,30 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | `x402` | per-call USDC payment | payment contract, receipt observability, no execution before payment |
 | `api-key` | bearer token | key validation before side effects |
 | `webhook` | signed payload | signature verification before side effects |
+
+## Webhook Receiver Verification
+
+Webhook routes must verify signatures against the raw request body before parsing JSON or executing tools. `verifyWebhookRequest()` supports SoulForge-style timestamped signatures (`x-soulforge-signature: t=<unix>,v1=<hmac>`) and GitHub-style `x-hub-signature-256` senders. Successful verification returns a typed `WebhookEventEnvelope` plus a receipt that can be written to observability.
+
+```ts
+import { verifyWebhookRequest } from "./endpoints/src/index.js";
+
+const result = verifyWebhookRequest({
+  rawBody,
+  headers: request.headers,
+  secret: process.env.WEBHOOK_SECRET ?? "",
+  provider: "upstream-agent"
+});
+
+if (!result.ok) return Response.json({ error: result.code }, { status: 401 });
+// result.event is safe to route; result.receipt is safe to persist.
+```
+
+Verify locally:
+
+```bash
+npm run test -- endpoints/src/webhook.test.ts
+```
 
 ## A2A Agent Card
 

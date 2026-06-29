@@ -58,3 +58,20 @@ export type {
   A2AAgentCard,
   AgentCardFromManifestOptions,
 } from "./a2a.js";
+
+export {
+  WebhookEventEnvelopeSchema,
+  WebhookSignatureAlgorithmSchema,
+  WebhookVerificationErrorCodeSchema,
+  WebhookVerificationReceiptSchema,
+  signWebhookBody,
+  verifyWebhookRequest,
+} from "./webhook.js";
+export type {
+  VerifyWebhookRequestInput,
+  VerifyWebhookRequestResult,
+  WebhookEventEnvelope,
+  WebhookSignatureAlgorithm,
+  WebhookVerificationErrorCode,
+  WebhookVerificationReceipt,
+} from "./webhook.js";
