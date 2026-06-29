@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { tmpdir } from "node:os";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { soulState, soulIntro, listSouls } from "../handlers/soul.js";
+import { soulState, soulIntro, listSouls, soulIndex } from "../handlers/soul.js";
 import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
 import { obsReport } from "../handlers/observability.js";
 
@@ -45,6 +45,16 @@ describe("soul handlers", () => {
     const souls = listSouls();
     expect(souls).toContain("starter-soul");
     expect(souls.length).toBeGreaterThan(5);
+  });
+
+  it("soulIndex returns discoverable soul resource metadata", () => {
+    const souls = soulIndex();
+    const starter = souls.find((s) => s.slug === "starter-soul");
+    expect(starter).toBeDefined();
+    expect(starter?.resource_uri).toBe("soulforge://souls/starter-soul");
+    expect(typeof starter?.name).toBe("string");
+    expect(Array.isArray(starter?.capabilities)).toBe(true);
+    expect(souls.map((s) => s.slug)).toEqual([...souls.map((s) => s.slug)].sort());
   });
 });
 

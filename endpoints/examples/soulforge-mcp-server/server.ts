@@ -13,7 +13,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { soulState, soulIntro, rawSoul } from "./handlers/soul.js";
+import { soulState, soulIntro, rawSoul, soulIndex } from "./handlers/soul.js";
 import { memoryRecall, memoryWrite, recentMemory } from "./handlers/memory.js";
 import { evalRun } from "./handlers/eval.js";
 import { stateSchemaValidate } from "./handlers/state-schema.js";
@@ -296,6 +296,15 @@ server.tool(
 );
 
 // ── Resources ─────────────────────────────────────────────────────────────────
+
+server.resource(
+  "souls-index",
+  "soulforge://souls",
+  async (uri) => {
+    const souls = soulIndex();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ souls }, null, 2) }] };
+  }
+);
 
 server.resource(
   "soul",

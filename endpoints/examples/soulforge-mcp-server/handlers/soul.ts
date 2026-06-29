@@ -16,6 +16,15 @@ export interface SoulStateOutput {
   raw_markdown: string;
 }
 
+export interface SoulIndexEntry {
+  slug: string;
+  name: string;
+  version: string;
+  capabilities: string[];
+  refusals: string[];
+  resource_uri: string;
+}
+
 const soulsDir = resolve(
   new URL("../../../..", import.meta.url).pathname,
   "souls/examples"
@@ -83,4 +92,20 @@ export function listSouls(): string[] {
   return readdirSync(soulsDir)
     .filter((f) => f.endsWith(".md"))
     .map((f) => f.replace(/\.md$/, ""));
+}
+
+export function soulIndex(): SoulIndexEntry[] {
+  return listSouls()
+    .map((slug) => {
+      const state = soulState({ soul_path: slug });
+      return {
+        slug,
+        name: state.name,
+        version: state.version,
+        capabilities: state.capabilities,
+        refusals: state.refusals,
+        resource_uri: `soulforge://souls/${slug}`,
+      };
+    })
+    .sort((a, b) => a.slug.localeCompare(b.slug));
 }

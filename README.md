@@ -130,7 +130,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/normie-persona/` | Generates a typed `PersonaProfile` + ready-to-use `persona_prompt` from a soul file and optional NFT traits | `npx tsx tools/normie-persona/examples/demo.ts` |
 | `tools/network-capability-filter/` | Network-scoped tool gating — prune unavailable tools before dispatch, with obs events on pruning | `npx tsx tools/network-capability-filter/examples/bankr-filter.ts` |
 | `generator/` | Optional scaffold accelerator and six structure examples | `npm run scaffold:smoke` |
-| `endpoints/` | Endpoint contracts, A2A contracts, webhook signature verifier, x402 template, URL inspector examples | `npm run test -- endpoints` |
+| `endpoints/` | Endpoint contracts, A2A contracts, webhook signature verifier, MCP soul discovery resource, x402 template, URL inspector examples | `npm run test -- endpoints` |
 | `endpoints/examples/personal-ops/` | Full-lifecycle personal assistant: plan, discover, execute, evaluate, remember | `npm run test -- endpoints/examples/personal-ops` |
 
 Quality gates:

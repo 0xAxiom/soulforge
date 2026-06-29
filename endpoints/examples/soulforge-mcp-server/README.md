@@ -22,6 +22,7 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `tool_call_accuracy_check` | Validate tool invocations against an authorized list |
 | Tool | `network_filter` | Partition a tool pool into available/pruned sets for a given network |
 | Tool | `socket_validate` | Build-time socket compatibility check across typed workflow steps |
+| Resource | `soulforge://souls` | JSON index of available souls with names, versions, capabilities, refusals, and resource URIs |
 | Resource | `soulforge://souls/{name}` | Raw soul markdown by filename |
 | Resource | `soulforge://memory/recent?limit=N` | Most recent N memory records |
 | Prompt | `soulforge_intro` | ≤200-word plain-text agent introduction |
@@ -65,6 +66,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 ## Security
 
 - `soul_state`, `memory_recall`, `eval_run`, and all resources are **read-only and open** — no auth required for local use.
+- `soulforge://souls` is the discovery entrypoint. Clients can list souls first, then fetch one raw soul via `soulforge://souls/{name}`.
 - `memory_write` checks `SOULFORGE_ALLOWED_CALLERS` (or the soul's `allowed_callers` field if you integrate it). Empty = any caller can write.
 - The server binds to **stdio only** — not a network socket. For remote use, wrap with a reverse proxy that enforces a shared secret header.
 
@@ -86,7 +88,7 @@ soulforge-mcp-server/
 ├── README.md               ← this file
 ├── server.ts               ← MCP server entrypoint
 ├── handlers/
-│   ├── soul.ts             ← soul_state, soulIntro, rawSoul, listSouls
+│   ├── soul.ts             ← soul_state, soulIntro, rawSoul, listSouls, soulIndex
 │   ├── memory.ts           ← memory_recall, memory_write, recentMemory
 │   ├── eval.ts             ← eval_run
 │   ├── state-schema.ts     ← state_schema_validate

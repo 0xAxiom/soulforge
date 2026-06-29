@@ -148,6 +148,7 @@ Use case: a CI agent calls `eval_run` on a modified soul before merging, without
 
 | URI | Content | Description |
 |-----|---------|-------------|
+| `soulforge://souls` | JSON object | Index of available souls with names, versions, capabilities, refusals, and raw-soul resource URIs |
 | `soulforge://souls/{name}` | Markdown | Raw soul file by name |
 | `soulforge://memory/recent?limit=N` | JSON array | Most recent N memory records |
 | `soulforge://eval/last-run` | JSON | Results of most recent eval run |
