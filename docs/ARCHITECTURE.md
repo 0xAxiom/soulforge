@@ -52,7 +52,7 @@ flowchart LR
 | `tools/` | Typed schema inputs | Schema-validated objects | External calls, local side effects | Receipts and typed errors |
 | `endpoints/` | HTTP/local requests, MCP resource URIs | Structured responses, Agent Cards, signed webhook receipts, soul discovery indexes | Tool calls, payment checks, signed webhook verification | Request, receipt, webhook verification, and resource-discovery traces |
 | `memory/` | Records, transcripts, recall text, optional scoring weights | JSON/SQLite records with score components | Local persistence | Provenance and transcript hashes |
-| `eval/` | Souls and goldens, repeated epoch runs | Scores, traces, cache, reduced epoch summaries | Local JSONL/cache writes | Deterministic replay plus stable reducers for stochastic runs |
+| `eval/` | Souls and goldens, repeated epoch runs, trace JSONL | Scores, traces, cache, reduced epoch summaries, ShareGPT trajectory datasets | Local JSONL/cache/export writes | Deterministic replay plus stable reducers for stochastic runs |
 | `observability/` | Cost, latency, error, receipt events | JSONL events, spend attribution reports, latency SLO dashboards | Local append-only files | Trace/session/turn IDs |
 
 ## Economic Boundary

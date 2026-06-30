@@ -8,7 +8,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 
 | Module | Path | Purpose |
 | --- | --- | --- |
-| Traces | `traces/` | JSONL trace recorder, one record per evaluated turn. |
+| Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
 | Score | `score/` | Hard assertion, exact, semantic, and judge-backed scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
@@ -51,6 +51,26 @@ npm run eval -- diff --a souls/examples/starter-soul.md --b souls/examples/start
 ```
 
 The diff runs the same goldens for both soul paths and prints a side-by-side score table with regressions highlighted. Comparing the same file is useful as a smoke test; versioned souls can be compared by path.
+
+## Trajectory Export
+
+SoulForge traces can be exported as ShareGPT-style training trajectories. By default the exporter keeps only passing traces so training datasets favor verified behavior; pass `--include-failed` when building debugging datasets.
+
+```bash
+npm run eval -- run --soul souls/examples/starter-soul.md --eval-dir .tmp/eval-demo
+npm run eval -- export-trajectories --trace .tmp/eval-demo/traces/<trace-file>.jsonl --out .tmp/eval-demo/sharegpt.json
+```
+
+Programmatic use:
+
+```typescript
+import { exportTrajectories } from "./traces/trajectory-export.js";
+
+const summary = exportTrajectories({ tracePath: "trace.jsonl", outPath: "sharegpt.json" });
+console.log(summary.recordsExported);
+```
+
+Each exported item has `conversations: [{ from: "human" }, { from: "gpt" }]` plus metadata for `soul_version`, `golden_id`, tools, pass/fail, cost, latency, and replay mode.
 
 ## Cache
 

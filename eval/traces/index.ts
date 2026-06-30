@@ -26,3 +26,5 @@ export class JsonlTraceRecorder {
     appendFileSync(this.path, `${JSON.stringify(record)}\n`, "utf8");
   }
 }
+
+export * from "./trajectory-export.js";

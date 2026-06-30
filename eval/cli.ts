@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { formatDiffSummary, runEvalDiff } from "./diff/index.js";
 import { formatRunSummary, runEval } from "./src/runner.js";
+import { exportTrajectories, formatTrajectoryExportSummary } from "./traces/trajectory-export.js";
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -23,8 +24,23 @@ try {
     );
     console.log(formatDiffSummary(summary));
     process.exitCode = summary.regressions.length > 0 ? 1 : 0;
+  } else if (command === "export-trajectories") {
+    const tracePath = readFlag(args, "--trace");
+    if (tracePath === null) {
+      throw new Error(
+        "Usage: npm run eval -- export-trajectories --trace <trace.jsonl> [--out <sharegpt.json>] [--include-failed]"
+      );
+    }
+    const outPath = readFlag(args, "--out");
+    const summary = exportTrajectories({
+      tracePath,
+      ...(outPath === null ? {} : { outPath }),
+      includeFailed: args.includes("--include-failed")
+    });
+    console.log(formatTrajectoryExportSummary(summary));
+    if (outPath === null) console.log(JSON.stringify(summary.trajectories, null, 2));
   } else {
-    throw new Error("Usage: npm run eval -- <run|diff> ...");
+    throw new Error("Usage: npm run eval -- <run|diff|export-trajectories> ...");
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Unknown eval error");
