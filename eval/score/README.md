@@ -6,7 +6,37 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, and refusal declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
+| Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+---
+
+# eval/score/artifact-contract
+
+Deterministic artifact contract scorer for SoulForge eval outputs.
+
+Inspired by A2A's "artifacts, not strings" invariant (`research/2026-05-25-a2a-protocol.md`), this scorer validates that an agent output is a machine-readable artifact or `{ artifacts: [...] }` envelope before another agent or endpoint consumes it.
+
+## Usage
+
+```typescript
+import { scoreArtifactContract } from "./artifact-contract.js";
+
+const report = scoreArtifactContract(agentOutput, {
+  requiredNames: ["wallet_profile"],
+  requiredPartKinds: ["data"],
+  requireStructuredData: true
+});
+
+console.log(report.passed);
+console.log(report.signals);
+```
+
+## Tests
+
+```bash
+npx vitest run eval/score/artifact-contract.test.ts
+```
 
 ---
 

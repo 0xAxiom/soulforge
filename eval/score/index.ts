@@ -10,6 +10,8 @@ export { scorePersonaFidelity } from "./persona-fidelity.js";
 export type { PersonaFidelityReport, PersonaSignal } from "./persona-fidelity.js";
 export { scoreHallucination } from "./hallucination-detector.js";
 export type { HallucinationReport, HallucinationSignal, HallucinationCategory, HallucinationOptions, RiskLevel } from "./hallucination-detector.js";
+export { scoreArtifactContract } from "./artifact-contract.js";
+export type { ArtifactContractOptions, ArtifactContractReport, ArtifactContractSignal, ArtifactPartKind, EvalArtifact } from "./artifact-contract.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
