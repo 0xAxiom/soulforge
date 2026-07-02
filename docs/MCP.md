@@ -169,19 +169,27 @@ Output: Plain text, ≤200 words.
 
 ## Security Model
 
-**Default: read-only, local.** The MCP server binds to `localhost:PORT` and requires no auth for `soul_state`, `memory_recall`, `eval_run`, and all resources.
+**Default transport: stdio-only.** The reference server is meant to be launched by an MCP client with:
 
-**Memory writes require caller authorization.** The soul file must include an `allowed_callers` list in frontmatter:
-
-```yaml
-allowed_callers:
-  - "orchestrator-agent"
-  - "0xYourWalletAddress"  # Base-signed identity
+```json
+{
+  "mcpServers": {
+    "soulforge": {
+      "command": "npx",
+      "args": ["tsx", "endpoints/examples/soulforge-mcp-server/server.ts"],
+      "cwd": "/path/to/soulforge"
+    }
+  }
+}
 ```
 
-Caller ID is passed in the tool input and checked before any write. No match = hard rejection, not silent failure.
+Do **not** expect `localhost:PORT` to answer unless a future HTTP transport is added. The checked-in reference implementation connects `StdioServerTransport`; curl/browser smoke tests against a port are the wrong verification path.
 
-**Remote deployment:** wrap with a reverse proxy that checks a shared secret header. The MCP server itself does not implement network auth — that layer belongs to the deployment, not the primitive.
+**Default permissions: read-only tools are open locally.** `soul_state`, `memory_recall`, `eval_run`, and all resources require no auth in local stdio mode.
+
+**Memory writes require caller authorization when an allowlist is configured.** Set `SOULFORGE_ALLOWED_CALLERS="orchestrator-agent,0xYourWalletAddress"`; then `memory_write.caller_id` must match one entry. If you adapt the server to read `allowed_callers` from soul frontmatter, preserve the same rule: no match = hard rejection, not silent failure.
+
+**Remote deployment:** add an explicit network transport and put auth at that deployment boundary (for example, a proxy enforcing a shared secret header). Do not expose the stdio reference process as if it already had HTTP auth — that layer is intentionally not part of the primitive.
 
 ---
 
