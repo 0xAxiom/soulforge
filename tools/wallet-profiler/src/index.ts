@@ -85,6 +85,8 @@ export interface WalletProfile {
   readonly lastSeenBlock: number | null;
   readonly tokenBalances: readonly TokenBalance[];
   readonly recentTransactions: readonly RecentTransaction[];
+  readonly riskFlags: readonly string[];
+  readonly agentDigest: string;
   readonly summary: string;
   readonly fetchedAt: string;
   readonly errors: readonly string[];
@@ -151,6 +153,26 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
   }
 
   const activityTier = inferActivityTier(txCount, lastSeenBlock);
+  const riskFlags = inferWalletRiskFlags({
+    transactionCount: txCount,
+    activityTier,
+    isContract,
+    tokenBalances,
+    recentTransactions,
+    errors
+  });
+  const agentDigest = buildWalletAgentDigest({
+    address: input.address,
+    network: input.network,
+    nativeBalance,
+    nativeSymbol: config.nativeSymbol,
+    transactionCount: txCount,
+    activityTier,
+    isContract,
+    tokenBalances,
+    recentTransactions,
+    riskFlags
+  });
   const summary = buildSummary(input.address, nativeBalance, config.nativeSymbol, txCount, activityTier, isContract, tokenBalances.length);
 
   const profile: WalletProfile = {
@@ -166,6 +188,8 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     lastSeenBlock,
     tokenBalances,
     recentTransactions,
+    riskFlags,
+    agentDigest,
     summary,
     fetchedAt: new Date().toISOString(),
     errors
@@ -291,6 +315,56 @@ function buildSummary(
   const kind = isContract ? "contract" : "EOA";
   const tokenNote = tokenCount > 0 ? `, ${String(tokenCount)} token(s)` : "";
   return `${address} is a ${kind} on this network. Balance: ${balance} ${symbol}. Transactions: ${String(txCount)} (${tier} user${tokenNote}).`;
+}
+
+export interface WalletDigestInput {
+  readonly address: string;
+  readonly network: NetworkId;
+  readonly nativeBalance: string;
+  readonly nativeSymbol: string;
+  readonly transactionCount: number;
+  readonly activityTier: ActivityTier;
+  readonly isContract: boolean;
+  readonly tokenBalances: readonly TokenBalance[];
+  readonly recentTransactions: readonly RecentTransaction[];
+  readonly riskFlags: readonly string[];
+}
+
+export interface WalletRiskInput {
+  readonly transactionCount: number;
+  readonly activityTier: ActivityTier;
+  readonly isContract: boolean;
+  readonly tokenBalances: readonly TokenBalance[];
+  readonly recentTransactions: readonly RecentTransaction[];
+  readonly errors: readonly string[];
+}
+
+export function inferWalletRiskFlags(input: WalletRiskInput): string[] {
+  const flags: string[] = [];
+  if (input.transactionCount === 0) flags.push("no_transaction_history");
+  if (input.transactionCount > 0 && input.transactionCount < 3) flags.push("thin_history");
+  if (input.isContract) flags.push("contract_account");
+  if (input.errors.length > 0) flags.push("partial_profile");
+  if (input.recentTransactions.length > 0) {
+    const inbound = input.recentTransactions.filter((tx) => tx.isInbound).length;
+    const outbound = input.recentTransactions.length - inbound;
+    if (outbound === 0 && inbound > 0) flags.push("recent_inbound_only");
+    if (inbound === 0 && outbound > 0) flags.push("recent_outbound_only");
+  }
+  if (input.tokenBalances.length >= 10) flags.push("many_token_positions");
+  return flags;
+}
+
+export function buildWalletAgentDigest(input: WalletDigestInput): string {
+  const kind = input.isContract ? "contract" : "EOA";
+  const recent = input.recentTransactions.length > 0
+    ? `${String(input.recentTransactions.length)} recent tx sample (${String(input.recentTransactions.filter((tx) => tx.isInbound).length)} inbound)`
+    : "no recent tx sample";
+  const tokens = input.tokenBalances.length > 0
+    ? input.tokenBalances.slice(0, 5).map((token) => token.symbol).join(", ")
+    : "no token balances loaded";
+  const flags = input.riskFlags.length > 0 ? input.riskFlags.join(", ") : "none";
+  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.`;
 }
 
 // ─── Utilities ────────────────────────────────────────────────────────────────

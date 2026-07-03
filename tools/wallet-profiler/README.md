@@ -27,7 +27,7 @@ const result = await profileWallet({
 });
 
 if (result.ok && result.profile) {
-  console.log(result.profile.summary);
+  console.log(result.profile.agentDigest);
   // "0xd8dA…045 is a EOA on this network. Balance: 0.001234 ETH. Transactions: 412 (power user)."
 }
 ```
@@ -48,10 +48,30 @@ interface WalletProfile {
   lastSeenBlock: number | null;
   tokenBalances: TokenBalance[];
   recentTransactions: RecentTransaction[];
-  summary: string;                // one-sentence agent digest
+  riskFlags: string[];            // thin_history, partial_profile, contract_account, etc.
+  agentDigest: string;            // compact planner/evaluator prompt input
+  summary: string;                // legacy one-sentence human summary
   fetchedAt: string;              // ISO timestamp
   errors: string[];               // partial-failure list; ok=true even with errors
 }
+```
+
+### Agent digest + risk flags
+
+Every successful profile includes `agentDigest`, a compact line intended for downstream agents, and `riskFlags`, a deterministic list of caveats. Current flags include:
+
+- `no_transaction_history`
+- `thin_history`
+- `contract_account`
+- `partial_profile`
+- `recent_inbound_only`
+- `recent_outbound_only`
+- `many_token_positions`
+
+For tests or offline pipelines, use the pure helpers directly:
+
+```ts
+import { buildWalletAgentDigest, inferWalletRiskFlags } from "./tools/wallet-profiler/src/index.js";
 ```
 
 ### Activity tiers

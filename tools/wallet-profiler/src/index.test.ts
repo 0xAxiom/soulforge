@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { WalletProfilerInputSchema, SUPPORTED_NETWORKS } from "./index.js";
+import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, buildWalletAgentDigest, inferWalletRiskFlags } from "./index.js";
 
 describe("WalletProfilerInputSchema", () => {
   it("accepts a valid base address", () => {
@@ -60,5 +60,48 @@ describe("WalletProfilerInputSchema", () => {
       recentTxLimit: 100
     });
     expect(result.success).toBe(false);
+  });
+
+  it("builds risk flags from recent transaction shape", () => {
+    const flags = inferWalletRiskFlags({
+      transactionCount: 2,
+      activityTier: "light",
+      isContract: false,
+      tokenBalances: [],
+      recentTransactions: [
+        {
+          hash: "0x1",
+          blockNumber: 1,
+          timestamp: "2026-07-02T00:00:00.000Z",
+          from: "0x1111111111111111111111111111111111111111",
+          to: "0x2222222222222222222222222222222222222222",
+          valueEth: "0.1",
+          isInbound: false
+        }
+      ],
+      errors: ["recent_tx: rate limited"]
+    });
+
+    expect(flags).toEqual(["thin_history", "partial_profile", "recent_outbound_only"]);
+  });
+
+  it("builds an agent-digestible wallet summary", () => {
+    const digest = buildWalletAgentDigest({
+      address: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      network: "base",
+      nativeBalance: "1.25",
+      nativeSymbol: "ETH",
+      transactionCount: 12,
+      activityTier: "active",
+      isContract: false,
+      tokenBalances: [{ symbol: "USDC", name: "USD Coin", contractAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", balance: "100", decimals: 6 }],
+      recentTransactions: [],
+      riskFlags: []
+    });
+
+    expect(digest).toContain("base EOA");
+    expect(digest).toContain("12 txs (active)");
+    expect(digest).toContain("USDC");
+    expect(digest).toContain("Risk flags: none");
   });
 });

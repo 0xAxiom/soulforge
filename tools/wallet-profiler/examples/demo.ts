@@ -51,8 +51,9 @@ async function main(): Promise<void> {
     for (const e of p.errors) console.log(`  ⚠ ${e}`);
   }
 
-  console.log("\n─── Agent Summary ────────────────────────────────────────");
-  console.log(p.summary);
+  console.log("\n─── Agent Digest ─────────────────────────────────────────");
+  console.log(p.agentDigest);
+  console.log(`Risk Flags: ${p.riskFlags.length > 0 ? p.riskFlags.join(", ") : "none"}`);
   console.log(`\nFetched at: ${p.fetchedAt}`);
 }
 
