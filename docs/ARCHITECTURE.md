@@ -53,7 +53,7 @@ flowchart LR
 | `endpoints/` | HTTP/local requests, MCP resource URIs | Structured responses, Agent Cards, signed webhook receipts, soul discovery indexes | Tool calls, payment checks, signed webhook verification | Request, receipt, webhook verification, and resource-discovery traces |
 | `memory/` | Records, transcripts, recall text, optional scoring weights | JSON/SQLite records with score components | Local persistence | Provenance and transcript hashes |
 | `eval/` | Souls and goldens, repeated epoch runs, trace JSONL, artifact-shaped outputs | Scores, traces, cache, reduced epoch summaries, artifact-contract reports, ShareGPT trajectory datasets | Local JSONL/cache/export writes | Deterministic replay plus stable reducers for stochastic runs and machine-readable artifact checks |
-| `observability/` | Cost, latency, error, receipt events | JSONL events, spend attribution reports, latency SLO dashboards | Local append-only files | Trace/session/turn IDs |
+| `observability/` | Cost, latency, error, receipt events | JSONL events, spend attribution reports, budget status, burn-rate forecasts, latency SLO dashboards | Local append-only files | Trace/session/turn IDs |
 
 ## Economic Boundary
 

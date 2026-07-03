@@ -16,6 +16,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
+| Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
 
 ## Event contract
 
@@ -92,6 +93,28 @@ npx tsx observability/examples/latency-dashboard.ts
 ```
 
 Failure behavior: invalid limits or negative SLO thresholds throw synchronously; malformed latency events are skipped so one bad upstream event does not break reporting.
+
+## Budget burn rate
+
+Use `forecastBurnRate` when the current budget status is not enough and you need to know whether recent spend velocity will exhaust a cap:
+
+```ts
+import { forecastBurnRate, formatBurnRate } from "./src/index.js";
+
+const report = forecastBurnRate(events, 10, {
+  windowHours: 6,
+  now: new Date()
+});
+console.log(formatBurnRate(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/burn-rate.ts
+```
+
+Failure behavior: invalid windows throw synchronously; malformed event timestamps are excluded from the rolling forecast but still count toward total spend so bad clocks do not hide budget usage.
 
 ## Span hierarchy
 

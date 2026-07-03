@@ -39,3 +39,5 @@ export { buildReport, formatReport } from "./report.js";
 export type { EventCounts, LatencyStats, SessionReport } from "./report.js";
 export { BudgetError, BudgetGuard, computeBudgetStatus, loadBudgetStatus } from "./budget.js";
 export type { BudgetHealth, BudgetPolicy, BudgetStatus } from "./budget.js";
+export { forecastBurnRate, formatBurnRate } from "./burn-rate.js";
+export type { BurnRateOptions, BurnRateReport } from "./burn-rate.js";
