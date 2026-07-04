@@ -49,7 +49,7 @@ flowchart LR
 | Primitive | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
 | `souls/` | Markdown with validated frontmatter | Human-readable policy | None | Versioned markdown diffs |
-| `tools/` | Typed schema inputs | Schema-validated objects | External calls, local side effects | Receipts and typed errors |
+| `tools/` | Typed schema inputs plus optional read-only Provider inputs | Schema-validated objects and current-turn provider context | External calls, local side effects; providers must be side-effect free | Receipts and typed errors; deterministic provider prompt artifacts |
 | `endpoints/` | HTTP/local requests, MCP resource URIs | Structured responses, Agent Cards, signed webhook receipts, soul discovery indexes | Tool calls, payment checks, signed webhook verification | Request, receipt, webhook verification, and resource-discovery traces |
 | `memory/` | Records, transcripts, recall text, optional scoring weights | JSON/SQLite records with score components | Local persistence | Provenance and transcript hashes |
 | `eval/` | Souls and goldens, repeated epoch runs, trace JSONL, artifact-shaped outputs | Scores, traces, cache, reduced epoch summaries, artifact-contract reports, ShareGPT trajectory datasets | Local JSONL/cache/export writes | Deterministic replay plus stable reducers for stochastic runs and machine-readable artifact checks |
@@ -137,6 +137,14 @@ Reference implementation: `souls/examples/workflow-orchestrator-soul.md` demonst
 **Default to sequential dispatch** unless you have measured the latency cost and confirmed that no parallel specialist reads a value written by another parallel specialist. Parallel dispatch bugs are silent; sequential dispatch bugs surface immediately as empty inputs.
 
 **Shared-state pipeline** is only appropriate inside a session (state is ephemeral). For stateless HTTP endpoints, pass outputs explicitly between calls — do not rely on shared mutable state as a coordination mechanism.
+
+## Provider Context Pattern
+
+Some context is needed before every model call but is not a tool and should not be stored as memory by default: current time, inbound channel, user relationship data, feature flags, live prices, or platform constraints. SoulForge calls these read-only suppliers **Providers**.
+
+A Provider runs at the request boundary, before the model sees the turn. It returns a serializable value plus a stable `snake_case` name and purpose. Providers must be side-effect free; if they can mutate state, charge money, post, sign, or call a user-facing capability, they are tools instead. If the value must survive the turn, persist the resolved artifact through `memory/` explicitly.
+
+Reference implementation: `tools/provider-context` resolves Provider lists into typed context artifacts and deterministic prompt blocks, with fail-closed issue reporting for missing requirements, bad names, resolver failures, and non-serializable values. The pattern is drawn from ElizaOS provider context research (`research/2026-05-26-elizaos.md`).
 
 ## Execution Filter Pattern
 
