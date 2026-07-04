@@ -265,7 +265,7 @@ This declaration serves three purposes:
 
 1. **Coding agent guidance.** When a coding agent assembles an endpoint that uses this soul, it can validate that tool outputs match declared key types before wiring them up — catching type mismatches at assembly time, not execution time.
 
-2. **Endpoint harness validation.** An endpoint can validate state reads and writes against the schema at runtime, emitting a typed error when a tool writes a value that does not match the declared type. This surfaces contract violations as named errors, not silent data corruption.
+2. **Endpoint harness validation.** An endpoint can validate state reads and writes against the schema at runtime, emitting a typed error when a tool writes a value that does not match the declared type. This surfaces contract violations as named errors, not silent data corruption. `memory/src/state-schema.ts` provides the copyable parser/validator for this boundary; use `validateSoulStateSnapshot()` before persisting or resuming a state snapshot.
 
 3. **Eval coverage signal.** A golden test can assert that every declared state key was written at least once during a successful run. Keys that are declared but never written indicate dead code or a missing tool call.
 

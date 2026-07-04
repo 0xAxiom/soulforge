@@ -21,6 +21,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots. |
+| State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter and validate runtime state snapshots before persistence/resume. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
 
 ## Environment
@@ -36,7 +37,10 @@ The primitives accept explicit SQLite paths and do not read env vars directly. C
 ```bash
 npm install
 npm run memory:example
+npx tsx memory/examples/state-schema.ts
 ```
+
+The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -56,7 +60,8 @@ import {
   ReflectionPipeline,
   SessionStore,
   ShortTermMemory,
-  SqliteRecallStore
+  SqliteRecallStore,
+  validateSoulStateSnapshot
 } from "./memory/src/index.js";
 
 const shortTerm = new ShortTermMemory<string>();
@@ -113,6 +118,15 @@ const saved = sessions.resume("research-run-001");
 if (saved) {
   // saved.transcript → prior context window
   // saved.state → workflow position, accumulated data, etc.
+}
+
+const stateReport = validateSoulStateSnapshot(
+  `---\nstate_schema:\n  draft: string\n  retry_count: number\n---\n`,
+  { draft: "ready", retry_count: 0 },
+  { allowUnknownKeys: false }
+);
+if (stateReport?.ok === false) {
+  throw new Error(`Invalid state snapshot: ${stateReport.issues[0]?.message}`);
 }
 ```
 

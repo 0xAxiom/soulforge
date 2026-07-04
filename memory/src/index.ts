@@ -32,3 +32,14 @@ export type {
   SessionTranscriptRole,
   SessionTranscriptTurn
 } from "./session-store.js";
+export { parseSoulStateSchema, validateSoulStateSnapshot, validateStateSnapshot } from "./state-schema.js";
+export type {
+  StateSchemaDeclaration,
+  StateSchemaField,
+  StateSchemaIssue,
+  StateSchemaIssueCode,
+  StateSchemaValidationOptions,
+  StateSchemaValidationReport,
+  StateSnapshot,
+  StateValue
+} from "./state-schema.js";
