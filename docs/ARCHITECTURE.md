@@ -49,7 +49,7 @@ flowchart LR
 | Primitive | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
 | `souls/` | Markdown with validated frontmatter | Human-readable policy | None | Versioned markdown diffs |
-| `tools/` | Typed schema inputs plus optional read-only Provider inputs | Schema-validated objects and current-turn provider context | External calls, local side effects; providers must be side-effect free | Receipts and typed errors; deterministic provider prompt artifacts |
+| `tools/` | Typed schema inputs, optional read-only Provider inputs, curated knowledge corpora | Schema-validated objects, current-turn provider context, provenance-carrying knowledge matches | External calls, local side effects; providers and knowledge retrieval must be side-effect free | Receipts and typed errors; deterministic provider prompt artifacts; stable corpus chunk IDs |
 | `endpoints/` | HTTP/local requests, MCP resource URIs | Structured responses, Agent Cards, signed webhook receipts, soul discovery indexes | Tool calls, payment checks, signed webhook verification | Request, receipt, webhook verification, and resource-discovery traces |
 | `memory/` | Records, transcripts, recall text, optional scoring weights | JSON/SQLite records with score components | Local persistence | Provenance and transcript hashes |
 | `eval/` | Souls and goldens, repeated epoch runs, trace JSONL, artifact-shaped outputs | Scores, traces, cache, reduced epoch summaries, artifact-contract reports, ShareGPT trajectory datasets | Local JSONL/cache/export writes | Deterministic replay plus stable reducers for stochastic runs and machine-readable artifact checks |
@@ -137,6 +137,24 @@ Reference implementation: `souls/examples/workflow-orchestrator-soul.md` demonst
 **Default to sequential dispatch** unless you have measured the latency cost and confirmed that no parallel specialist reads a value written by another parallel specialist. Parallel dispatch bugs are silent; sequential dispatch bugs surface immediately as empty inputs.
 
 **Shared-state pipeline** is only appropriate inside a session (state is ephemeral). For stateless HTTP endpoints, pass outputs explicitly between calls — do not rely on shared mutable state as a coordination mechanism.
+
+## Knowledge Retrieval vs Memory
+
+Curated reference material is **knowledge**, not memory. Knowledge retrieval reads operator-maintained corpora such as product docs, policies, manuals, schemas, and source-of-truth reference pages. Memory stores interaction-derived facts: user preferences, session summaries, prior tool receipts, and state needed to resume work.
+
+Do not place corpus facts in user/session memory just to make them searchable. A knowledge retrieval tool should return provenance-carrying chunks (`document_id`, `uri`, excerpt, matched terms) and stay side-effect free. `tools/knowledge-retriever` implements the local deterministic baseline for this pattern.
+
+Use knowledge retrieval when:
+
+- The source should be updated by editing a corpus document, not by chatting with the agent.
+- Answers must cite the document or chunk that grounded them.
+- Multiple users/sessions share the same reference base.
+
+Use memory when:
+
+- The fact was learned during interaction.
+- The value changes per user, session, wallet, or run.
+- The state is needed for reflection, recall, resume, or audit of past behavior.
 
 ## Provider Context Pattern
 

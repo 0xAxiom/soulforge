@@ -129,6 +129,8 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/tool-registry/` | ERC-8257 Agent Tool Registry — scan, lookup, validate, and plan on-chain tool registration (Base + Ethereum) | `npx tsx tools/tool-registry/examples/demo.ts` |
 | `tools/normie-persona/` | Generates a typed `PersonaProfile` + ready-to-use `persona_prompt` from a soul file and optional NFT traits | `npx tsx tools/normie-persona/examples/demo.ts` |
 | `tools/wallet-profiler/` | Summarizes EVM account state and normalized transaction history into an agent-digestible wallet profile | `npx tsx tools/wallet-profiler/examples/demo.ts` |
+| `tools/handoff-router/` | Route-and-handoff triage primitive with entry guardrails and structured specialist briefings | `npx tsx tools/handoff-router/examples/demo.ts` |
+| `tools/knowledge-retriever/` | Deterministic retrieval over curated corpus documents, separate from session/user memory | `npx tsx tools/knowledge-retriever/examples/demo.ts` |
 | `tools/network-capability-filter/` | Network-scoped tool gating — prune unavailable tools before dispatch, with obs events on pruning | `npx tsx tools/network-capability-filter/examples/bankr-filter.ts` |
 | `tools/provider-context/` | Read-only Provider context injection before model calls — time, channel, relationship data, and feature flags without tool side effects | `npx tsx tools/provider-context/examples/demo.ts` |
 | `generator/` | Optional scaffold accelerator and six structure examples | `npm run scaffold:smoke` |

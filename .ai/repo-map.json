@@ -83,6 +83,7 @@
         "tools/execution-filter/",
         "tools/fanout-runner/",
         "tools/handoff-router/",
+        "tools/knowledge-retriever/",
         "tools/normie-persona/",
         "tools/production-evaluator/",
         "tools/registry-scanner/",
