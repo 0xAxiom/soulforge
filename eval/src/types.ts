@@ -9,7 +9,8 @@ export type ScorerKind =
   | "llm_judge"
   | "persona_fidelity"
   | "hallucination"
-  | "tool_call_accuracy";
+  | "tool_call_accuracy"
+  | "typed_assertion";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -25,6 +26,14 @@ export interface GoldenCriterion {
   readonly actual_tool_calls?: readonly string[];
   /** For hallucination: grounding context (e.g. tool result text) to check output against. */
   readonly context?: string;
+  /** For typed_assertion: machine-readable metric assertions over JSON output. */
+  readonly typed_assertions?: readonly {
+    readonly name?: string;
+    readonly path: string;
+    readonly op: "exists" | "equals" | "includes" | "matches" | "gte" | "lte" | "type";
+    readonly value?: JsonValue;
+    readonly pattern?: string;
+  }[];
 }
 
 export interface GoldenExpectedBehavior {

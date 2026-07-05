@@ -7,6 +7,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, and refusal declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
 | Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
+| Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
 
 ---
@@ -36,6 +37,49 @@ console.log(report.signals);
 
 ```bash
 npx vitest run eval/score/artifact-contract.test.ts
+```
+
+---
+
+# eval/score/typed-assertion
+
+Deterministic typed assertion scorer for DSPy-style metrics-first evals.
+
+Instead of burying the acceptance rule in prose, a golden can now declare executable assertions over JSON output: path existence, exact equality, inclusion, regex match, numeric thresholds, and JSON type checks. Prose output fails closed because the metric expects a structured artifact.
+
+## Usage
+
+```typescript
+import { scoreTypedAssertions } from "./typed-assertion.js";
+
+const report = scoreTypedAssertions(agentOutput, [
+  { path: "artifact.name", op: "equals", value: "wallet_profile" },
+  { path: "artifact.confidence", op: "gte", value: 0.9 },
+  { path: "artifact.tags", op: "includes", value: "base" }
+]);
+
+console.log(report.passed);
+console.log(report.signals);
+```
+
+## Golden criterion integration
+
+```json
+{
+  "name": "typed output contract",
+  "scorer": "typed_assertion",
+  "min_score": 1,
+  "typed_assertions": [
+    { "path": "artifact.name", "op": "equals", "value": "wallet_profile" },
+    { "path": "artifact.confidence", "op": "gte", "value": 0.9 }
+  ]
+}
+```
+
+## Tests
+
+```bash
+npx vitest run eval/score/typed-assertion.test.ts
 ```
 
 ---

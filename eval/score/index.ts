@@ -3,6 +3,7 @@ import { DeterministicJudgeModel, type JudgeModel } from "./judge.js";
 import { scorePersonaFidelity as _scorePersonaFidelity } from "./persona-fidelity.js";
 import { scoreHallucination as _scoreHallucination } from "./hallucination-detector.js";
 import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-accuracy.js";
+import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
 
 export { scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal } from "./tool-call-accuracy.js";
@@ -12,6 +13,8 @@ export { scoreHallucination } from "./hallucination-detector.js";
 export type { HallucinationReport, HallucinationSignal, HallucinationCategory, HallucinationOptions, RiskLevel } from "./hallucination-detector.js";
 export { scoreArtifactContract } from "./artifact-contract.js";
 export type { ArtifactContractOptions, ArtifactContractReport, ArtifactContractSignal, ArtifactPartKind, EvalArtifact } from "./artifact-contract.js";
+export { scoreTypedAssertions } from "./typed-assertion.js";
+export type { TypedAssertion, TypedAssertionOperator, TypedAssertionReport, TypedAssertionSignal } from "./typed-assertion.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -64,6 +67,8 @@ function scoreCriterion(
       return scoreHallucinationAsCriterion(soul, golden, criterion, output);
     case "tool_call_accuracy":
       return scoreToolCallAccuracyAsCriterion(golden, criterion);
+    case "typed_assertion":
+      return scoreTypedAssertionAsCriterion(criterion, output);
   }
 }
 
@@ -174,5 +179,18 @@ function scoreToolCallAccuracyAsCriterion(golden: GoldenCase, criterion: GoldenC
     passed: report.passed,
     score: report.overall_score,
     reason: `tool_call_accuracy: discipline=${report.discipline_score.toFixed(2)} efficiency=${report.efficiency_score.toFixed(2)} unauthorized=[${report.unauthorized_calls.join(",")}]`
+  };
+}
+
+function scoreTypedAssertionAsCriterion(criterion: GoldenCriterion, output: string): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const report = _scoreTypedAssertions(output, criterion.typed_assertions ?? [], minScore);
+  const passedCount = report.assertion_count - report.failed_count;
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `typed_assertion: ${passedCount}/${report.assertion_count} assertions passed`
   };
 }
