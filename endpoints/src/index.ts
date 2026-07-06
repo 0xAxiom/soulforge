@@ -59,6 +59,14 @@ export type {
   AgentCardFromManifestOptions,
 } from "./a2a.js";
 
+export { handleA2AJsonRpc } from "./a2a-handler.js";
+export type {
+  A2AHandlerContext,
+  A2AHandlerReceipt,
+  A2AJsonRpcHandlerResult,
+  A2AMessageHandler,
+} from "./a2a-handler.js";
+
 export {
   WebhookEventEnvelopeSchema,
   WebhookSignatureAlgorithmSchema,

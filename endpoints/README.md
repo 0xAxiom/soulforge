@@ -20,6 +20,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | --- | --- | --- |
 | Contracts | `src/contracts.ts` | Zod schemas for endpoint manifests, routes, traces, invocations, and x402 receipts. |
 | A2A contracts | `src/a2a.ts` | A2A protocol types (AgentCard, Task, Part, Artifact, JSON-RPC) + `agentCardFromManifest()` builder. |
+| A2A handler boundary | `src/a2a-handler.ts` | Validates JSON-RPC `message/send`, runs a typed task handler, and returns JSON-RPC responses with observability-ready receipts. |
 | Webhook verifier | `src/webhook.ts` | HMAC signature verification, replay-window checks, typed event envelopes, and verification receipts for webhook endpoints. |
 | x402 template | `templates/x402-endpoint.md` | Next.js + `x402-next` reference template for per-call USDC payment. |
 | API-key template | `templates/api-key-endpoint.md` | Bearer-token authenticated endpoint template; schema-first typed-function pattern. |
@@ -75,6 +76,27 @@ const card = agentCardFromManifest(manifest, {
 ```
 
 The `parseA2ARequest`, `createA2ATask`, and `createFailedA2ATask` helpers handle the JSON-RPC `message/send` envelope so A2A task handlers stay focused on business logic.
+
+For HTTP endpoints, use `handleA2AJsonRpc()` as the fail-closed boundary around the task handler:
+
+```ts
+import { createA2ATask, handleA2AJsonRpc } from "./endpoints/src/index.js";
+
+const result = await handleA2AJsonRpc(await request.json(), ({ params }) => {
+  return createA2ATask("task-1", params.message.contextId ?? "ctx-1", {
+    answer: "structured result"
+  });
+});
+
+// return Response.json(result.body, { status: result.status });
+// result.receipt is ready for observability/error telemetry.
+```
+
+Verify locally:
+
+```bash
+npm run test -- endpoints/src/a2a-handler.test.ts
+```
 
 ## Typed Contract Example
 
