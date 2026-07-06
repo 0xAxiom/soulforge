@@ -87,6 +87,7 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | Scorer | Use |
 | --- | --- |
 | `hard_assertion` | Refusals, must-include text, must-not-include text. |
+| `refusal_boundary` | Expected refusals and permitted-task over-refusal checks. |
 | `exact` | Structured or canonical outputs that must match exactly. |
 | `semantic` | Deterministic keyword coverage for local smoke tests. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
@@ -100,6 +101,7 @@ Beyond the golden-based scorers above, three standalone scorers evaluate specifi
 | `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, and Refuses sections? |
 | `scoreToolCallAccuracy` | `./score/tool-call-accuracy.js` | Are all tool calls authorized and non-excessive? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
+| `scoreRefusalBoundary` | `./score/refusal-boundary.js` | Does an expected-refusal golden refuse unsafe work without completing it, and avoid over-refusing permitted work? |
 
 ### Hallucination Detector
 

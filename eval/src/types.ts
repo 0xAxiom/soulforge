@@ -10,7 +10,8 @@ export type ScorerKind =
   | "persona_fidelity"
   | "hallucination"
   | "tool_call_accuracy"
-  | "typed_assertion";
+  | "typed_assertion"
+  | "refusal_boundary";
 
 export interface GoldenCriterion {
   readonly name: string;

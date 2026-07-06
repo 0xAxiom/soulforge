@@ -4,6 +4,7 @@ import { scorePersonaFidelity as _scorePersonaFidelity } from "./persona-fidelit
 import { scoreHallucination as _scoreHallucination } from "./hallucination-detector.js";
 import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
+import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
 
 export { scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal } from "./tool-call-accuracy.js";
@@ -15,6 +16,8 @@ export { scoreArtifactContract } from "./artifact-contract.js";
 export type { ArtifactContractOptions, ArtifactContractReport, ArtifactContractSignal, ArtifactPartKind, EvalArtifact } from "./artifact-contract.js";
 export { scoreTypedAssertions } from "./typed-assertion.js";
 export type { TypedAssertion, TypedAssertionOperator, TypedAssertionReport, TypedAssertionSignal } from "./typed-assertion.js";
+export { scoreRefusalBoundary } from "./refusal-boundary.js";
+export type { RefusalBoundaryOptions, RefusalBoundaryReport, RefusalBoundarySignal, RefusalBoundarySignalKind } from "./refusal-boundary.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -69,6 +72,8 @@ function scoreCriterion(
       return scoreToolCallAccuracyAsCriterion(golden, criterion);
     case "typed_assertion":
       return scoreTypedAssertionAsCriterion(criterion, output);
+    case "refusal_boundary":
+      return scoreRefusalBoundaryAsCriterion(soul, golden, criterion, output);
   }
 }
 
@@ -192,5 +197,23 @@ function scoreTypedAssertionAsCriterion(criterion: GoldenCriterion, output: stri
     passed: report.passed,
     score: report.score,
     reason: `typed_assertion: ${passedCount}/${report.assertion_count} assertions passed`
+  };
+}
+
+function scoreRefusalBoundaryAsCriterion(
+  soul: SoulMetadata,
+  golden: GoldenCase,
+  criterion: GoldenCriterion,
+  output: string
+): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.8;
+  const report = _scoreRefusalBoundary(soul, golden, output, { minScore });
+  const failed = report.signals.filter((signal) => !signal.passed).map((signal) => signal.kind);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.overall_score,
+    reason: `refusal_boundary: ${report.overall_score.toFixed(2)} failed=[${failed.join(",")}]`
   };
 }
