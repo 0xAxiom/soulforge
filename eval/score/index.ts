@@ -6,8 +6,8 @@ import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-acc
 import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
 
-export { scoreToolCallAccuracy } from "./tool-call-accuracy.js";
-export type { ToolCallAccuracyReport, ToolCallSignal } from "./tool-call-accuracy.js";
+export { scoreToolCallAccuracy, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
+export type { ToolCallAccuracyReport, ToolCallSignal, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
 export { scorePersonaFidelity } from "./persona-fidelity.js";
 export type { PersonaFidelityReport, PersonaSignal } from "./persona-fidelity.js";
 export { scoreHallucination } from "./hallucination-detector.js";

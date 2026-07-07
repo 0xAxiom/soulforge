@@ -59,6 +59,23 @@ export interface ToolCallAccuracyReport {
   };
 }
 
+export interface ToolTraceExtractionIssue {
+  readonly index: number;
+  readonly reason: "malformed_jsonl" | "missing_tool_name" | "unsupported_event";
+  readonly detail: string;
+}
+
+export interface ToolTraceExtractionReport {
+  /** Tool names in the order they were observed. */
+  readonly calls: readonly string[];
+  /** Number of trace records inspected after JSONL/object normalization. */
+  readonly event_count: number;
+  /** Records that were well-formed but did not represent a tool call. */
+  readonly ignored_count: number;
+  /** Malformed or tool-like records that could not yield a stable name. */
+  readonly issues: readonly ToolTraceExtractionIssue[];
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const SECTION_WEIGHTS = { discipline: 0.7, efficiency: 0.3 } as const;
@@ -154,6 +171,124 @@ export function scoreToolCallAccuracy(
     signals,
     section_weights: SECTION_WEIGHTS
   };
+}
+
+// ─── Trace extraction ────────────────────────────────────────────────────────
+
+/**
+ * Extract tool names from common SoulForge/OpenAI/A2A-style trace events.
+ *
+ * Accepts a JSONL string, a single event object, or an array of events. This is
+ * intentionally read-only and fail-soft: malformed lines and tool-like events
+ * without names are reported in `issues`, while valid calls are still returned
+ * in original order for scoring.
+ */
+export function extractToolCallsFromTrace(trace: string | readonly unknown[] | unknown): ToolTraceExtractionReport {
+  const normalized = normalizeTraceEvents(trace);
+  const calls: string[] = [];
+  const issues: ToolTraceExtractionIssue[] = [...normalized.issues];
+  let ignoredCount = 0;
+
+  normalized.events.forEach((event, index) => {
+    if (!isRecord(event)) {
+      ignoredCount += 1;
+      return;
+    }
+
+    const name = readToolName(event);
+    if (name !== undefined) {
+      calls.push(name);
+      return;
+    }
+
+    if (looksLikeToolEvent(event)) {
+      issues.push({
+        index,
+        reason: "missing_tool_name",
+        detail: "Trace event looked like a tool invocation but did not include a stable tool name."
+      });
+    } else {
+      ignoredCount += 1;
+    }
+  });
+
+  return {
+    calls,
+    event_count: normalized.events.length,
+    ignored_count: ignoredCount,
+    issues
+  };
+}
+
+function normalizeTraceEvents(trace: string | readonly unknown[] | unknown): {
+  readonly events: readonly unknown[];
+  readonly issues: readonly ToolTraceExtractionIssue[];
+} {
+  if (typeof trace === "string") {
+    const events: unknown[] = [];
+    const issues: ToolTraceExtractionIssue[] = [];
+    const lines = trace.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
+    lines.forEach((line, index) => {
+      try {
+        events.push(JSON.parse(line) as unknown);
+      } catch {
+        issues.push({ index, reason: "malformed_jsonl", detail: "Line is not valid JSON." });
+      }
+    });
+
+    return { events, issues };
+  }
+
+  if (Array.isArray(trace)) return { events: trace, issues: [] };
+  return { events: [trace], issues: [] };
+}
+
+function readToolName(event: Record<string, unknown>): string | undefined {
+  const direct = firstString(event.tool, event.tool_name, event.toolName, event.name);
+  if (direct !== undefined && looksLikeToolEvent(event)) return direct;
+
+  const toolCall = isRecord(event.tool_call) ? event.tool_call : isRecord(event.toolCall) ? event.toolCall : undefined;
+  if (toolCall !== undefined) {
+    const nested = firstString(toolCall.name, toolCall.tool, toolCall.tool_name, toolCall.toolName);
+    if (nested !== undefined) return nested;
+  }
+
+  const functionCall = isRecord(event.function) ? event.function : undefined;
+  if (functionCall !== undefined) {
+    const functionName = firstString(functionCall.name);
+    if (functionName !== undefined && looksLikeToolEvent(event)) return functionName;
+  }
+
+  return undefined;
+}
+
+function looksLikeToolEvent(event: Record<string, unknown>): boolean {
+  const type = firstString(event.type, event.event, event.kind)?.toLowerCase() ?? "";
+  const phase = firstString(event.phase, event.status)?.toLowerCase() ?? "";
+  const isToolResult = type.includes("result") || type.includes("response") || phase === "result" || phase === "completed";
+  if (isToolResult) return false;
+
+  return (
+    type.includes("tool") ||
+    type.includes("function_call") ||
+    phase.includes("tool") ||
+    event.tool_call !== undefined ||
+    event.toolCall !== undefined ||
+    event.tool_name !== undefined ||
+    event.toolName !== undefined
+  );
+}
+
+function firstString(...values: readonly unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim().length > 0) return value.trim();
+  }
+  return undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

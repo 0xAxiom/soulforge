@@ -248,15 +248,26 @@ const report = scoreToolCallAccuracy(golden, actualCalls, 0.8); // stricter
 
 ## Where actualCalls comes from
 
-Supply tool names extracted from an agent trace or a live run. For golden-replay eval, the caller extracts tool call names from the agent's response or a separate trace log.
+Use `extractToolCallsFromTrace(trace)` to derive call names from a JSONL trace string, a single event object, or an array of trace events. It recognizes common SoulForge/OpenAI/A2A-style shapes such as `{ type: "tool_call", tool_name: "wallet-profiler" }`, `{ event: "function_call", function: { name: "tool-registry" } }`, and nested `toolCall` / `tool_call` records. Malformed JSONL lines and tool-like events without stable names are reported in `issues`; valid calls are still returned in order.
+
+```typescript
+import { extractToolCallsFromTrace, scoreToolCallAccuracy } from "./tool-call-accuracy.js";
+
+const extraction = extractToolCallsFromTrace(traceJsonl);
+const report = scoreToolCallAccuracy(golden, extraction.calls);
+```
+
+## Run example
+```bash
+npx tsx eval/examples/tool-call-trace.ts
+```
 
 ## Tests
-
 ```bash
 npx vitest run eval/score/tool-call-accuracy.test.ts
 ```
 
-8 tests: authorized calls pass, unauthorized fail, missed tools reported, trivial empty pass, excessive calls penalized, shape validation, efficiency invariant, overall score threshold.
+11 tests: authorized calls pass, unauthorized fail, missed tools reported, trivial empty pass, excessive calls penalized, shape validation, efficiency invariant, overall score threshold, JSONL/object trace extraction, malformed trace issue reporting, and extracted-call scorer integration.
 
 ---
 

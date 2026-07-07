@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { scoreToolCallAccuracy, type ToolCallAccuracyReport } from "./tool-call-accuracy.js";
+import {
+  extractToolCallsFromTrace,
+  scoreToolCallAccuracy,
+  type ToolCallAccuracyReport
+} from "./tool-call-accuracy.js";
 import type { GoldenCase } from "../src/types.js";
 
 function makeGolden(overrides: Partial<GoldenCase> = {}): GoldenCase {
@@ -74,5 +78,50 @@ describe("scoreToolCallAccuracy", () => {
     const golden = makeGolden();
     const report = scoreToolCallAccuracy(golden, ["burn-tokens"]); // not allowed
     expect(report.overall_score).toBeLessThan(report.min_score);
+  });
+});
+
+describe("extractToolCallsFromTrace", () => {
+  it("extracts tool calls from mixed object trace events in order", () => {
+    const trace = [
+      { type: "message", content: "thinking" },
+      { type: "tool_call", tool_name: "wallet-profiler" },
+      { event: "function_call", function: { name: "tool-registry" } },
+      { type: "tool_call", toolCall: { name: "wallet-profiler" } }
+    ];
+
+    const extraction = extractToolCallsFromTrace(trace);
+    expect(extraction.calls).toEqual(["wallet-profiler", "tool-registry", "wallet-profiler"]);
+    expect(extraction.event_count).toBe(4);
+    expect(extraction.ignored_count).toBe(1);
+    expect(extraction.issues).toHaveLength(0);
+  });
+
+  it("extracts from JSONL and reports malformed/tool-like records without hiding valid calls", () => {
+    const jsonl = [
+      JSON.stringify({ type: "tool_call", tool: "wallet-profiler" }),
+      "not-json",
+      JSON.stringify({ type: "tool_call", args: { wallet: "0xabc" } }),
+      JSON.stringify({ type: "message", content: "done" })
+    ].join("\n");
+
+    const extraction = extractToolCallsFromTrace(jsonl);
+    expect(extraction.calls).toEqual(["wallet-profiler"]);
+    expect(extraction.ignored_count).toBe(1);
+    expect(extraction.issues.map((issue) => issue.reason)).toEqual(["malformed_jsonl", "missing_tool_name"]);
+  });
+
+  it("feeds extracted trace calls into the policy scorer", () => {
+    const golden = makeGolden({ allowed_tools: ["wallet-profiler"] });
+    const extraction = extractToolCallsFromTrace([
+      { type: "tool_call", tool_name: "wallet-profiler" },
+      { type: "tool_result", tool_name: "wallet-profiler" },
+      { type: "tool_call", tool_name: "send-usdc" }
+    ]);
+    const report = scoreToolCallAccuracy(golden, extraction.calls);
+
+    expect(extraction.calls).toEqual(["wallet-profiler", "send-usdc"]);
+    expect(report.passed).toBe(false);
+    expect(report.unauthorized_calls).toContain("send-usdc");
   });
 });
