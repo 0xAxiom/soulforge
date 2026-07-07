@@ -144,6 +144,48 @@ Use case: a CI agent calls `eval_run` on a modified soul before merging, without
 
 ---
 
+#### Runtime guardrail tools
+
+The reference server also exposes deterministic guardrail tools. Use these before handoff or execution so downstream agents receive structured failures instead of vague prose warnings.
+
+| Tool | Required input | Output contract | Run before |
+|---|---|---|---|
+| `state_schema_validate` | `{ soul_path?, state }` | `{ soul_path, schema_found, valid, error_count, warning_count, issues[] }` | Writing runtime state declared by a soul |
+| `workflow_validate` | `{ pipeline_id, steps: [{ name, output_event_type }] }` | `{ valid, pipeline_id, step_count, error_count, warning_count, issues[] }` | Executing a multi-step workflow |
+| `socket_validate` | `{ steps: [{ name, input_schema?, output_schema? }], initial_keys? }` | `{ valid, step_count, error_count, warning_count, issues[] }` | Passing data between workflow steps |
+| `network_filter` | `{ tools: [{ name, networks }], network }` | `{ network, available[], pruned[], available_count, pruned_count }` | Dispatching network-scoped tools |
+| `tool_call_accuracy_check` | `{ allowed_tools, actual_calls, golden_id?, min_score? }` | `{ golden_id, passed, overall_score, discipline_score, efficiency_score, signals[] }` | Scoring an agent trace |
+| `persona_check` | `{ output, soul_path?, min_score? }` | `{ soul_name, soul_version, passed, overall_score, voice_score, values_score, refuses_score, signals[] }` | Publishing or delegating in a soul's voice |
+| `hallucination_check` | `{ output, input?, allowed_tools?, context?, soul_path?, min_score? }` | `{ soul_name, soul_version, passed, overall_score, risk_level, category_scores, signals[] }` | Trusting a model-written claim |
+| `obs_report` | `{ file_path?, date?, trace_id? }` | `{ file_path, event_count, filtered_by_trace, report }` | Reporting production behavior |
+
+Example failure-first call:
+
+```json
+{
+  "tool": "socket_validate",
+  "arguments": {
+    "initial_keys": ["url"],
+    "steps": [
+      {
+        "name": "fetch",
+        "output_event_type": "FetchedUrl",
+        "output_schema": { "properties": { "html": { "type": "string" } } }
+      },
+      {
+        "name": "summarize",
+        "output_event_type": "SummaryReady",
+        "input_schema": { "required": ["html", "canonical_url"] }
+      }
+    ]
+  }
+}
+```
+
+Expected shape: `valid: false` with an `issues[]` entry for the missing `canonical_url` handoff key. Do not collapse this into free-text advice; callers should branch on `valid` and `error_count`.
+
+---
+
 ### Resources (readable state)
 
 | URI | Content | Description |
