@@ -32,6 +32,16 @@ export type {
   SessionTranscriptRole,
   SessionTranscriptTurn
 } from "./session-store.js";
+export { executeSelfEditMemoryTool } from "./self-edit.js";
+export type {
+  DeleteSelfEditMemoryInput,
+  PutSelfEditMemoryInput,
+  SelfEditMemoryAction,
+  SelfEditMemoryInput,
+  SelfEditMemoryPolicy,
+  SelfEditMemoryReceipt,
+  SelfEditMemoryToolOptions
+} from "./self-edit.js";
 export { parseSoulStateSchema, validateSoulStateSnapshot, validateStateSnapshot } from "./state-schema.js";
 export type {
   StateSchemaDeclaration,

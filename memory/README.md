@@ -18,6 +18,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | --- | --- | --- |
 | Short-term | `src/short-term.ts` | Per-session scratch state with a typed `Map` API. |
 | Long-term | `src/long-term.ts` | SQLite key/value memory with tags, optional TTL, and provenance metadata. |
+| Self-edit tool | `src/self-edit.ts` | Explicit memory mutation boundary that turns agent writes/deletes into replayable receipts. |
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots. |
@@ -38,9 +39,10 @@ The primitives accept explicit SQLite paths and do not read env vars directly. C
 npm install
 npm run memory:example
 npx tsx memory/examples/state-schema.ts
+npx tsx memory/examples/self-edit.ts
 ```
 
-The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot.
+The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -56,6 +58,7 @@ npm run lint
 
 ```ts
 import {
+  executeSelfEditMemoryTool,
   LongTermMemoryStore,
   ReflectionPipeline,
   SessionStore,
@@ -68,12 +71,23 @@ const shortTerm = new ShortTermMemory<string>();
 shortTerm.set("current-url", "https://example.com");
 
 const longTerm = new LongTermMemoryStore("./data/memory.sqlite");
-longTerm.put({
-  key: "preference:tone",
-  value: { tone: "terse" },
-  tags: ["preference"],
-  provenance: { soul_version: "starter@0.1.0" }
-});
+const writeReceipt = executeSelfEditMemoryTool(
+  {
+    action: "long_term_put",
+    key: "preference:tone",
+    value: { tone: "terse" },
+    tags: ["preference", "profile"],
+    reason: "User explicitly asked the agent to remember its preferred tone.",
+    traceId: "trace-1",
+    sessionId: "session-1",
+    turnId: "turn-2"
+  },
+  {
+    longTerm,
+    policy: { allowedKeyPrefixes: ["preference:", "commitment:"], requiredTags: ["profile"] }
+  }
+);
+console.log(writeReceipt.receipt_type); // self_edit_memory_receipt
 
 const recall = new SqliteRecallStore("./data/recall.sqlite");
 recall.add({
@@ -170,7 +184,8 @@ State transitions between tiers happen on explicit conditions. Without declared 
 
 | Trigger | Action |
 | --- | --- |
-| User says "remember this" | `long_term_put` with appropriate tag |
+| User says "remember this" | `executeSelfEditMemoryTool({ action: "long_term_put", ... })` with appropriate tag and a reason |
+| User revokes or corrects a remembered fact | `executeSelfEditMemoryTool({ action: "long_term_delete", ... })` or a replacement `long_term_put`, preserving the receipt |
 | Session ends, goal achieved | `recall_add` session summary via reflection |
 | Session ends, goal not achieved | `long_term_put` commitment record under `commitment:<id>` |
 | In-context state block reaches ~80% capacity | Summarize in place; `recall_add` the full prior version |
