@@ -18,6 +18,7 @@ Primary workflow:
 | `with memory` | memory, eval, observability | Use short-term, long-term, recall, and reflection where relevant. |
 | `x402-paid` | endpoint, tools, observability, eval | Validate payment before tool execution. Persist receipts. |
 | `Base-native` | endpoint/tools, observability, eval | Keep Base-only defaults. Document env and network. |
+| `Robinhood Chain` | `tools/network-capability-filter`, endpoint/tools, observability, eval | Use canonical id `robinhood-testnet` (`eip155:46630`) until public mainnet metadata exists. |
 | `Bankr` | `tools/bankr`, observability, eval | Dry-run default. Require caps and idempotency for live swaps. |
 | `trading` | economic action pattern, Bankr or direct tool, eval, receipts | Do not enable autonomous live trading by default. |
 | `long-horizon` | memory checkpoints, idempotency, observability, eval | Persist cursors before side effects. |

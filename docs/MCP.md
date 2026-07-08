@@ -153,7 +153,7 @@ The reference server also exposes deterministic guardrail tools. Use these befor
 | `state_schema_validate` | `{ soul_path?, state }` | `{ soul_path, schema_found, valid, error_count, warning_count, issues[] }` | Writing runtime state declared by a soul |
 | `workflow_validate` | `{ pipeline_id, steps: [{ name, output_event_type }] }` | `{ valid, pipeline_id, step_count, error_count, warning_count, issues[] }` | Executing a multi-step workflow |
 | `socket_validate` | `{ steps: [{ name, input_schema?, output_schema? }], initial_keys? }` | `{ valid, step_count, error_count, warning_count, issues[] }` | Passing data between workflow steps |
-| `network_filter` | `{ tools: [{ name, networks }], network }` | `{ network, available[], pruned[], available_count, pruned_count }` | Dispatching network-scoped tools |
+| `network_filter` | `{ tools: [{ name, networks }], network }` | `{ network, available[], pruned[], available_count, pruned_count }` | Dispatching network-scoped tools; accepts aliases such as `rh-testnet`/`eip155:46630` for Robinhood Chain Testnet |
 | `tool_call_accuracy_check` | `{ allowed_tools, actual_calls, golden_id?, min_score? }` | `{ golden_id, passed, overall_score, discipline_score, efficiency_score, signals[] }` | Scoring an agent trace |
 | `persona_check` | `{ output, soul_path?, min_score? }` | `{ soul_name, soul_version, passed, overall_score, voice_score, values_score, refuses_score, signals[] }` | Publishing or delegating in a soul's voice |
 | `hallucination_check` | `{ output, input?, allowed_tools?, context?, soul_path?, min_score? }` | `{ soul_name, soul_version, passed, overall_score, risk_level, category_scores, signals[] }` | Trusting a model-written claim |

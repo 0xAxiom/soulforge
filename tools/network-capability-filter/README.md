@@ -28,7 +28,29 @@ networks: [base, base-sepolia]
 ---
 ```
 
+For Robinhood Chain Testnet, use the canonical SoulForge id `robinhood-testnet`:
+
+```yaml
+---
+name: robinhood-wallet-profiler
+description: Read wallet state on Robinhood Chain Testnet
+networks: [robinhood-testnet]
+---
+```
+
 The filter reads `networks` and gates dispatch — no runtime logic in the tool itself.
+
+## Known networks
+
+`filterByNetwork` normalizes common aliases before matching, so callers can pass a slug, numeric chain id, or CAIP-2 id. `getKnownNetwork()` returns wallet/RPC metadata for known networks.
+
+| Canonical id | Aliases | Chain ID | RPC | Explorer | Parent |
+| --- | --- | ---: | --- | --- | --- |
+| `base` | `8453`, `eip155:8453`, `Base` | 8453 | `https://mainnet.base.org` | `https://basescan.org` | `eip155:1` |
+| `base-sepolia` | `84532`, `eip155:84532`, `Base Sepolia` | 84532 | `https://sepolia.base.org` | `https://sepolia.basescan.org` | `eip155:11155111` |
+| `robinhood-testnet` | `rh-testnet`, `46630`, `eip155:46630`, `Robinhood Chain Testnet` | 46630 | `https://rpc.testnet.chain.robinhood.com/rpc` | `https://explorer.testnet.chain.robinhood.com` | `eip155:11155111` |
+
+Robinhood Chain metadata is sourced from `https://chainid.network/chains.json` (`Robinhood Chain Testnet`, chain ID `46630`). Mainnet metadata is intentionally absent until a public chain id/RPC is available.
 
 ## Contract
 
@@ -42,12 +64,17 @@ The filter reads `networks` and gates dispatch — no runtime logic in the tool 
 ## API
 
 ```typescript
-import { filterByNetwork, CapabilityFilter } from "./tools/network-capability-filter/src/index.js";
+import { filterByNetwork, CapabilityFilter, getKnownNetwork } from "./tools/network-capability-filter/src/index.js";
 
 // Pure function — no side effects
-const result = filterByNetwork(tools, "base-sepolia");
-console.log(result.available); // tools that support base-sepolia
+const result = filterByNetwork(tools, "rh-testnet");
+console.log(result.network);   // "robinhood-testnet"
+console.log(result.available); // tools that support Robinhood Chain Testnet
 console.log(result.pruned);    // tools that don't, with reasons
+
+// Known network metadata for wallet/RPC setup
+const robinhood = getKnownNetwork("eip155:46630");
+console.log(robinhood?.rpcUrls[0]); // https://rpc.testnet.chain.robinhood.com/rpc
 
 // Stateful class — optional observability
 const filter = new CapabilityFilter(tools, obsSink);

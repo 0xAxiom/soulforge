@@ -18,12 +18,78 @@ import type { JsonObject, ObservabilitySink } from "../../../observability/src/t
 import { nowIso } from "../../../observability/src/types.js";
 import type {
   FilterResult,
+  NetworkDefinition,
   NetworkScopedTool,
   PrunedTool,
   ValidationReport,
 } from "./types.js";
 
-export type { FilterResult, NetworkScopedTool, PrunedTool, ValidationReport };
+export type { FilterResult, NetworkDefinition, NetworkScopedTool, PrunedTool, ValidationReport };
+
+// ---------------------------------------------------------------------------
+// Known networks + aliases
+// ---------------------------------------------------------------------------
+
+/**
+ * Canonical network definitions for SoulForge examples and network-aware tools.
+ *
+ * Robinhood Chain currently exposes a public testnet. Metadata source:
+ * https://chainid.network/chains.json (`Robinhood Chain Testnet`, chainId 46630).
+ */
+export const KNOWN_NETWORKS: readonly NetworkDefinition[] = [
+  {
+    id: "base",
+    name: "Base",
+    chainId: 8453,
+    caip2: "eip155:8453",
+    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://mainnet.base.org"],
+    explorerUrls: ["https://basescan.org"],
+    parent: "eip155:1",
+  },
+  {
+    id: "base-sepolia",
+    name: "Base Sepolia",
+    chainId: 84532,
+    caip2: "eip155:84532",
+    nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://sepolia.base.org"],
+    explorerUrls: ["https://sepolia.basescan.org"],
+    parent: "eip155:11155111",
+  },
+  {
+    id: "robinhood-testnet",
+    name: "Robinhood Chain Testnet",
+    chainId: 46630,
+    caip2: "eip155:46630",
+    nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://rpc.testnet.chain.robinhood.com/rpc"],
+    explorerUrls: ["https://explorer.testnet.chain.robinhood.com"],
+    parent: "eip155:11155111",
+  },
+] as const;
+
+const NETWORK_ALIASES = new Map<string, string>();
+for (const network of KNOWN_NETWORKS) {
+  NETWORK_ALIASES.set(network.id, network.id);
+  NETWORK_ALIASES.set(network.caip2, network.id);
+  NETWORK_ALIASES.set(String(network.chainId), network.id);
+  NETWORK_ALIASES.set(network.name.toLowerCase(), network.id);
+}
+NETWORK_ALIASES.set("rh-testnet", "robinhood-testnet");
+NETWORK_ALIASES.set("robinhood-chain-testnet", "robinhood-testnet");
+
+/** Convert a network alias, numeric chain id, or CAIP-2 id to SoulForge's canonical id. */
+export function normalizeNetworkId(network: string): string {
+  const key = network.trim().toLowerCase();
+  return NETWORK_ALIASES.get(key) ?? key;
+}
+
+/** Return a known network definition by canonical id, alias, chain id, or CAIP-2 id. */
+export function getKnownNetwork(network: string): NetworkDefinition | undefined {
+  const normalized = normalizeNetworkId(network);
+  return KNOWN_NETWORKS.find((candidate) => candidate.id === normalized);
+}
 
 // ---------------------------------------------------------------------------
 // Pure filter function
@@ -41,22 +107,24 @@ export function filterByNetwork<T extends NetworkScopedTool>(
   tools: readonly T[],
   network: string
 ): FilterResult<T> {
+  const normalizedNetwork = normalizeNetworkId(network);
   const available: T[] = [];
   const pruned: PrunedTool[] = [];
 
   for (const tool of tools) {
-    if (tool.networks.includes(network)) {
+    const declaredNetworks = tool.networks.map((declaredNetwork) => normalizeNetworkId(declaredNetwork));
+    if (declaredNetworks.includes(normalizedNetwork)) {
       available.push(tool);
     } else {
       const reason =
         tool.networks.length === 0
           ? `Tool "${tool.name}" declares no supported networks and will always be pruned`
-          : `Tool "${tool.name}" does not support network "${network}". Supported: ${tool.networks.join(", ")}`;
+          : `Tool "${tool.name}" does not support network "${normalizedNetwork}". Supported: ${tool.networks.join(", ")}`;
       pruned.push({ name: tool.name, declaredNetworks: tool.networks, reason });
     }
   }
 
-  return { network, available, pruned };
+  return { network: normalizedNetwork, available, pruned };
 }
 
 // ---------------------------------------------------------------------------

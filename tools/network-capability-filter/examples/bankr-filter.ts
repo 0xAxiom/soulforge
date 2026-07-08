@@ -7,7 +7,7 @@
  * Run: tsx tools/network-capability-filter/examples/bankr-filter.ts
  */
 
-import { CapabilityFilter, filterByNetwork } from "../src/index.js";
+import { CapabilityFilter, filterByNetwork, getKnownNetwork } from "../src/index.js";
 import { MemoryObservabilitySink } from "../../../observability/src/jsonl.js";
 
 // ----- Tool pool: reflect bankr's declared network scope -----
@@ -32,6 +32,11 @@ const bankrTools = [
     name: "deployToken",
     description: "Deploy ERC-20 via Clanker/Bankr — Base mainnet only",
     networks: ["base"],
+  },
+  {
+    name: "robinhoodWalletProfiler",
+    description: "Read wallet state on Robinhood Chain Testnet",
+    networks: ["robinhood-testnet"],
   },
 ] as const;
 
@@ -88,12 +93,22 @@ console.log(
 );
 // => []
 
+// Robinhood Chain Testnet: aliases, CAIP-2 ids, and numeric chain ids normalize.
+const robinhoodNetwork = getKnownNetwork("eip155:46630");
+const robinhoodTools = filter.availableFor("rh-testnet");
+console.log("\nRobinhood Chain Testnet RPC:", robinhoodNetwork?.rpcUrls[0]);
+console.log(
+  "Available on rh-testnet:",
+  robinhoodTools.map((t) => t.name)
+);
+// => ["robinhoodWalletProfiler"]
+
 // Observability: pruning events are recorded
 const events = obs.read();
-console.log(`\nObs events emitted: ${events.length}`);
+console.log(`\nObs events emitted: ${String(events.length)}`);
 for (const ev of events) {
   const attrs = ev.attributes;
-  console.log(
-    `  [${ev.name}] network=${attrs?.["network"]} pruned=${attrs?.["pruned_count"]}`
-  );
+  const network = typeof attrs?.["network"] === "string" ? attrs["network"] : "unknown";
+  const prunedCount = typeof attrs?.["pruned_count"] === "number" ? attrs["pruned_count"] : 0;
+  console.log(`  [${ev.name}] network=${network} pruned=${String(prunedCount)}`);
 }

@@ -84,6 +84,7 @@
         "tools/fanout-runner/",
         "tools/handoff-router/",
         "tools/knowledge-retriever/",
+        "tools/network-capability-filter/",
         "tools/normie-persona/",
         "tools/production-evaluator/",
         "tools/registry-scanner/",
