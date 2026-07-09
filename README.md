@@ -117,7 +117,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | Module | Status | Verification |
 | --- | --- | --- |
 | `souls/` | Schema, examples, validate CLI | `npm run validate-souls` |
-| `memory/` | Local-first memory contracts: Map KV, explicit self-edit receipts, SQLite long-term, composite recall scoring, reflection, session resume, typed state-schema validation, telemetry | `npm run test -- memory` |
+| `memory/` | Local-first memory contracts: Map KV, explicit self-edit receipts, SQLite long-term, composite recall scoring, procedural memory document parsing, reflection, session resume, typed state-schema validation, telemetry | `npm run test -- memory` |
 | `eval/` | JSONL traces, goldens, scoring, diff, cache, deterministic scorers, typed assertion metrics, artifact-contract checks, refusal-boundary checks, tool-call trace extraction, and ShareGPT trajectory export | `npm run eval -- run --soul souls/examples/starter-soul.md` |
 | `observability/` | JSONL sink, cost ledger, cost attribution, budget guard, burn-rate forecast, latency histogram/dashboard, error grouping | `npm run test -- observability` |
 | `tools/bankr/` | Dry-run-first Bankr adapter with receipts, guardrails, and read-only mindshare target ranking | `npm run test -- tools/bankr` |

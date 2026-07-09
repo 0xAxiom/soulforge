@@ -53,3 +53,11 @@ export type {
   StateSnapshot,
   StateValue
 } from "./state-schema.js";
+export { parseProceduralMemoryDocument, renderProceduralMemoryPrompt } from "./procedural.js";
+export type {
+  ProceduralMemoryDocument,
+  ProceduralMemoryIssue,
+  ProceduralMemoryParseOptions,
+  ProceduralMemoryParseReport,
+  ProceduralMemorySection
+} from "./procedural.js";

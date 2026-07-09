@@ -23,6 +23,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots. |
 | State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter and validate runtime state snapshots before persistence/resume. |
+| Procedural Memory | `src/procedural.ts` | Parse skill-shaped procedure documents into structured memory records and deterministic prompt blocks. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
 
 ## Environment
@@ -40,9 +41,10 @@ npm install
 npm run memory:example
 npx tsx memory/examples/state-schema.ts
 npx tsx memory/examples/self-edit.ts
+npx tsx memory/examples/procedural-memory.ts
 ```
 
-The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt.
+The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -60,6 +62,7 @@ npm run lint
 import {
   executeSelfEditMemoryTool,
   LongTermMemoryStore,
+  parseProceduralMemoryDocument,
   ReflectionPipeline,
   SessionStore,
   ShortTermMemory,
@@ -142,6 +145,9 @@ const stateReport = validateSoulStateSnapshot(
 if (stateReport?.ok === false) {
   throw new Error(`Invalid state snapshot: ${stateReport.issues[0]?.message}`);
 }
+
+const procedure = parseProceduralMemoryDocument(`# Debug Runbook\n\n## Problem\nA repeatable fix needs replayable steps.\n\n## Steps\n1. Reproduce the failure.\n2. Patch the smallest boundary.\n\n## Verification\n- npm run test -- memory\n`);
+console.log(procedure.document?.summary);
 ```
 
 ## Session Resume
