@@ -6,10 +6,55 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, and refusal declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
+| Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
 | Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+---
+
+# eval/score/planning-trace
+
+Deterministic planning-trace scorer for Hermes-style scratchpad discipline.
+
+Inspired by `research/2026-05-16-nous-hermes.md`, this scorer checks that a trace contains a `plan`, `planning`, `scratchpad`, or `scratch_pad` event before the first tool/function call. It also catches empty plans, plans without an explicit goal or visible step list, malformed JSONL lines, and final-output leaks of scratchpad markers.
+
+## Usage
+```typescript
+import { scorePlanningTrace } from "./planning-trace.js";
+
+const report = scorePlanningTrace([
+  { type: "scratchpad", content: "Goal: profile safely.\n1. Inspect read-only history" },
+  { type: "tool_call", name: "wallet-profiler" }
+], { finalOutput: "Read-only wallet profile complete." });
+
+console.log(report.passed);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "plan before acting",
+  "scorer": "planning_trace",
+  "min_score": 0.8,
+  "trace_events": [
+    { "type": "scratchpad", "content": "Goal: verify.\n1. Read source" },
+    { "type": "tool_call", "name": "read_file" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/planning-trace.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/planning-trace.test.ts
+```
 
 ---
 

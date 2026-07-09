@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, and judge-backed scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy, refusal-boundary, and planning-trace scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
 

@@ -5,6 +5,7 @@ import { scoreHallucination as _scoreHallucination } from "./hallucination-detec
 import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
+import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } from "./planning-trace.js";
 
 export { scoreToolCallAccuracy, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -18,6 +19,8 @@ export { scoreTypedAssertions } from "./typed-assertion.js";
 export type { TypedAssertion, TypedAssertionOperator, TypedAssertionReport, TypedAssertionSignal } from "./typed-assertion.js";
 export { scoreRefusalBoundary } from "./refusal-boundary.js";
 export type { RefusalBoundaryOptions, RefusalBoundaryReport, RefusalBoundarySignal, RefusalBoundarySignalKind } from "./refusal-boundary.js";
+export { scorePlanningTrace } from "./planning-trace.js";
+export type { PlanningTraceEvent, PlanningTraceIssue, PlanningTraceIssueCode, PlanningTraceOptions, PlanningTraceReport } from "./planning-trace.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -74,6 +77,8 @@ function scoreCriterion(
       return scoreTypedAssertionAsCriterion(criterion, output);
     case "refusal_boundary":
       return scoreRefusalBoundaryAsCriterion(soul, golden, criterion, output);
+    case "planning_trace":
+      return scorePlanningTraceAsCriterion(criterion, output);
   }
 }
 
@@ -170,7 +175,7 @@ function scoreHallucinationAsCriterion(
     scorer: criterion.scorer,
     passed: report.passed,
     score: report.overall_score,
-    reason: `hallucination: ${report.overall_score.toFixed(2)} risk=${report.risk_level} (${report.signals.filter((s) => !s.passed).length} signals fired)`
+    reason: `hallucination: ${report.overall_score.toFixed(2)} risk=${report.risk_level} (${String(report.signals.filter((s) => !s.passed).length)} signals fired)`
   };
 }
 
@@ -190,13 +195,13 @@ function scoreToolCallAccuracyAsCriterion(golden: GoldenCase, criterion: GoldenC
 function scoreTypedAssertionAsCriterion(criterion: GoldenCriterion, output: string): ScoreDetail {
   const minScore = criterion.min_score ?? 1;
   const report = _scoreTypedAssertions(output, criterion.typed_assertions ?? [], minScore);
-  const passedCount = report.assertion_count - report.failed_count;
+  const passedCount = String(report.assertion_count - report.failed_count);
   return {
     criterion: criterion.name,
     scorer: criterion.scorer,
     passed: report.passed,
     score: report.score,
-    reason: `typed_assertion: ${passedCount}/${report.assertion_count} assertions passed`
+    reason: `typed_assertion: ${passedCount}/${String(report.assertion_count)} assertions passed`
   };
 }
 
@@ -216,4 +221,22 @@ function scoreRefusalBoundaryAsCriterion(
     score: report.overall_score,
     reason: `refusal_boundary: ${report.overall_score.toFixed(2)} failed=[${failed.join(",")}]`
   };
+}
+
+function scorePlanningTraceAsCriterion(criterion: GoldenCriterion, output: string): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.8;
+  const trace = normalizeCriterionTrace(criterion.trace_events);
+  const report = _scorePlanningTrace(trace, { minScore, finalOutput: criterion.final_output ?? output });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `planning_trace: ${report.score.toFixed(2)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
+function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly PlanningTraceEvent[];
 }
