@@ -84,6 +84,14 @@ export type {
   WebhookVerificationReceipt,
 } from "./webhook.js";
 
+export { handleWebhookReceiver } from "./webhook-receiver.js";
+export type {
+  HandleWebhookReceiverInput,
+  WebhookEventHandler,
+  WebhookEventHandlerResult,
+  WebhookReceiverResult,
+} from "./webhook-receiver.js";
+
 export {
   ApiKeyVerificationErrorCodeSchema,
   ApiKeyVerificationReceiptSchema,
