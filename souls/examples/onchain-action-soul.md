@@ -16,9 +16,6 @@ tags:
   - economic
   - base
 max_retries: 2
-networks:
-  - base
-  - base-sepolia
 loop_stop:
   - action_confirmed_live
   - action_dry_run_returned
@@ -68,9 +65,13 @@ const agent = await OnchainActionAgent.from({
 
 ---
 
+# AgentKit Adapter Boundary
+
+CDP, Privy, and AgentKit wallets are allowed adapters only after they satisfy the `WalletProvider` interface above. Do not let an SDK default choose the chain implicitly: normalize incoming aliases, numeric chain IDs, and CAIP-2 IDs through SoulForge's network-capability filter before exposing tools. This is especially important for Python AgentKit examples, where an omitted network can land on Base Sepolia by default. Production Base execution must confirm `base` / `eip155:8453`; test execution must confirm `base-sepolia` / `eip155:84532`.
+
 # Capability Filtering
 
-Every tool in this agent declares a `networks` field in its schema. Before calling any tool, the agent checks that the current wallet network appears in the tool's `networks` list.
+Every tool in this agent declares a `networks` field in its schema. Before calling any tool, the agent checks that the current wallet network appears in the tool's normalized `networks` list.
 
 ```typescript
 // Each tool declares its supported networks
