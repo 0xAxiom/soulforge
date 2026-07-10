@@ -22,6 +22,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | A2A contracts | `src/a2a.ts` | A2A protocol types (AgentCard, Task, Part, Artifact, JSON-RPC) + `agentCardFromManifest()` builder. |
 | A2A handler boundary | `src/a2a-handler.ts` | Validates JSON-RPC `message/send`, runs a typed task handler, and returns JSON-RPC responses with observability-ready receipts. |
 | Webhook verifier | `src/webhook.ts` | HMAC signature verification, replay-window checks, typed event envelopes, and verification receipts for webhook endpoints. |
+| API-key verifier | `src/api-key.ts` | Fail-closed bearer/custom-header API-key verification with hashed credentials and observability-safe receipts. |
 | x402 template | `templates/x402-endpoint.md` | Next.js + `x402-next` reference template for per-call USDC payment. |
 | API-key template | `templates/api-key-endpoint.md` | Bearer-token authenticated endpoint template; schema-first typed-function pattern. |
 | A2A template | `templates/a2a-endpoint.md` | Agent-to-Agent (A2A) compatible endpoint: Agent Card discovery, JSON-RPC task endpoint, manifest alignment. |
@@ -36,6 +37,32 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | `x402` | per-call USDC payment | payment contract, receipt observability, no execution before payment |
 | `api-key` | bearer token | key validation before side effects |
 | `webhook` | signed payload | signature verification before side effects |
+
+## API-Key Boundary Verification
+
+API-key routes should verify the presented key before any tool execution and should never log the plaintext key. `verifyApiKeyRequest()` supports Authorization bearer tokens by default, custom headers such as `x-api-key`, plaintext credentials for local demos, and SHA-256 credential hashes for production config. Successful verification returns a typed receipt safe for observability.
+
+```ts
+import { sha256ApiKey, verifyApiKeyRequest } from "./endpoints/src/index.js";
+
+const result = verifyApiKeyRequest({
+  headers: request.headers,
+  credentials: [{
+    keyId: "ops-key-1",
+    principalId: "agent:ops-caller",
+    sha256: sha256ApiKey(process.env.API_KEY ?? "")
+  }]
+});
+
+if (!result.ok) return Response.json({ error: result.code }, { status: 401 });
+// result.receipt is safe to persist; result.credential identifies the caller.
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/api-key.test.ts
+npx tsx endpoints/examples/api-key-verifier.ts
+```
 
 ## Webhook Receiver Verification
 

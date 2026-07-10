@@ -83,3 +83,17 @@ export type {
   WebhookVerificationErrorCode,
   WebhookVerificationReceipt,
 } from "./webhook.js";
+
+export {
+  ApiKeyVerificationErrorCodeSchema,
+  ApiKeyVerificationReceiptSchema,
+  sha256ApiKey,
+  verifyApiKeyRequest,
+} from "./api-key.js";
+export type {
+  ApiKeyCredential,
+  ApiKeyVerificationErrorCode,
+  ApiKeyVerificationReceipt,
+  VerifyApiKeyRequestInput,
+  VerifyApiKeyRequestResult,
+} from "./api-key.js";
