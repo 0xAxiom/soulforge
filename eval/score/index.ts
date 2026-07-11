@@ -6,6 +6,7 @@ import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-acc
 import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
 import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } from "./planning-trace.js";
+import { scoreLoopStopTrace as _scoreLoopStopTrace, type LoopStopTraceEvent } from "./loop-stop.js";
 
 export { scoreToolCallAccuracy, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -21,6 +22,8 @@ export { scoreRefusalBoundary } from "./refusal-boundary.js";
 export type { RefusalBoundaryOptions, RefusalBoundaryReport, RefusalBoundarySignal, RefusalBoundarySignalKind } from "./refusal-boundary.js";
 export { scorePlanningTrace } from "./planning-trace.js";
 export type { PlanningTraceEvent, PlanningTraceIssue, PlanningTraceIssueCode, PlanningTraceOptions, PlanningTraceReport } from "./planning-trace.js";
+export { scoreLoopStopTrace } from "./loop-stop.js";
+export type { LoopStopIssue, LoopStopIssueCode, LoopStopOptions, LoopStopReport, LoopStopSignal, LoopStopTraceEvent } from "./loop-stop.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -79,6 +82,8 @@ function scoreCriterion(
       return scoreRefusalBoundaryAsCriterion(soul, golden, criterion, output);
     case "planning_trace":
       return scorePlanningTraceAsCriterion(criterion, output);
+    case "loop_stop":
+      return scoreLoopStopAsCriterion(criterion);
   }
 }
 
@@ -236,7 +241,25 @@ function scorePlanningTraceAsCriterion(criterion: GoldenCriterion, output: strin
   };
 }
 
+function scoreLoopStopAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.8;
+  const trace = normalizeLoopStopCriterionTrace(criterion.trace_events);
+  const report = _scoreLoopStopTrace(trace, { predicates: criterion.loop_stop_predicates ?? [], minScore });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `loop_stop: ${report.score.toFixed(2)} matched=${report.matched_predicate ?? "none"} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
+}
+
+function normalizeLoopStopCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly LoopStopTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly LoopStopTraceEvent[];
 }

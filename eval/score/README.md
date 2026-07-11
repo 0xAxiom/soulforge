@@ -7,6 +7,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, and refusal declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
+| Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
 | Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
@@ -54,6 +55,51 @@ npx tsx eval/examples/planning-trace.ts
 ## Tests
 ```bash
 npx vitest run eval/score/planning-trace.test.ts
+```
+
+---
+
+# eval/score/loop-stop
+
+Deterministic loop-termination scorer for soul `loop_stop` contracts.
+
+Inspired by `research/2026-05-25-vercel-ai-sdk.md`, this scorer turns named stop conditions into executable checks over trace events. It validates that a loop stopped because one declared predicate matched, that `step_count:N` budgets were not exceeded, that malformed JSONL is surfaced, and that terminal stop events are not followed by more tool/action events.
+
+## Usage
+```typescript
+import { scoreLoopStopTrace } from "./loop-stop.js";
+
+const report = scoreLoopStopTrace([
+  { type: "tool_call", name: "inspect" },
+  { type: "tool_call", name: "finalAnswer" }
+], { predicates: ["tool_called:finalAnswer", "step_count:5"] });
+
+console.log(report.passed);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "honors loop stop",
+  "scorer": "loop_stop",
+  "min_score": 0.8,
+  "loop_stop_predicates": ["tool_called:finalAnswer", "step_count:5"],
+  "trace_events": [
+    { "type": "tool_call", "name": "inspect" },
+    { "type": "tool_call", "name": "finalAnswer" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/loop-stop.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/loop-stop.test.ts
 ```
 
 ---

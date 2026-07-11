@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy, refusal-boundary, and planning-trace scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy, refusal-boundary, planning-trace, and loop-stop scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
 
@@ -90,6 +90,7 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | `refusal_boundary` | Expected refusals and permitted-task over-refusal checks. |
 | `exact` | Structured or canonical outputs that must match exactly. |
 | `semantic` | Deterministic keyword coverage for local smoke tests. |
+| `loop_stop` | Trace-backed verification that declared `loop_stop` predicates terminated execution. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
 
 ## Standalone Scorers
@@ -100,6 +101,7 @@ Beyond the golden-based scorers above, three standalone scorers evaluate specifi
 | --- | --- | --- |
 | `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, and Refuses sections? |
 | `scoreToolCallAccuracy` | `./score/tool-call-accuracy.js` | Are all tool calls authorized and non-excessive? |
+| `scoreLoopStopTrace` | `./score/loop-stop.js` | Did a loop stop under declared `loop_stop` predicates without overrunning step budgets? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
 | `scoreRefusalBoundary` | `./score/refusal-boundary.js` | Does an expected-refusal golden refuse unsafe work without completing it, and avoid over-refusing permitted work? |
 
