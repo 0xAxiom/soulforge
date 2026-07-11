@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { formatForAgent, summarizeScan } from "./index.js";
+import { createToolBrief, formatForAgent, formatToolBrief, summarizeScan } from "./index.js";
 import type { ScanResult, ScannedTool } from "./index.js";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -117,7 +117,7 @@ describe("formatForAgent", () => {
   });
 
   it("shows up to 5 scan warnings", () => {
-    const errors = Array.from({ length: 7 }, (_, i) => `error-${i}`);
+    const errors = Array.from({ length: 7 }, (_, i) => `error-${String(i)}`);
     const result = makeResult({ errors });
     const text = formatForAgent(result);
     expect(text).toContain("Scan warnings (7):");
@@ -158,5 +158,92 @@ describe("formatForAgent", () => {
     expect(text).toContain("#3 c-tool");
     expect(text).toContain("#1 a-tool");
     expect(text).toContain("#2 b-tool");
+  });
+});
+
+// ─── createToolBrief / formatToolBrief ───────────────────────────────────────
+
+describe("createToolBrief", () => {
+  it("ranks tools by task/tag matches and includes price details", () => {
+    const result = makeResult({
+      accessible: [
+        makeTool({
+          toolId: 2,
+          manifest: {
+            name: "token-info",
+            description: "Read ERC-20 token metadata and holder stats.",
+            endpoint: "https://agentic.clawbots.org/api/token-info",
+            pricing: { x402: { usdc: "0.05", payTo: "0xabc", network: "base" } },
+            tags: ["token", "erc20", "base"],
+          },
+        }),
+        makeTool({ toolId: 1 }),
+      ],
+    });
+
+    const brief = createToolBrief(result, {
+      task: "profile wallet history on base",
+      preferredTags: ["wallet", "onchain"],
+      limit: 2,
+    });
+
+    expect(brief.candidates[0]?.tool.toolId).toBe(1);
+    expect(brief.candidates[0]?.matchedTerms).toEqual(["wallet", "history", "base", "onchain"]);
+    expect(brief.candidates[0]?.estimatedPriceUsdc).toBe(0.1);
+    expect(brief.candidates[1]?.tool.toolId).toBe(2);
+  });
+
+  it("filters by required tags and max price with skip reasons", () => {
+    const expensive = makeTool({
+      toolId: 3,
+      manifest: {
+        name: "wallet-expensive",
+        description: "Expensive wallet profiler.",
+        endpoint: "https://agentic.clawbots.org/api/wallet-expensive",
+        pricing: { x402: { usdc: "2.50", payTo: "0xabc", network: "base" } },
+        tags: ["wallet"],
+      },
+    });
+    const result = makeResult({
+      accessible: [makeTool(), expensive, makeTool({ toolId: 4, manifest: null })],
+    });
+
+    const brief = createToolBrief(result, {
+      requiredTags: ["wallet"],
+      maxPriceUsdc: 0.5,
+    });
+
+    expect(brief.candidates).toHaveLength(1);
+    expect(brief.candidates[0]?.tool.toolId).toBe(1);
+    expect(brief.skipped).toContain("#3 wallet-expensive: price 2.5 USDC exceeds cap 0.5");
+    expect(brief.skipped).toContain("#4 tool-4: missing required tags wallet");
+  });
+
+  it("formats a task brief for prompt injection", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }), {
+      task: "read wallet history",
+      preferredTags: ["wallet"],
+    });
+
+    const text = formatToolBrief(brief);
+    expect(text).toContain("ERC-8257 tool brief for 0xef2c...1c75 on base");
+    expect(text).toContain("task: read wallet history");
+    expect(text).toContain("#1 wallet-profiler");
+    expect(text).toContain("matched: read, wallet, history");
+    expect(text).toContain("price_usdc: 0.1");
+  });
+
+  it("emits warnings for incomplete manifests instead of hiding risk", () => {
+    const result = makeResult({
+      accessible: [makeTool({ accessGranted: null, manifest: null })],
+    });
+
+    const brief = createToolBrief(result);
+    expect(brief.candidates[0]?.warnings).toEqual([
+      "manifest_missing",
+      "endpoint_missing",
+      "price_unknown",
+      "access_unchecked_or_unknown",
+    ]);
   });
 });

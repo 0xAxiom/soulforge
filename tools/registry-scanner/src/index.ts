@@ -59,6 +59,36 @@ export interface ScanOptions {
   readonly batchSize?: number;
 }
 
+export interface ToolBriefOptions {
+  /** Plain-language task the agent wants to accomplish. Used for deterministic keyword/tag matching. */
+  readonly task?: string;
+  /** Tags that must be present on a manifest when supplied. */
+  readonly requiredTags?: readonly string[];
+  /** Tags that boost ranking when present. */
+  readonly preferredTags?: readonly string[];
+  /** Maximum x402 price, in USDC, the agent is allowed to consider. */
+  readonly maxPriceUsdc?: number;
+  /** Maximum tools to include in the brief. Default: 5 */
+  readonly limit?: number;
+}
+
+export interface ToolBriefCandidate {
+  readonly tool: ScannedTool;
+  readonly score: number;
+  readonly matchedTerms: readonly string[];
+  readonly warnings: readonly string[];
+  readonly estimatedPriceUsdc: number | null;
+}
+
+export interface ToolBrief {
+  readonly agentAddress: string;
+  readonly network: Network;
+  readonly task: string | null;
+  readonly candidates: readonly ToolBriefCandidate[];
+  readonly skipped: readonly string[];
+  readonly generatedAt: string;
+}
+
 export interface ScannedTool {
   /** Onchain tool ID (1-indexed, assigned by registry at registration). */
   readonly toolId: number;
@@ -156,7 +186,7 @@ export async function scanAccessibleTools(
               }
             } catch (err) {
               errors.push(
-                `Tool #${tool.toolId}: access check failed — ${String(err)}`,
+                `Tool #${String(tool.toolId)}: access check failed — ${String(err)}`,
               );
               // On RPC error: include the tool (fail-open for discovery)
               accessGranted = null;
@@ -176,7 +206,7 @@ export async function scanAccessibleTools(
             manifest = await fetchManifest(tool.metadataURI);
           } catch (err) {
             errors.push(
-              `Tool #${tool.toolId}: manifest fetch failed — ${String(err)}`,
+              `Tool #${String(tool.toolId)}: manifest fetch failed — ${String(err)}`,
             );
           }
         }
@@ -236,7 +266,7 @@ export function formatForAgent(result: ScanResult): string {
   const addr = truncateAddress(result.agentAddress);
   const lines: string[] = [
     `ERC-8257 tools available to ${addr} on ${result.network}`,
-    `(${result.accessible.length} accessible · ${result.inaccessibleCount} gated · ${result.registryToolCount} registered)`,
+    `(${String(result.accessible.length)} accessible · ${String(result.inaccessibleCount)} gated · ${String(result.registryToolCount)} registered)`,
     "",
   ];
 
@@ -245,10 +275,10 @@ export function formatForAgent(result: ScanResult): string {
   }
 
   for (const tool of result.accessible) {
-    const name = tool.manifest?.name ?? `tool-${tool.toolId}`;
+    const name = tool.manifest?.name ?? `tool-${String(tool.toolId)}`;
     const desc = tool.manifest?.description ?? "(no description — fetch manifest for details)";
 
-    lines.push(`#${tool.toolId} ${name} — ${desc}`);
+    lines.push(`#${String(tool.toolId)} ${name} — ${desc}`);
 
     if (tool.manifest?.endpoint) {
       lines.push(`    endpoint: ${tool.manifest.endpoint}`);
@@ -276,13 +306,152 @@ export function formatForAgent(result: ScanResult): string {
   }
 
   if (result.errors.length > 0) {
-    lines.push(`Scan warnings (${result.errors.length}):`);
+    lines.push(`Scan warnings (${String(result.errors.length)}):`);
     const shown = result.errors.slice(0, 5);
     for (const err of shown) {
       lines.push(`  • ${err}`);
     }
     if (result.errors.length > 5) {
-      lines.push(`  • ... and ${result.errors.length - 5} more`);
+      lines.push(`  • ... and ${String(result.errors.length - 5)} more`);
+    }
+  }
+
+  return lines.join("\n").trimEnd();
+}
+
+// ─── Task-focused tool brief ─────────────────────────────────────────────────
+
+/**
+ * Rank accessible tools for a specific task and return an agent-digestible brief.
+ *
+ * This is intentionally deterministic and side-effect free: callers can scan once,
+ * then build several task-specific briefs from the same onchain registry snapshot.
+ */
+export function createToolBrief(
+  result: ScanResult,
+  options: ToolBriefOptions = {},
+): ToolBrief {
+  const taskTerms = tokenize(options.task ?? "");
+  const requiredTags = normalizeList(options.requiredTags ?? []);
+  const preferredTags = normalizeList(options.preferredTags ?? []);
+  const limit = options.limit ?? 5;
+  const skipped: string[] = [];
+
+  const candidates: ToolBriefCandidate[] = [];
+
+  for (const tool of result.accessible) {
+    const manifest = tool.manifest;
+    const name = manifest?.name ?? `tool-${String(tool.toolId)}`;
+    const tags = normalizeList(manifest?.tags ?? []);
+    const textTerms = new Set([
+      ...tokenize(name),
+      ...tokenize(manifest?.description ?? ""),
+      ...tags,
+      ...tokenize(manifest?.category ?? ""),
+    ]);
+
+    const missingRequired = requiredTags.filter((tag) => !tags.includes(tag));
+    if (missingRequired.length > 0) {
+      skipped.push(
+        `#${String(tool.toolId)} ${name}: missing required tags ${missingRequired.join(", ")}`,
+      );
+      continue;
+    }
+
+    const estimatedPriceUsdc = getX402PriceUsdc(manifest);
+    if (
+      options.maxPriceUsdc != null &&
+      estimatedPriceUsdc != null &&
+      estimatedPriceUsdc > options.maxPriceUsdc
+    ) {
+      skipped.push(
+        `#${String(tool.toolId)} ${name}: price ${String(estimatedPriceUsdc)} USDC exceeds cap ${String(options.maxPriceUsdc)}`,
+      );
+      continue;
+    }
+
+    const matchedTerms = unique([
+      ...taskTerms.filter((term) => textTerms.has(term)),
+      ...preferredTags.filter((tag) => tags.includes(tag)),
+    ]);
+
+    const warnings: string[] = [];
+    if (manifest == null) warnings.push("manifest_missing");
+    if (manifest?.endpoint == null) warnings.push("endpoint_missing");
+    if (estimatedPriceUsdc == null) warnings.push("price_unknown");
+    if (tool.accessGranted == null) warnings.push("access_unchecked_or_unknown");
+
+    const score =
+      matchedTerms.length * 4 +
+      requiredTags.length * 3 +
+      (manifest?.endpoint != null ? 2 : 0) +
+      (estimatedPriceUsdc != null ? 1 : 0) -
+      warnings.length;
+
+    candidates.push({
+      tool,
+      score,
+      matchedTerms,
+      warnings,
+      estimatedPriceUsdc,
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.tool.toolId - b.tool.toolId;
+  });
+
+  return {
+    agentAddress: result.agentAddress,
+    network: result.network,
+    task: options.task ?? null,
+    candidates: candidates.slice(0, Math.max(0, limit)),
+    skipped,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+/** Render a task-focused ToolBrief as a compact prompt block. */
+export function formatToolBrief(brief: ToolBrief): string {
+  const addr = truncateAddress(brief.agentAddress);
+  const lines: string[] = [
+    `ERC-8257 tool brief for ${addr} on ${brief.network}`,
+    brief.task != null ? `task: ${brief.task}` : "task: (not provided)",
+    `candidates: ${String(brief.candidates.length)}`,
+    "",
+  ];
+
+  if (brief.candidates.length === 0) {
+    lines.push("No matching accessible tools found.");
+  }
+
+  for (const candidate of brief.candidates) {
+    const { tool } = candidate;
+    const manifest = tool.manifest;
+    const name = manifest?.name ?? `tool-${String(tool.toolId)}`;
+    lines.push(`#${String(tool.toolId)} ${name} (score ${String(candidate.score)})`);
+    if (manifest?.description != null) lines.push(`    does: ${manifest.description}`);
+    if (manifest?.endpoint != null) lines.push(`    endpoint: ${manifest.endpoint}`);
+    if (candidate.estimatedPriceUsdc != null) {
+      lines.push(`    price_usdc: ${String(candidate.estimatedPriceUsdc)}`);
+    }
+    if (candidate.matchedTerms.length > 0) {
+      lines.push(`    matched: ${candidate.matchedTerms.join(", ")}`);
+    }
+    if (candidate.warnings.length > 0) {
+      lines.push(`    warnings: ${candidate.warnings.join(", ")}`);
+    }
+    lines.push("");
+  }
+
+  if (brief.skipped.length > 0) {
+    lines.push(`Skipped (${String(brief.skipped.length)}):`);
+    for (const reason of brief.skipped.slice(0, 5)) {
+      lines.push(`  • ${reason}`);
+    }
+    if (brief.skipped.length > 5) {
+      lines.push(`  • ... and ${String(brief.skipped.length - 5)} more`);
     }
   }
 
@@ -320,4 +489,29 @@ export function summarizeScan(result: ScanResult): {
 function truncateAddress(addr: string): string {
   if (addr.length <= 12) return addr;
   return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+}
+
+function tokenize(input: string): string[] {
+  return unique(
+    input
+      .toLowerCase()
+      .split(/[^a-z0-9]+/u)
+      .map((term) => term.trim())
+      .filter((term) => term.length >= 3),
+  );
+}
+
+function normalizeList(values: readonly string[]): string[] {
+  return unique(values.map((value) => value.toLowerCase().trim()).filter(Boolean));
+}
+
+function unique(values: readonly string[]): string[] {
+  return Array.from(new Set(values));
+}
+
+function getX402PriceUsdc(manifest: ToolManifest | null | undefined): number | null {
+  const pricing = manifest?.pricing;
+  if (pricing == null || Array.isArray(pricing) || pricing.x402 == null) return null;
+  const parsed = Number.parseFloat(pricing.x402.usdc);
+  return Number.isFinite(parsed) ? parsed : null;
 }
