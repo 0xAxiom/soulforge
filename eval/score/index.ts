@@ -7,6 +7,7 @@ import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
 import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } from "./planning-trace.js";
 import { scoreLoopStopTrace as _scoreLoopStopTrace, type LoopStopTraceEvent } from "./loop-stop.js";
+import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTraceEvent } from "./state-write-coverage.js";
 
 export { scoreToolCallAccuracy, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -24,6 +25,8 @@ export { scorePlanningTrace } from "./planning-trace.js";
 export type { PlanningTraceEvent, PlanningTraceIssue, PlanningTraceIssueCode, PlanningTraceOptions, PlanningTraceReport } from "./planning-trace.js";
 export { scoreLoopStopTrace } from "./loop-stop.js";
 export type { LoopStopIssue, LoopStopIssueCode, LoopStopOptions, LoopStopReport, LoopStopSignal, LoopStopTraceEvent } from "./loop-stop.js";
+export { extractRequiredStateKeys, scoreStateWriteCoverage } from "./state-write-coverage.js";
+export type { StateWriteCoverageIssue, StateWriteCoverageIssueCode, StateWriteCoverageOptions, StateWriteCoverageReport, StateWriteTraceEvent } from "./state-write-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -84,6 +87,8 @@ function scoreCriterion(
       return scorePlanningTraceAsCriterion(criterion, output);
     case "loop_stop":
       return scoreLoopStopAsCriterion(criterion);
+    case "state_write_coverage":
+      return scoreStateWriteCoverageAsCriterion(soul, criterion);
   }
 }
 
@@ -254,6 +259,21 @@ function scoreLoopStopAsCriterion(criterion: GoldenCriterion): ScoreDetail {
   };
 }
 
+function scoreStateWriteCoverageAsCriterion(soul: SoulMetadata, criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeStateWriteCriterionTrace(criterion.trace_events);
+  const report = criterion.state_keys_required === undefined
+    ? _scoreStateWriteCoverage(soul, trace, { minScore })
+    : _scoreStateWriteCoverage(soul, trace, { requiredKeys: criterion.state_keys_required, minScore });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `state_write_coverage: ${report.score.toFixed(2)} missing=[${report.missing_keys.join(",")}] unknown=[${report.unknown_keys.join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -262,4 +282,9 @@ function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string
 function normalizeLoopStopCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly LoopStopTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly LoopStopTraceEvent[];
+}
+
+function normalizeStateWriteCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly StateWriteTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly StateWriteTraceEvent[];
 }

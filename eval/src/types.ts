@@ -13,7 +13,8 @@ export type ScorerKind =
   | "typed_assertion"
   | "refusal_boundary"
   | "planning_trace"
-  | "loop_stop";
+  | "loop_stop"
+  | "state_write_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -35,6 +36,8 @@ export interface GoldenCriterion {
   readonly final_output?: string;
   /** For loop_stop: declared soul loop_stop predicates to verify against trace_events. */
   readonly loop_stop_predicates?: readonly string[];
+  /** For state_write_coverage: required state keys when not deriving them from the soul. */
+  readonly state_keys_required?: readonly string[];
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

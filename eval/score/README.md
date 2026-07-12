@@ -8,6 +8,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
+| State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
@@ -100,6 +101,51 @@ npx tsx eval/examples/loop-stop.ts
 ## Tests
 ```bash
 npx vitest run eval/score/loop-stop.test.ts
+```
+
+---
+
+# eval/score/state-write-coverage
+
+Deterministic state-write coverage scorer for soul `state_schema` contracts.
+
+Inspired by `research/2026-05-28-haystack.md`, this scorer turns typed state declarations into executable eval checks. It parses `state_schema` and `state_keys_written` from soul frontmatter (or accepts `state_keys_required` in a golden), scans trace events for `state_write`, `memory_put`, and checkpoint write records, and fails closed on missing or undeclared writes.
+
+## Usage
+```typescript
+import { scoreStateWriteCoverage } from "./state-write-coverage.js";
+
+const report = scoreStateWriteCoverage(soul, [
+  { type: "state_write", state_key: "research_findings" },
+  { type: "checkpoint_write", writes: [{ key: "draft" }] }
+]);
+
+console.log(report.passed);
+console.log(report.missing_keys);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "writes declared state",
+  "scorer": "state_write_coverage",
+  "min_score": 1,
+  "state_keys_required": ["research_findings", "draft"],
+  "trace_events": [
+    { "type": "state_write", "state_key": "research_findings" },
+    { "type": "checkpoint_write", "writes": [{ "key": "draft" }] }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/state-write-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/state-write-coverage.test.ts
 ```
 
 ---

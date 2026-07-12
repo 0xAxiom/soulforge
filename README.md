@@ -118,7 +118,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | --- | --- | --- |
 | `souls/` | Schema, examples, validate CLI | `npm run validate-souls` |
 | `memory/` | Local-first memory contracts: Map KV, explicit self-edit receipts, SQLite long-term, composite recall scoring, procedural memory document parsing, reflection, session resume, typed state-schema validation, telemetry | `npm run test -- memory` |
-| `eval/` | JSONL traces, goldens, scoring, diff, cache, deterministic scorers, typed assertion metrics, artifact-contract checks, refusal-boundary checks, planning-trace and loop-stop checks, tool-call trace extraction, and ShareGPT trajectory export | `npm run eval -- run --soul souls/examples/starter-soul.md` |
+| `eval/` | JSONL traces, goldens, scoring, diff, cache, deterministic scorers, typed assertion metrics, artifact-contract checks, refusal-boundary checks, planning-trace, loop-stop, state-write coverage checks, tool-call trace extraction, and ShareGPT trajectory export | `npm run eval -- run --soul souls/examples/starter-soul.md` |
 | `observability/` | JSONL sink, cost ledger, cost attribution, budget guard, burn-rate forecast, latency histogram/dashboard, error grouping | `npm run test -- observability` |
 | `tools/bankr/` | Dry-run-first Bankr adapter with receipts, guardrails, and read-only mindshare target ranking | `npm run test -- tools/bankr` |
 | `tools/workflow-checkpointer/` | Persistent JSONL step checkpoints for deterministic pipelines — write, resume, validate sequence, and skip already-completed pending writes | `npx tsx tools/workflow-checkpointer/examples/demo.ts` |
