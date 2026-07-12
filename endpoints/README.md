@@ -205,6 +205,7 @@ Do not create a route that calls tools before validation. Do not bury payment ch
 | `examples/url-inspector/` | x402-paid metadata endpoint | `npm --prefix endpoints/examples/url-inspector run build` |
 | `examples/url-inspector-with-memory/` | local endpoint logic with memory and reflection | `npm run test -- endpoints/examples/url-inspector-with-memory` |
 | `examples/a2a-wallet-analyst/` | A2A agent card + JSON-RPC task endpoint + wallet profiler | `npm --prefix endpoints/examples/a2a-wallet-analyst run build` |
+| `examples/soulforge-mcp-server/` | MCP stdio server for soul, memory, eval, observability, guardrail tools, and tool primitive discovery resources | `npm run test -- soulforge-mcp-server` |
 | `examples/webhook-receiver.ts` | Signed webhook verification + event dispatch boundary | `npx tsx endpoints/examples/webhook-receiver.ts` |
 
 ## Verify
