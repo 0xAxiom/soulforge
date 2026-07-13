@@ -17,6 +17,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
+| Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 
 ## Event contract
 
@@ -115,6 +116,27 @@ npx tsx observability/examples/burn-rate.ts
 ```
 
 Failure behavior: invalid windows throw synchronously; malformed event timestamps are excluded from the rolling forecast but still count toward total spend so bad clocks do not hide budget usage.
+
+## Receipt completeness
+
+Use `auditReceiptCompleteness` when an economic action must be paired with a replayable receipt. It treats cost events, events with `usdc_amount`, and configured economic tool calls as actions, then checks for a matching `kind: "receipt"` event with `receipt_id`, `idempotency_key`, and `network` attributes.
+
+```ts
+import { auditReceiptCompleteness, formatReceiptCompleteness } from "./src/index.js";
+
+const report = auditReceiptCompleteness(events, {
+  economicTools: ["bankr", "tool-registry"]
+});
+console.log(formatReceiptCompleteness(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/receipt-completeness.ts
+```
+
+Failure behavior: invalid thresholds throw synchronously; malformed receipt fields are reported as structured issues while still separately measuring whether each action had any matching receipt.
 
 ## Span hierarchy
 
