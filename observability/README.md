@@ -12,6 +12,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Latency | `src/latency.ts` | Records latency events and computes percentiles. |
 | Latency dashboard | `src/latency-dashboard.ts` | Groups latency by tool, soul, session, trace, or event name with p50/p95/p99, failures, and SLO violations. |
 | Errors | `src/errors.ts` | Groups failures by tool, soul version, upstream, and class. |
+| Error dashboard | `src/error-dashboard.ts` | Computes failure rates by tool, soul, session, trace, or event name with top error classes. |
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
@@ -75,7 +76,6 @@ Failure behavior: invalid limits throw synchronously; malformed `usdc_amount` va
 ## Latency dashboard
 
 Use `buildLatencyDashboard` when raw latency percentiles are not enough and you need the slowest tools, sessions, souls, or traces with an explicit service-level objective:
-
 ```ts
 import { buildLatencyDashboard, formatLatencyDashboard } from "./src/index.js";
 
@@ -94,6 +94,28 @@ npx tsx observability/examples/latency-dashboard.ts
 ```
 
 Failure behavior: invalid limits or negative SLO thresholds throw synchronously; malformed latency events are skipped so one bad upstream event does not break reporting.
+
+## Error dashboard
+
+Use `buildErrorDashboard` when error grouping is not enough and you need failure-rate denominators by tool, soul, session, trace, or event name:
+
+```ts
+import { buildErrorDashboard, formatErrorDashboard } from "./src/index.js";
+
+const report = buildErrorDashboard(events, {
+  dimension: "tool",
+  limit: 5
+});
+console.log(formatErrorDashboard(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/error-dashboard.ts
+```
+
+Failure behavior: invalid limits throw synchronously; `kind: "error"` events without an error payload are counted as `unknown_error`, and non-error events with `ok: false` are counted as `failed_event` so silent failures still affect the rate.
 
 ## Budget burn rate
 

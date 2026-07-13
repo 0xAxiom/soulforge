@@ -35,6 +35,14 @@ export type {
 } from "./latency-dashboard.js";
 export { ErrorRecorder, groupErrors } from "./errors.js";
 export type { ErrorGroup, ErrorInput } from "./errors.js";
+export { buildErrorDashboard, formatErrorDashboard } from "./error-dashboard.js";
+export type {
+  ErrorClassCount,
+  ErrorDashboardBucket,
+  ErrorDashboardDimension,
+  ErrorDashboardOptions,
+  ErrorDashboardReport
+} from "./error-dashboard.js";
 export { buildReport, formatReport } from "./report.js";
 export type { EventCounts, LatencyStats, SessionReport } from "./report.js";
 export { BudgetError, BudgetGuard, computeBudgetStatus, loadBudgetStatus } from "./budget.js";
