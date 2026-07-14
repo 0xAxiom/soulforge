@@ -8,6 +8,7 @@ import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundar
 import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } from "./planning-trace.js";
 import { scoreLoopStopTrace as _scoreLoopStopTrace, type LoopStopTraceEvent } from "./loop-stop.js";
 import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTraceEvent } from "./state-write-coverage.js";
+import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 
 export { scoreToolCallAccuracy, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -27,6 +28,8 @@ export { scoreLoopStopTrace } from "./loop-stop.js";
 export type { LoopStopIssue, LoopStopIssueCode, LoopStopOptions, LoopStopReport, LoopStopSignal, LoopStopTraceEvent } from "./loop-stop.js";
 export { extractRequiredStateKeys, scoreStateWriteCoverage } from "./state-write-coverage.js";
 export type { StateWriteCoverageIssue, StateWriteCoverageIssueCode, StateWriteCoverageOptions, StateWriteCoverageReport, StateWriteTraceEvent } from "./state-write-coverage.js";
+export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.js";
+export type { ActionFormat, ActionFormatIssue, ActionFormatIssueCode, ActionFormatOptions, ActionFormatReport } from "./action-format.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -89,6 +92,8 @@ function scoreCriterion(
       return scoreLoopStopAsCriterion(criterion);
     case "state_write_coverage":
       return scoreStateWriteCoverageAsCriterion(soul, criterion);
+    case "action_format":
+      return scoreActionFormatAsCriterion(soul, criterion, output);
   }
 }
 
@@ -271,6 +276,19 @@ function scoreStateWriteCoverageAsCriterion(soul: SoulMetadata, criterion: Golde
     passed: report.passed,
     score: report.score,
     reason: `state_write_coverage: ${report.score.toFixed(2)} missing=[${report.missing_keys.join(",")}] unknown=[${report.unknown_keys.join(",")}]`
+  };
+}
+
+function scoreActionFormatAsCriterion(soul: SoulMetadata, criterion: GoldenCriterion, output: string): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const report = _scoreActionFormat(soul, output, { minScore });
+  const failed = report.issues.map((issue) => issue.code);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `action_format: ${report.detected_format} expected=${report.expected_format ?? "none"} issues=[${failed.join(",")}]`
   };
 }
 

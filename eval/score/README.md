@@ -9,6 +9,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
+| Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
 | Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
@@ -146,6 +147,43 @@ npx tsx eval/examples/state-write-coverage.ts
 ## Tests
 ```bash
 npx vitest run eval/score/state-write-coverage.test.ts
+```
+
+---
+
+# eval/score/action-format
+
+Deterministic action-format scorer for soul `action_format` contracts.
+
+Inspired by `research/2026-05-20-smolagents.md`, this scorer turns the difference between code actions, JSON tool calls, and prose responses into an executable eval check. It parses `action_format: code | json | text` from soul frontmatter unless an explicit expected format is supplied.
+
+## Usage
+```typescript
+import { scoreActionFormat } from "./action-format.js";
+
+const report = scoreActionFormat(soul, agentOutput);
+console.log(report.passed);
+console.log(report.detected_format);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "emits declared action shape",
+  "scorer": "action_format",
+  "min_score": 1
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/action-format.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/action-format.test.ts
 ```
 
 ---

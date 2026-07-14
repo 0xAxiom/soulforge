@@ -14,7 +14,8 @@ export type ScorerKind =
   | "refusal_boundary"
   | "planning_trace"
   | "loop_stop"
-  | "state_write_coverage";
+  | "state_write_coverage"
+  | "action_format";
 
 export interface GoldenCriterion {
   readonly name: string;
