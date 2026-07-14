@@ -56,3 +56,10 @@ export type {
   ReceiptCompletenessOptions,
   ReceiptCompletenessReport
 } from "./receipt-completeness.js";
+export { buildTraceTimeline, formatTraceTimeline } from "./trace-timeline.js";
+export type {
+  TraceTimeline,
+  TraceTimelineEvent,
+  TraceTimelineOptions,
+  TraceTimelineReport
+} from "./trace-timeline.js";

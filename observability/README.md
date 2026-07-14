@@ -16,6 +16,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
+| Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
@@ -159,6 +160,25 @@ npx tsx observability/examples/receipt-completeness.ts
 ```
 
 Failure behavior: invalid thresholds throw synchronously; malformed receipt fields are reported as structured issues while still separately measuring whether each action had any matching receipt.
+
+## Trace timeline
+
+Use `buildTraceTimeline` when a JSONL file answers "what happened" but not "in what order". It sorts events per trace, computes inter-event gaps, accumulates duration/cost/failure totals, and warns when a child turn points at a missing parent turn.
+
+```ts
+import { buildTraceTimeline, formatTraceTimeline } from "./src/index.js";
+
+const report = buildTraceTimeline(events, { traceId: "trace-a" });
+console.log(formatTraceTimeline(report, "trace-a"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/trace-timeline.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed timestamps are sorted after valid timestamps and omitted from gap calculation so one bad clock does not hide the rest of the run.
 
 ## Span hierarchy
 
