@@ -105,3 +105,20 @@ export type {
   VerifyApiKeyRequestInput,
   VerifyApiKeyRequestResult,
 } from "./api-key.js";
+
+export {
+  McpHttpAuthErrorCodeSchema,
+  McpHttpAuthReceiptSchema,
+  McpProtectedResourceMetadataSchema,
+  buildMcpProtectedResourceMetadata,
+  mcpBearerChallenge,
+  verifyMcpHttpAuth,
+} from "./mcp-http-auth.js";
+export type {
+  BuildMcpProtectedResourceMetadataInput,
+  McpHttpAuthErrorCode,
+  McpHttpAuthReceipt,
+  McpProtectedResourceMetadata,
+  VerifyMcpHttpAuthInput,
+  VerifyMcpHttpAuthResult,
+} from "./mcp-http-auth.js";
