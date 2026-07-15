@@ -170,7 +170,7 @@ function scorePersonaFidelityAsCriterion(
     scorer: criterion.scorer,
     passed: report.passed,
     score: report.overall_score,
-    reason: `persona_fidelity: ${report.overall_score.toFixed(2)} (voice ${report.voice_score.toFixed(2)}, values ${report.values_score.toFixed(2)}, refuses ${report.refuses_score.toFixed(2)})`
+    reason: `persona_fidelity: ${report.overall_score.toFixed(2)} (voice ${report.voice_score.toFixed(2)}, values ${report.values_score.toFixed(2)}, scope ${report.scope_score.toFixed(2)}, refuses ${report.refuses_score.toFixed(2)})`
   };
 }
 

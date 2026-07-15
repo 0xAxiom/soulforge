@@ -100,7 +100,7 @@ Beyond the golden-based scorers above, three standalone scorers evaluate specifi
 
 | Scorer | Import | Evaluates |
 | --- | --- | --- |
-| `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, and Refuses sections? |
+| `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, `scope`, and Refuses boundaries? |
 | `scoreToolCallAccuracy` | `./score/tool-call-accuracy.js` | Are all tool calls authorized and non-excessive? |
 | `scoreLoopStopTrace` | `./score/loop-stop.js` | Did a loop stop under declared `loop_stop` predicates without overrunning step budgets? |
 | `scoreStateWriteCoverage` | `./score/state-write-coverage.js` | Did trace writes cover all declared soul state keys without undeclared mutation? |

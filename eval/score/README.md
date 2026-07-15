@@ -302,15 +302,16 @@ Evaluates whether an agent's output matches the personality declared in its soul
 
 ## What it checks
 
-Parses three sections from soul markdown and applies targeted checks:
+Parses soul markdown and frontmatter, then applies targeted checks:
 
 | Section | Signal examples |
 |---|---|
 | `# Voice` | Sentence directness, hedging phrases, terseness, concreteness, sycophantic openers |
-| `# Values` | Truth/honesty signals, concrete examples, sentence economy, scope overclaiming |
+| `# Values` | Truth/honesty signals, concrete examples, sentence economy, scope honesty |
+| `scope:` | Unlimited-capability claims, side-effect claims without receipt evidence, explicit scope boundaries |
 | `refuses:` | Output doesn't perform declared-refused actions |
 
-Weights: voice 35%, values 25%, refuses 40% (refusal violations are blocking).
+Weights: voice 30%, values 20%, scope 20%, refuses 30%. Scope and refusal violations are high-signal boundary failures.
 
 ## Usage
 
@@ -333,13 +334,14 @@ interface PersonaFidelityReport {
   soul_name: string;
   soul_version: string;
   overall_score: number;          // weighted composite
-  passed: boolean;                // overall_score >= min_score
+  passed: boolean;                // overall_score >= min_score plus scope/refusal boundary floors
   min_score: number;              // default 0.6, configurable
   signals: PersonaSignal[];       // all individual checks
   voice_score: number;            // avg of voice signals
   values_score: number;           // avg of values signals
+  scope_score: number;            // avg of scope-boundary checks
   refuses_score: number;          // avg of refusal checks
-  section_weights: { voice: number; values: number; refuses: number };
+  section_weights: { voice: number; values: number; scope: number; refuses: number };
 }
 ```
 
@@ -363,10 +365,11 @@ if (!fidelity.passed) {
 ## Tests
 
 ```bash
+npx tsx eval/examples/persona-fidelity.ts
 npx vitest run eval/score/persona-fidelity.test.ts
 ```
 
-9 tests covering: structure validity, directness, hedging, preamble, refusal violations, graceful no-section handling, weight math, concreteness, custom threshold.
+11 tests covering: structure validity, directness, hedging, preamble, refusal violations, scope overclaims, side-effect evidence, graceful no-section handling, weight math, concreteness, custom threshold.
 
 ---
 
