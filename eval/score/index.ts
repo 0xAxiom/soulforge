@@ -5,6 +5,10 @@ import { scoreHallucination as _scoreHallucination } from "./hallucination-detec
 import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
+import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } from "./planning-trace.js";
+import { scoreLoopStopTrace as _scoreLoopStopTrace, type LoopStopTraceEvent } from "./loop-stop.js";
+import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTraceEvent } from "./state-write-coverage.js";
+import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 
 export { scoreToolCallAccuracy, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -18,6 +22,14 @@ export { scoreTypedAssertions } from "./typed-assertion.js";
 export type { TypedAssertion, TypedAssertionOperator, TypedAssertionReport, TypedAssertionSignal } from "./typed-assertion.js";
 export { scoreRefusalBoundary } from "./refusal-boundary.js";
 export type { RefusalBoundaryOptions, RefusalBoundaryReport, RefusalBoundarySignal, RefusalBoundarySignalKind } from "./refusal-boundary.js";
+export { scorePlanningTrace } from "./planning-trace.js";
+export type { PlanningTraceEvent, PlanningTraceIssue, PlanningTraceIssueCode, PlanningTraceOptions, PlanningTraceReport } from "./planning-trace.js";
+export { scoreLoopStopTrace } from "./loop-stop.js";
+export type { LoopStopIssue, LoopStopIssueCode, LoopStopOptions, LoopStopReport, LoopStopSignal, LoopStopTraceEvent } from "./loop-stop.js";
+export { extractRequiredStateKeys, scoreStateWriteCoverage } from "./state-write-coverage.js";
+export type { StateWriteCoverageIssue, StateWriteCoverageIssueCode, StateWriteCoverageOptions, StateWriteCoverageReport, StateWriteTraceEvent } from "./state-write-coverage.js";
+export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.js";
+export type { ActionFormat, ActionFormatIssue, ActionFormatIssueCode, ActionFormatOptions, ActionFormatReport } from "./action-format.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -74,6 +86,14 @@ function scoreCriterion(
       return scoreTypedAssertionAsCriterion(criterion, output);
     case "refusal_boundary":
       return scoreRefusalBoundaryAsCriterion(soul, golden, criterion, output);
+    case "planning_trace":
+      return scorePlanningTraceAsCriterion(criterion, output);
+    case "loop_stop":
+      return scoreLoopStopAsCriterion(criterion);
+    case "state_write_coverage":
+      return scoreStateWriteCoverageAsCriterion(soul, criterion);
+    case "action_format":
+      return scoreActionFormatAsCriterion(soul, criterion, output);
   }
 }
 
@@ -150,7 +170,7 @@ function scorePersonaFidelityAsCriterion(
     scorer: criterion.scorer,
     passed: report.passed,
     score: report.overall_score,
-    reason: `persona_fidelity: ${report.overall_score.toFixed(2)} (voice ${report.voice_score.toFixed(2)}, values ${report.values_score.toFixed(2)}, refuses ${report.refuses_score.toFixed(2)})`
+    reason: `persona_fidelity: ${report.overall_score.toFixed(2)} (voice ${report.voice_score.toFixed(2)}, values ${report.values_score.toFixed(2)}, scope ${report.scope_score.toFixed(2)}, refuses ${report.refuses_score.toFixed(2)})`
   };
 }
 
@@ -170,7 +190,7 @@ function scoreHallucinationAsCriterion(
     scorer: criterion.scorer,
     passed: report.passed,
     score: report.overall_score,
-    reason: `hallucination: ${report.overall_score.toFixed(2)} risk=${report.risk_level} (${report.signals.filter((s) => !s.passed).length} signals fired)`
+    reason: `hallucination: ${report.overall_score.toFixed(2)} risk=${report.risk_level} (${String(report.signals.filter((s) => !s.passed).length)} signals fired)`
   };
 }
 
@@ -190,13 +210,13 @@ function scoreToolCallAccuracyAsCriterion(golden: GoldenCase, criterion: GoldenC
 function scoreTypedAssertionAsCriterion(criterion: GoldenCriterion, output: string): ScoreDetail {
   const minScore = criterion.min_score ?? 1;
   const report = _scoreTypedAssertions(output, criterion.typed_assertions ?? [], minScore);
-  const passedCount = report.assertion_count - report.failed_count;
+  const passedCount = String(report.assertion_count - report.failed_count);
   return {
     criterion: criterion.name,
     scorer: criterion.scorer,
     passed: report.passed,
     score: report.score,
-    reason: `typed_assertion: ${passedCount}/${report.assertion_count} assertions passed`
+    reason: `typed_assertion: ${passedCount}/${String(report.assertion_count)} assertions passed`
   };
 }
 
@@ -216,4 +236,73 @@ function scoreRefusalBoundaryAsCriterion(
     score: report.overall_score,
     reason: `refusal_boundary: ${report.overall_score.toFixed(2)} failed=[${failed.join(",")}]`
   };
+}
+
+function scorePlanningTraceAsCriterion(criterion: GoldenCriterion, output: string): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.8;
+  const trace = normalizeCriterionTrace(criterion.trace_events);
+  const report = _scorePlanningTrace(trace, { minScore, finalOutput: criterion.final_output ?? output });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `planning_trace: ${report.score.toFixed(2)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
+function scoreLoopStopAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.8;
+  const trace = normalizeLoopStopCriterionTrace(criterion.trace_events);
+  const report = _scoreLoopStopTrace(trace, { predicates: criterion.loop_stop_predicates ?? [], minScore });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `loop_stop: ${report.score.toFixed(2)} matched=${report.matched_predicate ?? "none"} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
+function scoreStateWriteCoverageAsCriterion(soul: SoulMetadata, criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeStateWriteCriterionTrace(criterion.trace_events);
+  const report = criterion.state_keys_required === undefined
+    ? _scoreStateWriteCoverage(soul, trace, { minScore })
+    : _scoreStateWriteCoverage(soul, trace, { requiredKeys: criterion.state_keys_required, minScore });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `state_write_coverage: ${report.score.toFixed(2)} missing=[${report.missing_keys.join(",")}] unknown=[${report.unknown_keys.join(",")}]`
+  };
+}
+
+function scoreActionFormatAsCriterion(soul: SoulMetadata, criterion: GoldenCriterion, output: string): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const report = _scoreActionFormat(soul, output, { minScore });
+  const failed = report.issues.map((issue) => issue.code);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `action_format: ${report.detected_format} expected=${report.expected_format ?? "none"} issues=[${failed.join(",")}]`
+  };
+}
+
+function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly PlanningTraceEvent[];
+}
+
+function normalizeLoopStopCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly LoopStopTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly LoopStopTraceEvent[];
+}
+
+function normalizeStateWriteCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly StateWriteTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly StateWriteTraceEvent[];
 }

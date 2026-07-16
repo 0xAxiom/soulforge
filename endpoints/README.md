@@ -22,9 +22,13 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | A2A contracts | `src/a2a.ts` | A2A protocol types (AgentCard, Task, Part, Artifact, JSON-RPC) + `agentCardFromManifest()` builder. |
 | A2A handler boundary | `src/a2a-handler.ts` | Validates JSON-RPC `message/send`, runs a typed task handler, and returns JSON-RPC responses with observability-ready receipts. |
 | Webhook verifier | `src/webhook.ts` | HMAC signature verification, replay-window checks, typed event envelopes, and verification receipts for webhook endpoints. |
+| Webhook receiver boundary | `src/webhook-receiver.ts` | HTTP-shaped signed webhook dispatcher that verifies raw bodies before handler side effects. |
+| API-key verifier | `src/api-key.ts` | Fail-closed bearer/custom-header API-key verification with hashed credentials and observability-safe receipts. |
+| MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | x402 template | `templates/x402-endpoint.md` | Next.js + `x402-next` reference template for per-call USDC payment. |
 | API-key template | `templates/api-key-endpoint.md` | Bearer-token authenticated endpoint template; schema-first typed-function pattern. |
 | A2A template | `templates/a2a-endpoint.md` | Agent-to-Agent (A2A) compatible endpoint: Agent Card discovery, JSON-RPC task endpoint, manifest alignment. |
+| Webhook receiver template | `templates/webhook-receiver.md` | Signed callback endpoint pattern with raw-body verification, event dispatch, and safe receipts. |
 | URL inspector | `examples/url-inspector/` | Paid x402 endpoint example. |
 | URL inspector with memory | `examples/url-inspector-with-memory/` | Local memory-backed endpoint reference. |
 
@@ -37,9 +41,61 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | `api-key` | bearer token | key validation before side effects |
 | `webhook` | signed payload | signature verification before side effects |
 
+## API-Key Boundary Verification
+
+API-key routes should verify the presented key before any tool execution and should never log the plaintext key. `verifyApiKeyRequest()` supports Authorization bearer tokens by default, custom headers such as `x-api-key`, plaintext credentials for local demos, and SHA-256 credential hashes for production config. Successful verification returns a typed receipt safe for observability.
+
+```ts
+import { sha256ApiKey, verifyApiKeyRequest } from "./endpoints/src/index.js";
+
+const result = verifyApiKeyRequest({
+  headers: request.headers,
+  credentials: [{
+    keyId: "ops-key-1",
+    principalId: "agent:ops-caller",
+    sha256: sha256ApiKey(process.env.API_KEY ?? "")
+  }]
+});
+
+if (!result.ok) return Response.json({ error: result.code }, { status: 401 });
+// result.receipt is safe to persist; result.credential identifies the caller.
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/api-key.test.ts
+npx tsx endpoints/examples/api-key-verifier.ts
+```
+
+## MCP HTTP Auth Boundary
+
+The reference MCP server is stdio-first. If you adapt it to HTTP, put `verifyMcpHttpAuth()` in front of every MCP resource and tool handler. Choose `loopback-only` for local bridges or `bearer` for remote callers. Bearer failures return `401` with a `WWW-Authenticate` challenge; loopback violations return `403`. `buildMcpProtectedResourceMetadata()` emits the protected-resource document clients can discover at `/.well-known/oauth-protected-resource`.
+
+```ts
+import { verifyMcpHttpAuth } from "./endpoints/src/index.js";
+
+const auth = verifyMcpHttpAuth({
+  mode: "bearer",
+  headers: request.headers,
+  credentials: [{ keyId: "mcp", principalId: "agent:client", sha256: process.env.MCP_KEY_SHA256 ?? "" }]
+});
+
+if (!auth.ok) {
+  return Response.json({ error: auth.code }, { status: auth.status, headers: { "WWW-Authenticate": auth.wwwAuthenticate } });
+}
+// auth.receipt is safe to persist before dispatching the MCP handler.
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/mcp-http-auth.test.ts
+```
+
 ## Webhook Receiver Verification
 
 Webhook routes must verify signatures against the raw request body before parsing JSON or executing tools. `verifyWebhookRequest()` supports SoulForge-style timestamped signatures (`x-soulforge-signature: t=<unix>,v1=<hmac>`) and GitHub-style `x-hub-signature-256` senders. Successful verification returns a typed `WebhookEventEnvelope` plus a receipt that can be written to observability.
+
+For full callback routes, `handleWebhookReceiver()` wraps verification and event-type dispatch into an HTTP-shaped result. Unknown event types return `202` with `handled: false`; invalid signatures never run handlers; handler failures return `500` while keeping the verified receipt available for telemetry.
 
 ```ts
 import { verifyWebhookRequest } from "./endpoints/src/index.js";
@@ -59,6 +115,8 @@ Verify locally:
 
 ```bash
 npm run test -- endpoints/src/webhook.test.ts
+npm run test -- endpoints/src/webhook-receiver.test.ts
+npx tsx endpoints/examples/webhook-receiver.ts
 ```
 
 ## A2A Agent Card
@@ -172,6 +230,8 @@ Do not create a route that calls tools before validation. Do not bury payment ch
 | `examples/url-inspector/` | x402-paid metadata endpoint | `npm --prefix endpoints/examples/url-inspector run build` |
 | `examples/url-inspector-with-memory/` | local endpoint logic with memory and reflection | `npm run test -- endpoints/examples/url-inspector-with-memory` |
 | `examples/a2a-wallet-analyst/` | A2A agent card + JSON-RPC task endpoint + wallet profiler | `npm --prefix endpoints/examples/a2a-wallet-analyst run build` |
+| `examples/soulforge-mcp-server/` | MCP stdio server for soul, memory, eval, observability, guardrail tools, and tool primitive discovery resources | `npm run test -- soulforge-mcp-server` |
+| `examples/webhook-receiver.ts` | Signed webhook verification + event dispatch boundary | `npx tsx endpoints/examples/webhook-receiver.ts` |
 
 ## Verify
 

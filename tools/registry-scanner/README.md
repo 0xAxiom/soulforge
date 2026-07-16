@@ -9,6 +9,7 @@ Agent self-discovery for ERC-8257 tools. Given a wallet address, scans the Base 
 - Skips the predicate check for open tools (no predicate / ZERO_ADDRESS) — no wasted RPC calls
 - Optionally fetches tool manifests (name, description, endpoint, pricing, tags)
 - Returns a structured `ScanResult` + `formatForAgent()` for direct context injection
+- Builds task-focused `ToolBrief`s with deterministic tag/price ranking before invocation
 
 ## Usage
 
@@ -24,6 +25,15 @@ const result = await scanAccessibleTools("0xYourAgentAddress...", {
 
 // Inject into agent system prompt or turn context
 const toolBlock = formatForAgent(result);
+
+// Or build a smaller task-focused brief before selecting a paid tool
+import { createToolBrief, formatToolBrief } from "./tools/registry-scanner/src/index.js";
+const brief = createToolBrief(result, {
+  task: "profile a wallet's Base activity",
+  preferredTags: ["wallet", "onchain"],
+  maxPriceUsdc: 0.25,
+});
+console.log(formatToolBrief(brief));
 
 // Compact summary for observability
 import { summarizeScan } from "./tools/registry-scanner/src/index.js";
@@ -51,6 +61,9 @@ ERC-8257 tools available to 0xef2c...1c75 on base
 ## Run the demo
 
 ```sh
+# Static task-brief demo (no RPC)
+npx tsx tools/registry-scanner/examples/static-brief.ts
+
 # Full scan (live RPC, ~30s for 32 tools)
 npx tsx tools/registry-scanner/examples/demo.ts
 
@@ -74,6 +87,14 @@ Main entry point. Returns a `ScanResult` with:
 ### `formatForAgent(result): string`
 
 Renders a `ScanResult` as a compact text block for LLM context injection.
+
+### `createToolBrief(result, options?): ToolBrief`
+
+Ranks accessible tools for a concrete task using deterministic keyword/tag matches, required tags, preferred tags, and an optional `maxPriceUsdc` cap. Returns candidates with matched terms, estimated x402 price, and warnings such as `manifest_missing`, `endpoint_missing`, `price_unknown`, and `access_unchecked_or_unknown`.
+
+### `formatToolBrief(brief): string`
+
+Renders the task-focused `ToolBrief` as a compact prompt block for tool selection.
 
 ### `summarizeScan(result): object`
 

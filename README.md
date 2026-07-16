@@ -117,9 +117,9 @@ The implementation folders are peers. No primitive secretly owns the others.
 | Module | Status | Verification |
 | --- | --- | --- |
 | `souls/` | Schema, examples, validate CLI | `npm run validate-souls` |
-| `memory/` | Local-first memory contracts: Map KV, explicit self-edit receipts, SQLite long-term, composite recall scoring, reflection, session resume, typed state-schema validation, telemetry | `npm run test -- memory` |
-| `eval/` | JSONL traces, goldens, scoring, diff, cache, deterministic scorers, typed assertion metrics, artifact-contract checks, refusal-boundary checks, tool-call trace extraction, and ShareGPT trajectory export | `npm run eval -- run --soul souls/examples/starter-soul.md` |
-| `observability/` | JSONL sink, cost ledger, cost attribution, budget guard, burn-rate forecast, latency histogram/dashboard, error grouping | `npm run test -- observability` |
+| `memory/` | Local-first memory contracts: Map KV, explicit self-edit receipts, SQLite long-term, composite recall scoring, procedural memory document parsing, reflection, session resume, typed state-schema validation, telemetry | `npm run test -- memory` |
+| `eval/` | JSONL traces, goldens, scoring, diff, cache, deterministic scorers, persona scope-boundary checks, action-format checks, typed assertion metrics, artifact-contract checks, refusal-boundary checks, planning-trace, loop-stop, state-write coverage checks, tool-call trace extraction, and ShareGPT trajectory export | `npm run eval -- run --soul souls/examples/starter-soul.md` |
+| `observability/` | JSONL sink, cost ledger, cost attribution, budget guard, burn-rate forecast, receipt completeness audit, trace timeline, latency histogram/dashboard, error grouping/dashboard | `npm run test -- observability` |
 | `tools/bankr/` | Dry-run-first Bankr adapter with receipts, guardrails, and read-only mindshare target ranking | `npm run test -- tools/bankr` |
 | `tools/workflow-checkpointer/` | Persistent JSONL step checkpoints for deterministic pipelines — write, resume, validate sequence, and skip already-completed pending writes | `npx tsx tools/workflow-checkpointer/examples/demo.ts` |
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
@@ -127,6 +127,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/production-evaluator/` | In-production post-response evaluators: extract facts and quality signals from live turns | `npm run test -- tools/production-evaluator` |
 | `tools/event-routing-graph/` | Type-declared multi-soul routing graph with shared event schema registry validation | `npm run test -- event-routing-graph` |
 | `tools/tool-registry/` | ERC-8257 Agent Tool Registry — scan, lookup, validate, and plan on-chain tool registration (Base + Ethereum) | `npx tsx tools/tool-registry/examples/demo.ts` |
+| `tools/registry-scanner/` | ERC-8257 agent self-discovery with access checks, manifest fetches, and task-focused tool briefs with tag/price ranking | `npx tsx tools/registry-scanner/examples/static-brief.ts` |
 | `tools/normie-persona/` | Generates a typed `PersonaProfile` + ready-to-use `persona_prompt` from a soul file and optional NFT traits | `npx tsx tools/normie-persona/examples/demo.ts` |
 | `tools/wallet-profiler/` | Summarizes EVM account state and normalized transaction history into an agent-digestible wallet profile | `npx tsx tools/wallet-profiler/examples/demo.ts` |
 | `tools/handoff-router/` | Route-and-handoff triage primitive with entry guardrails and structured specialist briefings | `npx tsx tools/handoff-router/examples/demo.ts` |
@@ -134,7 +135,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/network-capability-filter/` | Network-scoped tool gating — canonical EVM network metadata and alias normalization for Base, Base Sepolia, and Robinhood Chain Testnet | `npx tsx tools/network-capability-filter/examples/bankr-filter.ts` |
 | `tools/provider-context/` | Read-only Provider context injection before model calls — time, channel, relationship data, and feature flags without tool side effects | `npx tsx tools/provider-context/examples/demo.ts` |
 | `generator/` | Optional scaffold accelerator and six structure examples | `npm run scaffold:smoke` |
-| `endpoints/` | Endpoint contracts, A2A contracts + handler boundary, webhook signature verifier, MCP soul discovery resource, x402 template, URL inspector examples | `npm run test -- endpoints` |
+| `endpoints/` | Endpoint contracts, A2A contracts + handler boundary, webhook verifier + receiver dispatcher, API-key verifier, MCP HTTP auth boundary, MCP soul/tool discovery resources, x402 template, URL inspector examples | `npm run test -- endpoints` |
 | `endpoints/examples/personal-ops/` | Full-lifecycle personal assistant: plan, discover, execute, evaluate, remember | `npm run test -- endpoints/examples/personal-ops` |
 
 Quality gates:

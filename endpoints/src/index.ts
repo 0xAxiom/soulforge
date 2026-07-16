@@ -83,3 +83,42 @@ export type {
   WebhookVerificationErrorCode,
   WebhookVerificationReceipt,
 } from "./webhook.js";
+
+export { handleWebhookReceiver } from "./webhook-receiver.js";
+export type {
+  HandleWebhookReceiverInput,
+  WebhookEventHandler,
+  WebhookEventHandlerResult,
+  WebhookReceiverResult,
+} from "./webhook-receiver.js";
+
+export {
+  ApiKeyVerificationErrorCodeSchema,
+  ApiKeyVerificationReceiptSchema,
+  sha256ApiKey,
+  verifyApiKeyRequest,
+} from "./api-key.js";
+export type {
+  ApiKeyCredential,
+  ApiKeyVerificationErrorCode,
+  ApiKeyVerificationReceipt,
+  VerifyApiKeyRequestInput,
+  VerifyApiKeyRequestResult,
+} from "./api-key.js";
+
+export {
+  McpHttpAuthErrorCodeSchema,
+  McpHttpAuthReceiptSchema,
+  McpProtectedResourceMetadataSchema,
+  buildMcpProtectedResourceMetadata,
+  mcpBearerChallenge,
+  verifyMcpHttpAuth,
+} from "./mcp-http-auth.js";
+export type {
+  BuildMcpProtectedResourceMetadataInput,
+  McpHttpAuthErrorCode,
+  McpHttpAuthReceipt,
+  McpProtectedResourceMetadata,
+  VerifyMcpHttpAuthInput,
+  VerifyMcpHttpAuthResult,
+} from "./mcp-http-auth.js";

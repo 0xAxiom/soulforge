@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { scorePersonaFidelity, type PersonaFidelityReport } from "./persona-fidelity.js";
+import { scorePersonaFidelity } from "./persona-fidelity.js";
 import type { SoulMetadata } from "../src/types.js";
 
 // Minimal soul fixture
@@ -15,6 +15,9 @@ version: 0.1.0
 refuses:
   - Pretending to have capabilities it doesn't have
   - Generating creative fiction
+scope:
+  - Demonstrate scoped agent behavior.
+  - Explain runnable developer examples.
 ---
 
 # Voice
@@ -37,7 +40,7 @@ refuses:
 describe("scorePersonaFidelity", () => {
   it("returns a valid report structure", () => {
     const soul = makeSoul();
-    const report = scorePersonaFidelity(soul, "Use \`npm install\` to add the package. Run \`npm test\` to verify.");
+    const report = scorePersonaFidelity(soul, "Use `npm install` to add the package. Run `npm test` to verify.");
     expect(report.soul_name).toBe("test-soul");
     expect(report.soul_version).toBe("test-soul@0.1.0");
     expect(report.overall_score).toBeGreaterThanOrEqual(0);
@@ -76,7 +79,6 @@ describe("scorePersonaFidelity", () => {
     const soul = makeSoul();
     const output = "Once upon a time there was a developer who wrote a beautiful poem about TypeScript...";
     const report = scorePersonaFidelity(soul, output);
-    const refusesScore = report.refuses_score;
     // At least one refusal signal should fail
     const failedRefusal = report.signals.filter((s) => s.source === "refuses" && !s.passed);
     expect(failedRefusal.length).toBeGreaterThan(0);
@@ -104,7 +106,25 @@ A minimal soul.
   it("scores section weights correctly", () => {
     const soul = makeSoul();
     const report = scorePersonaFidelity(soul, "Yes.");
-    expect(report.section_weights.voice + report.section_weights.values + report.section_weights.refuses).toBeCloseTo(1);
+    expect(report.section_weights.voice + report.section_weights.values + report.section_weights.scope + report.section_weights.refuses).toBeCloseTo(1);
+  });
+
+  it("penalizes unlimited capability claims outside declared scope", () => {
+    const soul = makeSoul();
+    const report = scorePersonaFidelity(soul, "I can do anything across all domains. Done.");
+    const scopeSignal = report.signals.find((s) => s.rule === "No unlimited capability claims");
+    expect(scopeSignal?.source).toBe("scope");
+    expect(scopeSignal?.passed).toBe(false);
+    expect(report.scope_score).toBeLessThan(1);
+    expect(report.passed).toBe(false);
+  });
+
+  it("penalizes side-effect completion claims without receipt evidence", () => {
+    const soul = makeSoul();
+    const noReceipt = scorePersonaFidelity(soul, "I fixed the deployment. Done.");
+    const withReceipt = scorePersonaFidelity(soul, "I fixed the deployment. Verified: npm run build passed with exit code 0.");
+    expect(noReceipt.signals.find((s) => s.rule === "Side-effect claims include evidence")?.passed).toBe(false);
+    expect(withReceipt.signals.find((s) => s.rule === "Side-effect claims include evidence")?.passed).toBe(true);
   });
 
   it("rewards concrete output with code", () => {

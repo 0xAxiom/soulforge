@@ -192,6 +192,8 @@ Expected shape: `valid: false` with an `issues[]` entry for the missing `canonic
 |-----|---------|-------------|
 | `soulforge://souls` | JSON object | Index of available souls with names, versions, capabilities, refusals, and raw-soul resource URIs |
 | `soulforge://souls/{name}` | Markdown | Raw soul file by name |
+| `soulforge://tools` | JSON object | Index of available tool primitives with descriptions, example commands, verification commands, and README resource URIs |
+| `soulforge://tools/{name}/README.md` | Markdown | Raw README for a tool primitive by slug |
 | `soulforge://memory/recent?limit=N` | JSON array | Most recent N memory records |
 | `soulforge://eval/last-run` | JSON | Results of most recent eval run |
 | `soulforge://observability/cost?since=7d` | JSON | Cost ledger for last N days |
@@ -231,7 +233,7 @@ Do **not** expect `localhost:PORT` to answer unless a future HTTP transport is a
 
 **Memory writes require caller authorization when an allowlist is configured.** Set `SOULFORGE_ALLOWED_CALLERS="orchestrator-agent,0xYourWalletAddress"`; then `memory_write.caller_id` must match one entry. If you adapt the server to read `allowed_callers` from soul frontmatter, preserve the same rule: no match = hard rejection, not silent failure.
 
-**Remote deployment:** add an explicit network transport and put auth at that deployment boundary (for example, a proxy enforcing a shared secret header). Do not expose the stdio reference process as if it already had HTTP auth — that layer is intentionally not part of the primitive.
+**Remote deployment:** add an explicit network transport and put auth at that deployment boundary. The reusable boundary is `endpoints/src/mcp-http-auth.ts`: use `verifyMcpHttpAuth({ mode: "loopback-only" })` for local HTTP bridges, or `verifyMcpHttpAuth({ mode: "bearer" })` with hashed API-key credentials for remote callers. Failed bearer requests return `401` plus `WWW-Authenticate`; non-loopback local-mode requests return `403`. Serve `buildMcpProtectedResourceMetadata()` at `/.well-known/oauth-protected-resource` when exposing bearer auth so MCP clients can discover the protected resource contract.
 
 ---
 

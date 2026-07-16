@@ -24,6 +24,7 @@ import { hallucinationCheck } from "./handlers/hallucination.js";
 import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
 import { networkFilter } from "./handlers/network-filter.js";
 import { socketValidate } from "./handlers/socket-validate.js";
+import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -303,6 +304,30 @@ server.resource(
   async (uri) => {
     const souls = soulIndex();
     return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ souls }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "tools-index",
+  "soulforge://tools",
+  async (uri) => {
+    const tools = toolIndex();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ tools }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "tool-readme",
+  "soulforge://tools/{name}/README.md",
+  async (uri) => {
+    const match = uri.pathname.match(/^\/tools\/([^/]+)\/README\.md$/);
+    const name = match?.[1] ?? "";
+    try {
+      const markdown = rawToolReadme(name);
+      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: markdown }] };
+    } catch (err) {
+      throw new Error(`Tool '${name}' README not found: ${(err as Error).message}`);
+    }
   }
 );
 

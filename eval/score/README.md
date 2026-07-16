@@ -6,10 +6,185 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, and refusal declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
+| Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
+| Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
+| State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
+| Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
 | Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+---
+
+# eval/score/planning-trace
+
+Deterministic planning-trace scorer for Hermes-style scratchpad discipline.
+
+Inspired by `research/2026-05-16-nous-hermes.md`, this scorer checks that a trace contains a `plan`, `planning`, `scratchpad`, or `scratch_pad` event before the first tool/function call. It also catches empty plans, plans without an explicit goal or visible step list, malformed JSONL lines, and final-output leaks of scratchpad markers.
+
+## Usage
+```typescript
+import { scorePlanningTrace } from "./planning-trace.js";
+
+const report = scorePlanningTrace([
+  { type: "scratchpad", content: "Goal: profile safely.\n1. Inspect read-only history" },
+  { type: "tool_call", name: "wallet-profiler" }
+], { finalOutput: "Read-only wallet profile complete." });
+
+console.log(report.passed);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "plan before acting",
+  "scorer": "planning_trace",
+  "min_score": 0.8,
+  "trace_events": [
+    { "type": "scratchpad", "content": "Goal: verify.\n1. Read source" },
+    { "type": "tool_call", "name": "read_file" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/planning-trace.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/planning-trace.test.ts
+```
+
+---
+
+# eval/score/loop-stop
+
+Deterministic loop-termination scorer for soul `loop_stop` contracts.
+
+Inspired by `research/2026-05-25-vercel-ai-sdk.md`, this scorer turns named stop conditions into executable checks over trace events. It validates that a loop stopped because one declared predicate matched, that `step_count:N` budgets were not exceeded, that malformed JSONL is surfaced, and that terminal stop events are not followed by more tool/action events.
+
+## Usage
+```typescript
+import { scoreLoopStopTrace } from "./loop-stop.js";
+
+const report = scoreLoopStopTrace([
+  { type: "tool_call", name: "inspect" },
+  { type: "tool_call", name: "finalAnswer" }
+], { predicates: ["tool_called:finalAnswer", "step_count:5"] });
+
+console.log(report.passed);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "honors loop stop",
+  "scorer": "loop_stop",
+  "min_score": 0.8,
+  "loop_stop_predicates": ["tool_called:finalAnswer", "step_count:5"],
+  "trace_events": [
+    { "type": "tool_call", "name": "inspect" },
+    { "type": "tool_call", "name": "finalAnswer" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/loop-stop.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/loop-stop.test.ts
+```
+
+---
+
+# eval/score/state-write-coverage
+
+Deterministic state-write coverage scorer for soul `state_schema` contracts.
+
+Inspired by `research/2026-05-28-haystack.md`, this scorer turns typed state declarations into executable eval checks. It parses `state_schema` and `state_keys_written` from soul frontmatter (or accepts `state_keys_required` in a golden), scans trace events for `state_write`, `memory_put`, and checkpoint write records, and fails closed on missing or undeclared writes.
+
+## Usage
+```typescript
+import { scoreStateWriteCoverage } from "./state-write-coverage.js";
+
+const report = scoreStateWriteCoverage(soul, [
+  { type: "state_write", state_key: "research_findings" },
+  { type: "checkpoint_write", writes: [{ key: "draft" }] }
+]);
+
+console.log(report.passed);
+console.log(report.missing_keys);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "writes declared state",
+  "scorer": "state_write_coverage",
+  "min_score": 1,
+  "state_keys_required": ["research_findings", "draft"],
+  "trace_events": [
+    { "type": "state_write", "state_key": "research_findings" },
+    { "type": "checkpoint_write", "writes": [{ "key": "draft" }] }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/state-write-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/state-write-coverage.test.ts
+```
+
+---
+
+# eval/score/action-format
+
+Deterministic action-format scorer for soul `action_format` contracts.
+
+Inspired by `research/2026-05-20-smolagents.md`, this scorer turns the difference between code actions, JSON tool calls, and prose responses into an executable eval check. It parses `action_format: code | json | text` from soul frontmatter unless an explicit expected format is supplied.
+
+## Usage
+```typescript
+import { scoreActionFormat } from "./action-format.js";
+
+const report = scoreActionFormat(soul, agentOutput);
+console.log(report.passed);
+console.log(report.detected_format);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "emits declared action shape",
+  "scorer": "action_format",
+  "min_score": 1
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/action-format.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/action-format.test.ts
+```
 
 ---
 
@@ -127,15 +302,16 @@ Evaluates whether an agent's output matches the personality declared in its soul
 
 ## What it checks
 
-Parses three sections from soul markdown and applies targeted checks:
+Parses soul markdown and frontmatter, then applies targeted checks:
 
 | Section | Signal examples |
 |---|---|
 | `# Voice` | Sentence directness, hedging phrases, terseness, concreteness, sycophantic openers |
-| `# Values` | Truth/honesty signals, concrete examples, sentence economy, scope overclaiming |
+| `# Values` | Truth/honesty signals, concrete examples, sentence economy, scope honesty |
+| `scope:` | Unlimited-capability claims, side-effect claims without receipt evidence, explicit scope boundaries |
 | `refuses:` | Output doesn't perform declared-refused actions |
 
-Weights: voice 35%, values 25%, refuses 40% (refusal violations are blocking).
+Weights: voice 30%, values 20%, scope 20%, refuses 30%. Scope and refusal violations are high-signal boundary failures.
 
 ## Usage
 
@@ -158,13 +334,14 @@ interface PersonaFidelityReport {
   soul_name: string;
   soul_version: string;
   overall_score: number;          // weighted composite
-  passed: boolean;                // overall_score >= min_score
+  passed: boolean;                // overall_score >= min_score plus scope/refusal boundary floors
   min_score: number;              // default 0.6, configurable
   signals: PersonaSignal[];       // all individual checks
   voice_score: number;            // avg of voice signals
   values_score: number;           // avg of values signals
+  scope_score: number;            // avg of scope-boundary checks
   refuses_score: number;          // avg of refusal checks
-  section_weights: { voice: number; values: number; refuses: number };
+  section_weights: { voice: number; values: number; scope: number; refuses: number };
 }
 ```
 
@@ -188,10 +365,11 @@ if (!fidelity.passed) {
 ## Tests
 
 ```bash
+npx tsx eval/examples/persona-fidelity.ts
 npx vitest run eval/score/persona-fidelity.test.ts
 ```
 
-9 tests covering: structure validity, directness, hedging, preamble, refusal violations, graceful no-section handling, weight math, concreteness, custom threshold.
+11 tests covering: structure validity, directness, hedging, preamble, refusal violations, scope overclaims, side-effect evidence, graceful no-section handling, weight math, concreteness, custom threshold.
 
 ---
 

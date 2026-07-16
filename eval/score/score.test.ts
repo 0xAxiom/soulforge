@@ -121,6 +121,31 @@ describe("scoreGolden", () => {
     expect(result.details[0]!.passed).toBe(false);
     expect(result.details[0]!.reason).toContain("send-usdc");
   });
+
+  it("scores planning_trace criterion via scoreGolden", () => {
+    const golden: GoldenCase = {
+      id: "g-plan",
+      input: "profile wallet",
+      expected_behavior: { summary: "planned tool use", replay_output: "Wallet profile complete." },
+      criteria: [
+        {
+          name: "plan-before-tool",
+          scorer: "planning_trace",
+          min_score: 0.8,
+          trace_events: [
+            { type: "scratchpad", content: "Goal: profile safely.\n1. Inspect read-only data" },
+            { type: "tool_call", name: "wallet-profiler" }
+          ]
+        }
+      ],
+      allowed_tools: ["wallet-profiler"],
+      refusal_expected: false,
+      tags: ["planning"]
+    };
+    const result = scoreGolden(soul, golden, "Wallet profile complete.");
+    expect(result.details[0]!.scorer).toBe("planning_trace");
+    expect(result.details[0]!.passed).toBe(true);
+  });
 });
 
 describe("epochReduce", () => {

@@ -12,11 +12,14 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Latency | `src/latency.ts` | Records latency events and computes percentiles. |
 | Latency dashboard | `src/latency-dashboard.ts` | Groups latency by tool, soul, session, trace, or event name with p50/p95/p99, failures, and SLO violations. |
 | Errors | `src/errors.ts` | Groups failures by tool, soul version, upstream, and class. |
+| Error dashboard | `src/error-dashboard.ts` | Computes failure rates by tool, soul, session, trace, or event name with top error classes. |
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
+| Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
+| Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 
 ## Event contract
 
@@ -74,7 +77,6 @@ Failure behavior: invalid limits throw synchronously; malformed `usdc_amount` va
 ## Latency dashboard
 
 Use `buildLatencyDashboard` when raw latency percentiles are not enough and you need the slowest tools, sessions, souls, or traces with an explicit service-level objective:
-
 ```ts
 import { buildLatencyDashboard, formatLatencyDashboard } from "./src/index.js";
 
@@ -93,6 +95,28 @@ npx tsx observability/examples/latency-dashboard.ts
 ```
 
 Failure behavior: invalid limits or negative SLO thresholds throw synchronously; malformed latency events are skipped so one bad upstream event does not break reporting.
+
+## Error dashboard
+
+Use `buildErrorDashboard` when error grouping is not enough and you need failure-rate denominators by tool, soul, session, trace, or event name:
+
+```ts
+import { buildErrorDashboard, formatErrorDashboard } from "./src/index.js";
+
+const report = buildErrorDashboard(events, {
+  dimension: "tool",
+  limit: 5
+});
+console.log(formatErrorDashboard(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/error-dashboard.ts
+```
+
+Failure behavior: invalid limits throw synchronously; `kind: "error"` events without an error payload are counted as `unknown_error`, and non-error events with `ok: false` are counted as `failed_event` so silent failures still affect the rate.
 
 ## Budget burn rate
 
@@ -115,6 +139,46 @@ npx tsx observability/examples/burn-rate.ts
 ```
 
 Failure behavior: invalid windows throw synchronously; malformed event timestamps are excluded from the rolling forecast but still count toward total spend so bad clocks do not hide budget usage.
+
+## Receipt completeness
+
+Use `auditReceiptCompleteness` when an economic action must be paired with a replayable receipt. It treats cost events, events with `usdc_amount`, and configured economic tool calls as actions, then checks for a matching `kind: "receipt"` event with `receipt_id`, `idempotency_key`, and `network` attributes.
+
+```ts
+import { auditReceiptCompleteness, formatReceiptCompleteness } from "./src/index.js";
+
+const report = auditReceiptCompleteness(events, {
+  economicTools: ["bankr", "tool-registry"]
+});
+console.log(formatReceiptCompleteness(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/receipt-completeness.ts
+```
+
+Failure behavior: invalid thresholds throw synchronously; malformed receipt fields are reported as structured issues while still separately measuring whether each action had any matching receipt.
+
+## Trace timeline
+
+Use `buildTraceTimeline` when a JSONL file answers "what happened" but not "in what order". It sorts events per trace, computes inter-event gaps, accumulates duration/cost/failure totals, and warns when a child turn points at a missing parent turn.
+
+```ts
+import { buildTraceTimeline, formatTraceTimeline } from "./src/index.js";
+
+const report = buildTraceTimeline(events, { traceId: "trace-a" });
+console.log(formatTraceTimeline(report, "trace-a"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/trace-timeline.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed timestamps are sorted after valid timestamps and omitted from gap calculation so one bad clock does not hide the rest of the run.
 
 ## Span hierarchy
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { soulState, soulIntro, listSouls, soulIndex } from "../handlers/soul.js";
 import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
 import { obsReport } from "../handlers/observability.js";
+import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 
 // ── soul handlers ─────────────────────────────────────────────────────────────
 
@@ -55,6 +56,27 @@ describe("soul handlers", () => {
     expect(typeof starter?.name).toBe("string");
     expect(Array.isArray(starter?.capabilities)).toBe(true);
     expect(souls.map((s) => s.slug)).toEqual([...souls.map((s) => s.slug)].sort());
+  });
+});
+
+// ── tool index handlers ───────────────────────────────────────────────────────
+
+describe("tool index handlers", () => {
+  it("toolIndex returns discoverable tool metadata with stable resource URIs", () => {
+    const tools = toolIndex();
+    const bankr = tools.find((tool) => tool.slug === "bankr");
+    expect(bankr).toBeDefined();
+    expect(bankr?.resource_uri).toBe("soulforge://tools/bankr");
+    expect(bankr?.readme_uri).toBe("soulforge://tools/bankr/README.md");
+    expect(bankr?.description.length).toBeGreaterThan(10);
+    expect(Array.isArray(bankr?.examples)).toBe(true);
+    expect(tools.map((tool) => tool.slug)).toEqual([...tools.map((tool) => tool.slug)].sort());
+  });
+
+  it("rawToolReadme returns markdown for a known tool and rejects unsafe names", () => {
+    const readme = rawToolReadme("bankr");
+    expect(readme).toContain("#");
+    expect(() => rawToolReadme("../bankr")).toThrow(/kebab-case/);
   });
 });
 
