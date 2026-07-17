@@ -1,11 +1,42 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { tmpdir } from "node:os";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { soulState, soulIntro, listSouls, soulIndex } from "../handlers/soul.js";
+import { configuredMcpRoots, resolveMcpRootPath } from "../handlers/roots.js";
+import { soulState, soulIntro, rawSoul, listSouls, soulIndex } from "../handlers/soul.js";
 import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
 import { obsReport } from "../handlers/observability.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
+
+// ── MCP roots handlers ────────────────────────────────────────────────────────
+
+describe("MCP roots", () => {
+  it("lists configured roots from SOULFORGE_MCP_ROOTS", () => {
+    const rootDir = join(tmpdir(), `soulforge-root-${Date.now()}`);
+    mkdirSync(rootDir, { recursive: true });
+    const roots = configuredMcpRoots(rootDir);
+    expect(roots).toHaveLength(1);
+    expect(roots[0]?.name).toBe("workspace");
+    expect(roots[0]?.uri).toMatch(/^file:\/\//);
+    expect(roots[0]?.path).toBe(realpathSync(rootDir));
+  });
+
+  it("resolves relative paths inside a declared root", () => {
+    const rootDir = join(tmpdir(), `soulforge-root-resolve-${Date.now()}`);
+    mkdirSync(join(rootDir, "docs"), { recursive: true });
+    const roots = configuredMcpRoots(rootDir);
+    const resolved = resolveMcpRootPath({ requested_path: "docs", roots });
+    expect(resolved.relative_path).toBe("docs");
+    expect(resolved.root.name).toBe("workspace");
+  });
+
+  it("fails closed when a path escapes all declared roots", () => {
+    const rootDir = join(tmpdir(), `soulforge-root-deny-${Date.now()}`);
+    mkdirSync(rootDir, { recursive: true });
+    const roots = configuredMcpRoots(rootDir);
+    expect(() => resolveMcpRootPath({ requested_path: "../outside", roots })).toThrow(/outside configured MCP roots/);
+  });
+});
 
 // ── soul handlers ─────────────────────────────────────────────────────────────
 
@@ -34,6 +65,10 @@ describe("soul handlers", () => {
 
   it("soulState throws for a missing soul", () => {
     expect(() => soulState({ soul_path: "does-not-exist.md" })).toThrow();
+  });
+
+  it("rejects soul paths outside the MCP souls root", () => {
+    expect(() => rawSoul("../README.md")).toThrow(/outside configured MCP roots/);
   });
 
   it("soulIntro returns ≤200 words", () => {

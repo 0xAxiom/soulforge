@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import matter from "gray-matter";
+import { resolveMcpRootPath } from "./roots.js";
 
 export interface SoulStateInput {
   soul_path?: string;
@@ -29,14 +30,21 @@ const soulsDir = resolve(
   new URL("../../../..", import.meta.url).pathname,
   "souls/examples"
 );
+const soulRoot = { name: "souls", uri: "soulforge://souls", path: soulsDir };
+
+function resolveSoulPath(name: string): string {
+  const requested =
+    name.includes("/") || name.includes("\\")
+      ? name
+      : name.endsWith(".md")
+        ? name
+        : `${name}.md`;
+  return resolveMcpRootPath({ requested_path: requested, roots: [soulRoot], default_root_name: "souls" }).absolute_path;
+}
 
 export function soulState(input: SoulStateInput): SoulStateOutput {
   const name = input.soul_path ?? "starter-soul.md";
-  // resolve relative to souls/examples if no path separator
-  const absPath =
-    name.includes("/") || name.includes("\\")
-      ? resolve(name)
-      : join(soulsDir, name.endsWith(".md") ? name : `${name}.md`);
+  const absPath = resolveSoulPath(name);
 
   const raw = readFileSync(absPath, "utf8");
   const { data } = matter(raw);
@@ -81,11 +89,7 @@ export function soulIntro(input: SoulStateInput): string {
 }
 
 export function rawSoul(name: string): string {
-  const absPath =
-    name.includes("/") || name.includes("\\")
-      ? resolve(name)
-      : join(soulsDir, name.endsWith(".md") ? name : `${name}.md`);
-  return readFileSync(absPath, "utf8");
+  return readFileSync(resolveSoulPath(name), "utf8");
 }
 
 export function listSouls(): string[] {

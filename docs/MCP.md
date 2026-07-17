@@ -190,6 +190,7 @@ Expected shape: `valid: false` with an `issues[]` entry for the missing `canonic
 
 | URI | Content | Description |
 |-----|---------|-------------|
+| `soulforge://roots` | JSON object | Configured MCP filesystem roots with file URIs and normalized paths |
 | `soulforge://souls` | JSON object | Index of available souls with names, versions, capabilities, refusals, and raw-soul resource URIs |
 | `soulforge://souls/{name}` | Markdown | Raw soul file by name |
 | `soulforge://tools` | JSON object | Index of available tool primitives with descriptions, example commands, verification commands, and README resource URIs |
@@ -230,6 +231,8 @@ Output: Plain text, ≤200 words.
 Do **not** expect `localhost:PORT` to answer unless a future HTTP transport is added. The checked-in reference implementation connects `StdioServerTransport`; curl/browser smoke tests against a port are the wrong verification path.
 
 **Default permissions: read-only tools are open locally.** `soul_state`, `memory_recall`, `eval_run`, and all resources require no auth in local stdio mode.
+
+**Filesystem roots are explicit.** `SOULFORGE_MCP_ROOTS` is a comma-separated allowlist for path-taking handlers and the `soulforge://roots` discovery resource. If unset, the repo root is the default advertised root. Handlers that read files must resolve through this list and fail closed on traversal or arbitrary absolute paths.
 
 **Memory writes require caller authorization when an allowlist is configured.** Set `SOULFORGE_ALLOWED_CALLERS="orchestrator-agent,0xYourWalletAddress"`; then `memory_write.caller_id` must match one entry. If you adapt the server to read `allowed_callers` from soul frontmatter, preserve the same rule: no match = hard rejection, not silent failure.
 
