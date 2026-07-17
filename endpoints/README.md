@@ -25,6 +25,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Webhook receiver boundary | `src/webhook-receiver.ts` | HTTP-shaped signed webhook dispatcher that verifies raw bodies before handler side effects. |
 | API-key verifier | `src/api-key.ts` | Fail-closed bearer/custom-header API-key verification with hashed credentials and observability-safe receipts. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
+| MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
 | x402 template | `templates/x402-endpoint.md` | Next.js + `x402-next` reference template for per-call USDC payment. |
 | API-key template | `templates/api-key-endpoint.md` | Bearer-token authenticated endpoint template; schema-first typed-function pattern. |
 | A2A template | `templates/a2a-endpoint.md` | Agent-to-Agent (A2A) compatible endpoint: Agent Card discovery, JSON-RPC task endpoint, manifest alignment. |

@@ -25,6 +25,7 @@ import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
 import { networkFilter } from "./handlers/network-filter.js";
 import { socketValidate } from "./handlers/socket-validate.js";
 import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
+import { configuredMcpRoots } from "./handlers/roots.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -297,6 +298,15 @@ server.tool(
 );
 
 // ── Resources ─────────────────────────────────────────────────────────────────
+
+server.resource(
+  "roots-index",
+  "soulforge://roots",
+  async (uri) => {
+    const roots = configuredMcpRoots();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ roots }, null, 2) }] };
+  }
+);
 
 server.resource(
   "souls-index",

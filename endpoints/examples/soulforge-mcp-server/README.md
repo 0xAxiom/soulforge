@@ -22,6 +22,7 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `tool_call_accuracy_check` | Validate tool invocations against an authorized list |
 | Tool | `network_filter` | Partition a tool pool into available/pruned sets for a given network; normalizes Base and Robinhood Chain Testnet aliases (`rh-testnet`, `eip155:46630`) |
 | Tool | `socket_validate` | Build-time socket compatibility check across typed workflow steps |
+| Resource | `soulforge://roots` | JSON index of configured MCP filesystem roots with file URIs and normalized paths |
 | Resource | `soulforge://souls` | JSON index of available souls with names, versions, capabilities, refusals, and resource URIs |
 | Resource | `soulforge://souls/{name}` | Raw soul markdown by filename |
 | Resource | `soulforge://memory/recent?limit=N` | Most recent N memory records |
@@ -62,6 +63,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 | `SOULFORGE_MEMORY_DIR` | `~/.soulforge/mcp` | Where SQLite memory files are stored |
 | `SOULFORGE_ALLOWED_CALLERS` | *(empty — open writes)* | Comma-separated list of caller IDs allowed to call `memory_write`. Empty = open. |
 | `SOULFORGE_OBS_DIR` | `~/.soulforge/obs` | Where JSONL observability files are read by `obs_report`. |
+| `SOULFORGE_MCP_ROOTS` | repo root | Comma-separated filesystem roots exposed through `soulforge://roots`. Path-taking handlers fail closed outside these roots. |
 
 ---
 
@@ -69,6 +71,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 
 - `soul_state`, `memory_recall`, `eval_run`, and all resources are **read-only and open** — no auth required for local use.
 - `soulforge://souls` is the discovery entrypoint. Clients can list souls first, then fetch one raw soul via `soulforge://souls/{name}`.
+- `soulforge://roots` exposes the filesystem roots the server is allowed to read. Path-taking handlers resolve through those roots and reject traversal or arbitrary absolute paths.
 - `soulforge://tools` is the tool primitive discovery entrypoint. Clients can inspect examples and verification commands before fetching raw docs via `soulforge://tools/{name}/README.md`.
 - `memory_write` checks `SOULFORGE_ALLOWED_CALLERS` (or the soul's `allowed_callers` field if you integrate it). Empty = any caller can write.
 - The server binds to **stdio only** — not a network socket. For remote use, wrap with a reverse proxy that enforces a shared secret header.
@@ -91,6 +94,7 @@ soulforge-mcp-server/
 ├── README.md               ← this file
 ├── server.ts               ← MCP server entrypoint
 ├── handlers/
+│   ├── roots.ts            ← soulforge://roots + root-aware path resolver
 │   ├── soul.ts             ← soul_state, soulIntro, rawSoul, listSouls, soulIndex
 │   ├── memory.ts           ← memory_recall, memory_write, recentMemory
 │   ├── eval.ts             ← eval_run
