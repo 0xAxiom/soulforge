@@ -91,6 +91,7 @@
         "tools/state-schema-validator/",
         "tools/tool-planner/",
         "tools/tool-registry/",
+        "tools/voice-gate/",
         "tools/wallet-profiler/",
         "tools/workflow-checkpointer/",
         "tools/workflow-runner/",

@@ -25,6 +25,7 @@ Primary workflow:
 | `watchdog` | scheduler docs, memory checkpoints, endpoint/example | Prevent duplicate actions. |
 | `planner` | planner soul, executor tool, typed handoff records, eval | Avoid a central orchestrator. |
 | `Farcaster` | isolated social tool, dry-run default, rate-limit handling | Preview content before posting. |
+| `public voice`, `tweet gate`, `VoiceOS` | `tools/voice-gate`, observability receipt, external publishing boundary | Preserve locked facts/URLs, fail closed on unsafe/generic text, and issue exact-text receipts before any sender runs. |
 
 ## File Placement
 
