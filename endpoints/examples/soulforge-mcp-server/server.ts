@@ -25,6 +25,7 @@ import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
 import { networkFilter } from "./handlers/network-filter.js";
 import { socketValidate } from "./handlers/socket-validate.js";
 import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
+import { evalScorerDoc, evalScorerIndex } from "./handlers/eval-scorer-index.js";
 import { configuredMcpRoots } from "./handlers/roots.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
@@ -323,6 +324,29 @@ server.resource(
   async (uri) => {
     const tools = toolIndex();
     return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ tools }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "eval-scorers-index",
+  "soulforge://eval/scorers",
+  async (uri) => {
+    const scorers = evalScorerIndex();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ scorers }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "eval-scorer-doc",
+  "soulforge://eval/scorers/{name}",
+  async (uri) => {
+    const name = uri.pathname.replace(/^\/eval\/scorers\//, "");
+    try {
+      const bundle = evalScorerDoc(name);
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+    } catch (err) {
+      throw new Error(`Eval scorer '${name}' not found: ${(err as Error).message}`);
+    }
   }
 );
 

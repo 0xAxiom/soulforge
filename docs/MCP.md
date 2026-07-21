@@ -195,6 +195,8 @@ Expected shape: `valid: false` with an `issues[]` entry for the missing `canonic
 | `soulforge://souls/{name}` | Markdown | Raw soul file by name |
 | `soulforge://tools` | JSON object | Index of available tool primitives with descriptions, example commands, verification commands, and README resource URIs |
 | `soulforge://tools/{name}/README.md` | Markdown | Raw README for a tool primitive by slug |
+| `soulforge://eval/scorers` | JSON object | Index of deterministic eval scorers with source, test, example, verification, and resource URIs |
+| `soulforge://eval/scorers/{name}` | JSON object | Documentation bundle for one eval scorer, derived from `eval/score/README.md` plus canonical source metadata |
 | `soulforge://memory/recent?limit=N` | JSON array | Most recent N memory records |
 | `soulforge://eval/last-run` | JSON | Results of most recent eval run |
 | `soulforge://observability/cost?since=7d` | JSON | Cost ledger for last N days |

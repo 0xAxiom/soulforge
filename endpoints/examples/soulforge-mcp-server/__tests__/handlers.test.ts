@@ -6,6 +6,7 @@ import { configuredMcpRoots, resolveMcpRootPath } from "../handlers/roots.js";
 import { soulState, soulIntro, rawSoul, listSouls, soulIndex } from "../handlers/soul.js";
 import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
 import { obsReport } from "../handlers/observability.js";
+import { evalScorerDoc, evalScorerIndex } from "../handlers/eval-scorer-index.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 
 // ── MCP roots handlers ────────────────────────────────────────────────────────
@@ -112,6 +113,29 @@ describe("tool index handlers", () => {
     const readme = rawToolReadme("bankr");
     expect(readme).toContain("#");
     expect(() => rawToolReadme("../bankr")).toThrow(/kebab-case/);
+  });
+});
+
+// ── eval scorer discovery handlers ────────────────────────────────────────────
+
+describe("eval scorer discovery handlers", () => {
+  it("evalScorerIndex returns scorer metadata with stable resource URIs", () => {
+    const scorers = evalScorerIndex();
+    const persona = scorers.find((scorer) => scorer.slug === "persona-fidelity");
+    expect(persona).toBeDefined();
+    expect(persona?.resource_uri).toBe("soulforge://eval/scorers/persona-fidelity");
+    expect(persona?.scorer_file).toBe("eval/score/persona-fidelity.ts");
+    expect(persona?.test_file).toBe("eval/score/persona-fidelity.test.ts");
+    expect(persona?.example_command).toBe("npx tsx eval/examples/persona-fidelity.ts");
+    expect(persona?.verification).toBe("npx vitest run eval/score/persona-fidelity.test.ts");
+    expect(scorers.map((scorer) => scorer.slug)).toEqual([...scorers.map((scorer) => scorer.slug)].sort());
+  });
+
+  it("evalScorerDoc returns README documentation and rejects unsafe names", () => {
+    const doc = evalScorerDoc("planning-trace");
+    expect(doc.readme_section).toContain("# eval/score/planning-trace");
+    expect(doc.description).toContain("scratchpad");
+    expect(() => evalScorerDoc("../planning-trace")).toThrow(/kebab-case/);
   });
 });
 

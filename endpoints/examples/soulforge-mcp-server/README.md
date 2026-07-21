@@ -28,6 +28,8 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Resource | `soulforge://memory/recent?limit=N` | Most recent N memory records |
 | Resource | `soulforge://tools` | JSON index of tool primitives with descriptions, runnable examples, verification commands, and README resource URIs |
 | Resource | `soulforge://tools/{name}/README.md` | Raw README markdown for a tool primitive |
+| Resource | `soulforge://eval/scorers` | JSON index of deterministic eval scorers with source, test, example, and verification metadata |
+| Resource | `soulforge://eval/scorers/{name}` | JSON documentation bundle for one eval scorer |
 | Prompt | `soulforge_intro` | ≤200-word plain-text agent introduction |
 
 ---
@@ -73,6 +75,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 - `soulforge://souls` is the discovery entrypoint. Clients can list souls first, then fetch one raw soul via `soulforge://souls/{name}`.
 - `soulforge://roots` exposes the filesystem roots the server is allowed to read. Path-taking handlers resolve through those roots and reject traversal or arbitrary absolute paths.
 - `soulforge://tools` is the tool primitive discovery entrypoint. Clients can inspect examples and verification commands before fetching raw docs via `soulforge://tools/{name}/README.md`.
+- `soulforge://eval/scorers` is the eval scorer discovery entrypoint. Clients can inspect deterministic scoring primitives, their source/test/example files, and one-scorer documentation bundles before selecting a metric.
 - `memory_write` checks `SOULFORGE_ALLOWED_CALLERS` (or the soul's `allowed_callers` field if you integrate it). Empty = any caller can write.
 - The server binds to **stdio only** — not a network socket. For remote use, wrap with a reverse proxy that enforces a shared secret header.
 
@@ -100,6 +103,7 @@ soulforge-mcp-server/
 │   ├── eval.ts             ← eval_run
 │   ├── state-schema.ts     ← state_schema_validate
 │   ├── tool-index.ts       ← soulforge://tools index + tool README resources
+│   ├── eval-scorer-index.ts ← soulforge://eval/scorers index + scorer doc bundles
 │   ├── workflow.ts         ← workflow_validate
 │   └── observability.ts    ← obs_report
 └── __tests__/
