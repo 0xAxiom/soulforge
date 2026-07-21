@@ -67,6 +67,15 @@ export type {
   A2AMessageHandler,
 } from "./a2a-handler.js";
 
+export { handleA2AAgentCardDiscovery, resolveA2AAgentCardBaseUrl } from "./a2a-agent-card-discovery.js";
+export type {
+  A2AAgentCardDiscoveryErrorCode,
+  A2AAgentCardDiscoveryReceipt,
+  A2AAgentCardDiscoveryResult,
+  HandleA2AAgentCardDiscoveryInput,
+  HeaderLike,
+} from "./a2a-agent-card-discovery.js";
+
 export {
   WebhookEventEnvelopeSchema,
   WebhookSignatureAlgorithmSchema,

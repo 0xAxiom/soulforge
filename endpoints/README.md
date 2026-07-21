@@ -20,6 +20,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | --- | --- | --- |
 | Contracts | `src/contracts.ts` | Zod schemas for endpoint manifests, routes, traces, invocations, and x402 receipts. |
 | A2A contracts | `src/a2a.ts` | A2A protocol types (AgentCard, Task, Part, Artifact, JSON-RPC) + `agentCardFromManifest()` builder. |
+| A2A Agent Card discovery boundary | `src/a2a-agent-card-discovery.ts` | HTTP-shaped `GET /.well-known/agent.json` helper that validates manifests, resolves public base URLs, and emits discovery receipts. |
 | A2A handler boundary | `src/a2a-handler.ts` | Validates JSON-RPC `message/send`, runs a typed task handler, and returns JSON-RPC responses with observability-ready receipts. |
 | Webhook verifier | `src/webhook.ts` | HMAC signature verification, replay-window checks, typed event envelopes, and verification receipts for webhook endpoints. |
 | Webhook receiver boundary | `src/webhook-receiver.ts` | HTTP-shaped signed webhook dispatcher that verifies raw bodies before handler side effects. |
@@ -122,17 +123,20 @@ npx tsx endpoints/examples/webhook-receiver.ts
 
 ## A2A Agent Card
 
-Any soulforge endpoint can expose itself as an A2A-discoverable agent by generating an Agent Card from its existing manifest contract:
+Any soulforge endpoint can expose itself as an A2A-discoverable agent by generating an Agent Card from its existing manifest contract. Route code should use `handleA2AAgentCardDiscovery()` so the public card is only emitted after manifest validation and base URL resolution:
 
 ```ts
-import { agentCardFromManifest } from "./endpoints/src/a2a.js";
+import { handleA2AAgentCardDiscovery } from "./endpoints/src/index.js";
 
-const card = agentCardFromManifest(manifest, {
-  baseUrl: "https://my-agent.vercel.app",
+const result = handleA2AAgentCardDiscovery({
+  manifest,
+  headers: request.headers,
 });
-// Serve card at GET /.well-known/agent.json — no auth required.
-// Auth schemes (api-key, x402) are reflected automatically from manifest routes.
+// return Response.json(result.body, { status: result.status, headers: result.headers });
+// result.receipt is safe to persist for discovery telemetry.
 ```
+
+The helper serves `GET /.well-known/agent.json`, derives `baseUrl` from `x-forwarded-proto` + `x-forwarded-host` when not provided explicitly, fails closed without URL material, and reflects api-key/x402 route auth into the card.
 
 The `parseA2ARequest`, `createA2ATask`, and `createFailedA2ATask` helpers handle the JSON-RPC `message/send` envelope so A2A task handlers stay focused on business logic.
 
@@ -154,7 +158,9 @@ const result = await handleA2AJsonRpc(await request.json(), ({ params }) => {
 Verify locally:
 
 ```bash
+npm run test -- endpoints/src/a2a-agent-card-discovery.test.ts
 npm run test -- endpoints/src/a2a-handler.test.ts
+npx tsx endpoints/examples/a2a-agent-card-discovery.ts
 ```
 
 ## Typed Contract Example
