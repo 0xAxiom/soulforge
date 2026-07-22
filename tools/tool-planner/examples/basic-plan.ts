@@ -9,6 +9,7 @@ import {
   buildPlan,
   checkLoopLimit,
   checkSpeculative,
+  createPlannedToolReceipt,
   createTurnTracker,
   loopLimitStatement,
   synthesizeResult,
@@ -62,11 +63,33 @@ for (let i = 1; i <= 7; i++) {
 console.log();
 
 // 4. Synthesize raw output
+const synthesisStep = plan.steps[1];
+if (synthesisStep === undefined) {
+  console.error("Plan missing synthesis step");
+  process.exit(1);
+}
 const synthesis = synthesizeResult({
-  step: plan.steps[1]!,
+  step: synthesisStep,
   rawOutput: "[raw: 42 tests run, 0 failed, 200ms]",
   interpretation: "tests passed, no failing files were reported",
   nextStep: "documenting the verification command",
 });
 console.log("=== Synthesis ===");
 console.log(synthesis.formatted);
+console.log();
+
+// 5. Issue a replayable receipt after a planned tool call completes.
+const receipt = createPlannedToolReceipt({
+  plan,
+  stepIndex: 1,
+  turnId: "turn-demo",
+  args: { command: "npm test -- tools/tool-planner", apiKey: "never-store" },
+  status: "succeeded",
+  outputSummary: "planner test suite passed",
+});
+if ("error" in receipt) {
+  console.error("Receipt rejected:", receipt.error);
+  process.exit(1);
+}
+console.log("=== Planned tool receipt ===");
+console.log(JSON.stringify(receipt, null, 2));

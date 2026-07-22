@@ -9,6 +9,29 @@ export interface PlanStep {
   readonly fallback: string;
 }
 
+/** Status captured after executing a planned tool step. */
+export type PlannedToolReceiptStatus = "succeeded" | "failed" | "skipped";
+
+/** Safe argument summary for an executed tool call. Raw values are never stored. */
+export interface PlannedToolArgumentSummary {
+  readonly keys: readonly string[];
+  readonly redacted_keys: readonly string[];
+}
+
+/** Replayable receipt linking an executed tool call back to a validated plan step. */
+export interface PlannedToolReceipt {
+  readonly receipt_id: string;
+  readonly plan_step_index: number;
+  readonly turn_id: string;
+  readonly tool: string;
+  readonly goal: string;
+  readonly fallback: string;
+  readonly status: PlannedToolReceiptStatus;
+  readonly args: PlannedToolArgumentSummary;
+  readonly output_summary: string;
+  readonly error_summary?: string;
+}
+
 /** A validated plan ready for execution. */
 export interface Plan {
   readonly steps: readonly PlanStep[];

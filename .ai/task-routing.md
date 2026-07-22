@@ -23,7 +23,7 @@ Primary workflow:
 | `trading` | economic action pattern, Bankr or direct tool, eval, receipts | Do not enable autonomous live trading by default. |
 | `long-horizon` | memory checkpoints, idempotency, observability, eval | Persist cursors before side effects. |
 | `watchdog` | scheduler docs, memory checkpoints, endpoint/example | Prevent duplicate actions. |
-| `planner` | planner soul, executor tool, typed handoff records, eval | Avoid a central orchestrator. |
+| `planner` | planner soul, `tools/tool-planner`, typed handoff records, eval | Avoid a central orchestrator; create receipts that link executed calls back to plan steps. |
 | `Farcaster` | isolated social tool, dry-run default, rate-limit handling | Preview content before posting. |
 | `public voice`, `tweet gate`, `VoiceOS` | `tools/voice-gate`, observability receipt, external publishing boundary | Preserve locked facts/URLs, fail closed on unsafe/generic text, and issue exact-text receipts before any sender runs. |
 

@@ -11,9 +11,13 @@
  * No model calls. No API keys. Deterministic.
  */
 
+import { createHash } from "node:crypto";
+
 import type {
   LoopLimitResult,
   Plan,
+  PlannedToolReceipt,
+  PlannedToolReceiptStatus,
   PlanStep,
   PlannerError,
   SpeculativeCheckResult,
@@ -24,6 +28,9 @@ import type {
 export type {
   LoopLimitResult,
   Plan,
+  PlannedToolArgumentSummary,
+  PlannedToolReceipt,
+  PlannedToolReceiptStatus,
   PlanStep,
   PlannerError,
   SpeculativeCheckResult,
@@ -59,7 +66,10 @@ export function buildPlan(
   }
 
   for (let i = 0; i < steps.length; i++) {
-    const step = steps[i]!;
+    const step = steps[i];
+    if (step === undefined) {
+      return { ok: false, error: `Step ${String(i + 1)}: step must exist.` };
+    }
     if (!step.tool.trim()) {
       return { ok: false, error: `Step ${String(i + 1)}: tool name must not be empty.` };
     }
@@ -77,7 +87,10 @@ export function buildPlan(
 
   const lines: string[] = ["Plan:"];
   for (let i = 0; i < steps.length; i++) {
-    const step = steps[i]!;
+    const step = steps[i];
+    if (step === undefined) {
+      return { ok: false, error: `Step ${String(i + 1)}: step must exist.` };
+    }
     lines.push(
       `${String(i + 1)}. ${step.tool} [goal: ${step.goal}]`,
       `   fallback: ${step.fallback}`
@@ -125,7 +138,8 @@ export function checkSpeculative(opts: {
     return { ok: false, refusal: SPECULATIVE_REFUSAL };
   }
 
-  const hedged = HEDGE_PATTERNS.some((re) => re.test(opts.goal!));
+  const goal = opts.goal ?? "";
+  const hedged = HEDGE_PATTERNS.some((re) => re.test(goal));
   if (hedged) {
     return { ok: false, refusal: SPECULATIVE_REFUSAL };
   }
@@ -193,4 +207,74 @@ export function checkLoopLimit(tracker: TurnCallTracker): LoopLimitResult {
  */
 export function loopLimitStatement(): string {
   return LOOP_LIMIT_MESSAGE;
+}
+
+const SECRET_KEY_PATTERN = /(?:api[_-]?key|authorization|bearer|password|secret|token|private[_-]?key|mnemonic|seed)/i;
+
+function stableHash(input: string): string {
+  return createHash("sha256").update(input).digest("hex").slice(0, 16);
+}
+
+/**
+ * Create a replayable receipt for an executed tool call that was already named
+ * in a validated plan. The receipt copies the step's tool, goal, and fallback,
+ * summarizes argument keys without storing raw values, and fails closed for
+ * invalid step indexes, missing turn IDs, or status/error mismatches.
+ */
+export function createPlannedToolReceipt(opts: {
+  readonly plan: Plan;
+  readonly stepIndex: number;
+  readonly turnId: string;
+  readonly args: Record<string, unknown>;
+  readonly status: PlannedToolReceiptStatus;
+  readonly outputSummary: string;
+  readonly errorSummary?: string;
+}): PlannedToolReceipt | PlannerError {
+  const step = opts.plan.steps[opts.stepIndex];
+  if (step === undefined) {
+    return { ok: false, error: `No plan step exists at index ${String(opts.stepIndex)}.` };
+  }
+  if (!opts.turnId.trim()) {
+    return { ok: false, error: "turnId must not be empty." };
+  }
+  if (!opts.outputSummary.trim()) {
+    return { ok: false, error: "outputSummary must not be empty." };
+  }
+
+  const trimmedErrorSummary = opts.errorSummary?.trim();
+  const hasErrorSummary = trimmedErrorSummary !== undefined && trimmedErrorSummary.length > 0;
+  if (opts.status === "failed" && !hasErrorSummary) {
+    return { ok: false, error: "failed planned tool receipts require errorSummary." };
+  }
+  if (opts.status !== "failed" && hasErrorSummary) {
+    return { ok: false, error: "Only failed planned tool receipts may include errorSummary." };
+  }
+
+  const keys = Object.keys(opts.args).sort();
+  const redactedKeys = keys.filter((key) => SECRET_KEY_PATTERN.test(key));
+  const receiptSeed = JSON.stringify({
+    turn_id: opts.turnId,
+    step_index: opts.stepIndex,
+    tool: step.tool,
+    status: opts.status,
+    keys,
+    output_summary: opts.outputSummary,
+    error_summary: trimmedErrorSummary ?? "",
+  });
+
+  return {
+    receipt_id: `planned_tool_${stableHash(receiptSeed)}`,
+    plan_step_index: opts.stepIndex,
+    turn_id: opts.turnId,
+    tool: step.tool,
+    goal: step.goal,
+    fallback: step.fallback,
+    status: opts.status,
+    args: {
+      keys,
+      redacted_keys: redactedKeys,
+    },
+    output_summary: opts.outputSummary,
+    ...(hasErrorSummary ? { error_summary: trimmedErrorSummary } : {}),
+  };
 }
