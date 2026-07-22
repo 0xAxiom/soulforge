@@ -25,6 +25,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Webhook verifier | `src/webhook.ts` | HMAC signature verification, replay-window checks, typed event envelopes, and verification receipts for webhook endpoints. |
 | Webhook receiver boundary | `src/webhook-receiver.ts` | HTTP-shaped signed webhook dispatcher that verifies raw bodies before handler side effects. |
 | API-key verifier | `src/api-key.ts` | Fail-closed bearer/custom-header API-key verification with hashed credentials and observability-safe receipts. |
+| x402 receipt verifier | `src/x402-receipt.ts` | Fail-closed paid-route receipt boundary that checks amount, network, and configured pay-to before business logic. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
 | MCP eval scorer discovery | `examples/soulforge-mcp-server/handlers/eval-scorer-index.ts` | Derives `soulforge://eval/scorers` metadata and per-scorer documentation bundles from `eval/score`. |
@@ -43,6 +44,30 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | `x402` | per-call USDC payment | payment contract, receipt observability, no execution before payment |
 | `api-key` | bearer token | key validation before side effects |
 | `webhook` | signed payload | signature verification before side effects |
+
+## x402 Receipt Verification
+
+Paid route handlers should not execute business logic just because receipt-shaped data exists. `verifyX402Receipt()` validates the route is `auth: "x402"`, parses the receipt with `EndpointPaymentReceiptSchema`, compares normalized amount, network, and configured `PAY_TO_ADDRESS`, then returns an observability-safe receipt.
+
+```ts
+import { verifyX402Receipt } from "./endpoints/src/index.js";
+
+const payment = verifyX402Receipt({
+  route,
+  receipt: invocation.payment_receipt,
+  expectedPayTo: process.env.PAY_TO_ADDRESS,
+});
+
+if (!payment.ok) return Response.json({ error: payment.code }, { status: 402 });
+// payment.receipt is safe to persist before running paid work.
+```
+
+Verify locally:
+
+```bash
+npm run test -- endpoints/src/x402-receipt.test.ts
+npx tsx endpoints/examples/x402-receipt-verifier.ts
+```
 
 ## API-Key Boundary Verification
 
@@ -239,6 +264,7 @@ Do not create a route that calls tools before validation. Do not bury payment ch
 | `examples/url-inspector-with-memory/` | local endpoint logic with memory and reflection | `npm run test -- endpoints/examples/url-inspector-with-memory` |
 | `examples/a2a-wallet-analyst/` | A2A agent card + JSON-RPC task endpoint + wallet profiler | `npm --prefix endpoints/examples/a2a-wallet-analyst run build` |
 | `examples/soulforge-mcp-server/` | MCP stdio server for soul, memory, eval, observability, guardrail tools, and tool primitive discovery resources | `npm run test -- soulforge-mcp-server` |
+| `examples/x402-receipt-verifier.ts` | Static paid-route receipt boundary demo that verifies route amount/network/payee before paid work | `npx tsx endpoints/examples/x402-receipt-verifier.ts` |
 | `examples/webhook-receiver.ts` | Signed webhook verification + event dispatch boundary | `npx tsx endpoints/examples/webhook-receiver.ts` |
 
 ## Verify

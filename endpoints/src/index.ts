@@ -131,3 +131,15 @@ export type {
   VerifyMcpHttpAuthInput,
   VerifyMcpHttpAuthResult,
 } from "./mcp-http-auth.js";
+
+export {
+  X402ReceiptVerificationErrorCodeSchema,
+  X402ReceiptVerificationReceiptSchema,
+  verifyX402Receipt,
+} from "./x402-receipt.js";
+export type {
+  VerifyX402ReceiptInput,
+  VerifyX402ReceiptResult,
+  X402ReceiptVerificationErrorCode,
+  X402ReceiptVerificationReceipt,
+} from "./x402-receipt.js";
