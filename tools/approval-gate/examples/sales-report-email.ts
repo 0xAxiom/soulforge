@@ -10,7 +10,7 @@
  * Run: npx tsx tools/approval-gate/examples/sales-report-email.ts
  */
 
-import { declarePipeline, pauseAtGate, recordDecision, refuseInference } from "../src/index.js";
+import { declarePipeline, pauseAtGate, recordDecision, refuseInference, validatePipeline } from "../src/index.js";
 import type { Pipeline } from "../src/index.js";
 
 const pipeline: Pipeline = {
@@ -38,6 +38,9 @@ const pipeline: Pipeline = {
 // ── Phase 1: declare pipeline ─────────────────────────────────────────────────
 
 console.log("=== Phase 1: declarePipeline ===\n");
+const validation = validatePipeline(pipeline);
+console.log("Validation:", JSON.stringify(validation, null, 2));
+
 const decl = declarePipeline(pipeline);
 if (!decl.ok) {
   console.error("ERROR:", decl.error);
@@ -54,7 +57,11 @@ const checkpoint: Record<string, unknown> = {
 };
 
 console.log("\n=== Phase 2: pauseAtGate ===\n");
-const gateStep = pipeline.steps.find((s) => s.id === "review-draft")!;
+const gateStep = pipeline.steps.find((s) => s.id === "review-draft");
+if (!gateStep) {
+  console.error("ERROR: review-draft gate not found");
+  process.exit(1);
+}
 const pause = pauseAtGate(gateStep, checkpoint);
 if (!pause.ok) {
   console.error("ERROR:", pause.error);

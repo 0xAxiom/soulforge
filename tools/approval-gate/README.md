@@ -12,6 +12,7 @@ Agents that send emails, publish content, or trigger irreversible actions must n
 
 ```typescript
 import {
+  validatePipeline,
   declarePipeline,
   pauseAtGate,
   recordDecision,
@@ -19,9 +20,13 @@ import {
 } from "./tools/approval-gate/src/index.js";
 ```
 
+### `validatePipeline(pipeline: Pipeline): PipelineValidationResult`
+
+Run before declaration or execution. Returns structured issue codes for unsafe gate graphs: duplicate step IDs, missing gate options, approve/revise routes that point at unknown or ambiguous steps, self-routing gates, and review-field defaults. `declarePipeline()` calls this internally and fails closed on validation errors.
+
 ### `declarePipeline(pipeline: Pipeline): DeclarationResult | ApprovalGateError`
 
-Call once before any step runs. Returns a formatted declaration listing all steps, marking gate positions, printing gate options and consequences, and showing the handoff record schema. Agents must emit this to the user before execution begins.
+Call once before any step runs. Returns a formatted declaration listing all steps, marking gate positions, printing gate options and consequences, showing the handoff record schema, and carrying the validation report. Agents must emit this to the user before execution begins.
 
 ### `pauseAtGate(gate: PipelineStep, checkpoint: Record<string, unknown>): GatePauseResult | ApprovalGateError`
 
@@ -72,6 +77,12 @@ const pipeline: Pipeline = {
 npx tsx tools/approval-gate/examples/sales-report-email.ts
 ```
 
+## Run the tests
+
+```bash
+npm run test -- tools/approval-gate
+```
+
 ## Handoff record schema
 
 ```typescript
@@ -92,5 +103,6 @@ npx tsx tools/approval-gate/examples/sales-report-email.ts
 
 - **No model calls.** Deterministic given same inputs.
 - **No re-runs on resume.** Approved pipelines carry checkpoint data forward; prior steps do not re-execute.
+- **Routes validate before execution.** Gate approve/revise destinations must resolve to unique declared step IDs before the pipeline can be declared.
 - **Silence is not approval.** `refuseInference` must be called for any non-decision input at a paused gate.
 - **Audit trail.** Every gate decision is embedded in the handoff record.

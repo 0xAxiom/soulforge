@@ -23,6 +23,8 @@ import type {
   GatePauseResult,
   HandoffRecord,
   Pipeline,
+  PipelineValidationIssue,
+  PipelineValidationResult,
   PipelineStep,
   RefusalResult,
 } from "./types.js";
@@ -36,11 +38,123 @@ export type {
   GateOptions,
   HandoffRecord,
   Pipeline,
+  PipelineValidationIssue,
+  PipelineValidationResult,
+  PipelineValidationSeverity,
   PipelineStep,
   RefusalResult,
   StepStatus,
   StepType,
 } from "./types.js";
+
+// ─── 0. validatePipeline ─────────────────────────────────────────────────────
+
+/**
+ * Validate that a pipeline's gate graph is safe to declare before any step runs.
+ *
+ * This is a build-time/runtime-boundary check: it catches missing gate options,
+ * duplicate step IDs, and routes that point to non-existent steps before an agent
+ * reaches a human approval boundary at 3am.
+ */
+export function validatePipeline(pipeline: Pipeline): PipelineValidationResult {
+  const issues: PipelineValidationIssue[] = [];
+  const gateIds: string[] = [];
+  const stepIds = new Set<string>();
+  const duplicateIds = new Set<string>();
+
+  if (pipeline.steps.length === 0) {
+    issues.push({
+      code: "empty_pipeline",
+      severity: "error",
+      message: "Pipeline must declare at least one step before approval gates can be enforced.",
+    });
+  }
+
+  for (const step of pipeline.steps) {
+    if (stepIds.has(step.id)) {
+      duplicateIds.add(step.id);
+      issues.push({
+        code: "duplicate_step_id",
+        severity: "error",
+        step_id: step.id,
+        message: `Step id "${step.id}" is duplicated. Handoff records need stable unique step ids.`,
+      });
+    }
+    stepIds.add(step.id);
+
+    if (step.type === "gate") {
+      gateIds.push(step.id);
+    }
+  }
+
+  for (const step of pipeline.steps) {
+    if (step.type === "automated" && step.gateOptions) {
+      issues.push({
+        code: "automated_step_has_gate_options",
+        severity: "warning",
+        step_id: step.id,
+        message: `Automated step "${step.id}" declares gateOptions that will never be used.`,
+      });
+    }
+
+    if (step.type !== "gate") {
+      continue;
+    }
+
+    if (!step.reviewsField || step.reviewsField.trim().length === 0) {
+      issues.push({
+        code: "gate_missing_review_field",
+        severity: "warning",
+        step_id: step.id,
+        message: `Gate step "${step.id}" has no reviewsField; pauseAtGate will review data.payload by default.`,
+      });
+    }
+
+    const opts = step.gateOptions;
+    if (!opts) {
+      issues.push({
+        code: "gate_missing_options",
+        severity: "error",
+        step_id: step.id,
+        message: `Gate step "${step.id}" is missing gateOptions.`,
+      });
+      continue;
+    }
+
+    if (!stepIds.has(opts.approveNextStep) || duplicateIds.has(opts.approveNextStep)) {
+      issues.push({
+        code: "unknown_approve_next_step",
+        severity: "error",
+        step_id: step.id,
+        message: `Gate step "${step.id}" approves to unknown or ambiguous step "${opts.approveNextStep}".`,
+      });
+    }
+
+    if (!stepIds.has(opts.reviseRerunsStep) || duplicateIds.has(opts.reviseRerunsStep)) {
+      issues.push({
+        code: "unknown_revise_step",
+        severity: "error",
+        step_id: step.id,
+        message: `Gate step "${step.id}" revises to unknown or ambiguous step "${opts.reviseRerunsStep}".`,
+      });
+    }
+
+    if (opts.approveNextStep === step.id || opts.reviseRerunsStep === step.id) {
+      issues.push({
+        code: "gate_routes_to_self",
+        severity: "error",
+        step_id: step.id,
+        message: `Gate step "${step.id}" routes back to itself; explicit decisions would not make progress.`,
+      });
+    }
+  }
+
+  return {
+    ok: issues.every((issue) => issue.severity !== "error"),
+    gateIds,
+    issues,
+  };
+}
 
 // ─── 1. declarePipeline ───────────────────────────────────────────────────────
 
@@ -50,6 +164,12 @@ export type {
  * Call this once when the pipeline is initialized.
  */
 export function declarePipeline(pipeline: Pipeline): DeclarationResult | ApprovalGateError {
+  const validation = validatePipeline(pipeline);
+  if (!validation.ok) {
+    const errors = validation.issues.filter((issue) => issue.severity === "error");
+    return { ok: false, error: `Pipeline validation failed: ${errors.map((issue) => issue.message).join(" ")}` };
+  }
+
   const gates = pipeline.steps.filter((s) => s.type === "gate");
 
   if (gates.length === 0) {
@@ -71,7 +191,10 @@ export function declarePipeline(pipeline: Pipeline): DeclarationResult | Approva
     if (step.type === "automated") {
       return `  ${num}. ${label.padEnd(22)} automated`;
     }
-    const opts = step.gateOptions!;
+    const opts = step.gateOptions;
+    if (!opts) {
+      return `  ${num}. ${label.padEnd(22)} gate (invalid: missing gateOptions)`;
+    }
     const reviewField = step.reviewsField ?? "data.payload";
     return [
       `  ─── GATE: ${label} ──────────────────────────`,
@@ -101,7 +224,7 @@ export function declarePipeline(pipeline: Pipeline): DeclarationResult | Approva
     `Ready to begin. Awaiting confirmation to start step 1.`,
   ].join("\n");
 
-  return { ok: true, declaration, gateIds, handoffSchema };
+  return { ok: true, declaration, gateIds, handoffSchema, validation };
 }
 
 // ─── 2. pauseAtGate ───────────────────────────────────────────────────────────
@@ -251,7 +374,7 @@ export function recordDecision(
     `  ${JSON.stringify(handoffRecord)}`,
     ``,
     `Re-running step: ${opts.reviseRerunsStep}${noteClause}.`,
-    `${opts.reviseConsequence}`,
+    opts.reviseConsequence,
   ].join("\n");
 
   return { ok: true, action: "revise", message, handoffRecord, reviseStepId: opts.reviseRerunsStep };
@@ -318,8 +441,9 @@ function extractField(obj: Record<string, unknown>, path: string): unknown {
   const parts = path.split(".");
   let current: unknown = obj;
   for (const part of parts) {
-    if (current !== null && typeof current === "object" && part in (current as object)) {
-      current = (current as Record<string, unknown>)[part];
+    if (current !== null && typeof current === "object" && part in current) {
+      const record = current as Record<string, unknown>;
+      current = record[part];
     } else {
       return obj;
     }

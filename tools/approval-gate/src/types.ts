@@ -38,6 +38,29 @@ export interface Pipeline {
   steps: PipelineStep[];
 }
 
+export type PipelineValidationSeverity = "error" | "warning";
+
+export interface PipelineValidationIssue {
+  readonly code:
+    | "empty_pipeline"
+    | "duplicate_step_id"
+    | "gate_missing_options"
+    | "gate_missing_review_field"
+    | "unknown_approve_next_step"
+    | "unknown_revise_step"
+    | "gate_routes_to_self"
+    | "automated_step_has_gate_options";
+  readonly severity: PipelineValidationSeverity;
+  readonly step_id?: string;
+  readonly message: string;
+}
+
+export interface PipelineValidationResult {
+  readonly ok: boolean;
+  readonly gateIds: readonly string[];
+  readonly issues: readonly PipelineValidationIssue[];
+}
+
 // ─── Runtime state ────────────────────────────────────────────────────────────
 
 export type StepStatus = "ok" | "paused" | "failed";
@@ -67,6 +90,8 @@ export interface DeclarationResult {
   readonly gateIds: readonly string[];
   /** Initial handoff record schema string */
   readonly handoffSchema: string;
+  /** Structured validation report for the declared pipeline */
+  readonly validation: PipelineValidationResult;
 }
 
 export interface GatePauseResult {

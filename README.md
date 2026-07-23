@@ -125,6 +125,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/workflow-checkpointer/` | Persistent JSONL step checkpoints for deterministic pipelines — write, resume, validate sequence, and skip already-completed pending writes | `npx tsx tools/workflow-checkpointer/examples/demo.ts` |
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |
+| `tools/approval-gate/` | Human-in-the-loop gate graph validation, explicit approve/reject/revise pauses, and silence-inference refusal for irreversible workflows | `npm run test -- tools/approval-gate` |
 | `tools/production-evaluator/` | In-production post-response evaluators: extract facts and quality signals from live turns | `npm run test -- tools/production-evaluator` |
 | `tools/event-routing-graph/` | Type-declared multi-soul routing graph with shared event schema registry validation | `npm run test -- event-routing-graph` |
 | `tools/tool-registry/` | ERC-8257 Agent Tool Registry — scan, lookup, validate, and plan on-chain tool registration (Base + Ethereum) | `npx tsx tools/tool-registry/examples/demo.ts` |

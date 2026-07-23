@@ -166,6 +166,14 @@ A Provider runs at the request boundary, before the model sees the turn. It retu
 
 Reference implementation: `tools/provider-context` resolves Provider lists into typed context artifacts and deterministic prompt blocks, with fail-closed issue reporting for missing requirements, bad names, resolver failures, and non-serializable values. The pattern is drawn from ElizaOS provider context research (`research/2026-05-26-elizaos.md`).
 
+## Approval Gate Pattern
+
+Irreversible workflows need an explicit human decision boundary, not contextual inference. A gate is different from a filter: a filter blocks or annotates a tool call automatically; an approval gate pauses a deterministic pipeline until a named reviewer returns `approve`, `reject`, or `revise`.
+
+`tools/approval-gate` owns this primitive. Before execution, `validatePipeline()` checks that every gate's approve/revise routes point at unique declared step IDs and that gate options exist. At runtime, `pauseAtGate()` returns a paused handoff record, `recordDecision()` resumes/halt/revises from the recorded decision, and `refuseInference()` refuses to treat silence, timeout, or informal assessment as approval.
+
+Use approval gates when a workflow can send, publish, spend, delete, or otherwise cross a human-risk boundary. Approved resumes carry checkpoint data forward; previous automated steps should not be re-run just to reach the same gate again.
+
 ## Execution Filter Pattern
 
 Some safety, observability, and policy requirements are horizontal — they apply to every tool call, not to one specific agent. Baking these checks into each soul's body produces repetitive policy, inconsistent enforcement, and no single audit point.
