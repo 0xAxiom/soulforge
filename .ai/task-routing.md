@@ -10,6 +10,22 @@ Primary workflow:
 4. Implement typed contracts first.
 5. Add tests, eval goldens, observability, docs, and env examples in the same change.
 
+Before editing files, emit a routing receipt in this exact shape so another agent can audit the scope and continue if the run is interrupted:
+
+```json
+{
+  "capabilities_detected": ["memory", "x402-paid", "Base-native"],
+  "reuse_checked": ["endpoints/examples/url-inspector-with-memory", "tools/tool-registry"],
+  "new_files_needed": false,
+  "target_location": "endpoints/examples/<agent-name>",
+  "primitives": ["soul", "endpoint", "memory", "eval", "observability"],
+  "failure_modes": ["missing refusal golden", "payment verified after tool execution"],
+  "verification_plan": ["npm run typecheck", "npm run test -- endpoints/examples/<agent-name>"]
+}
+```
+
+If `new_files_needed` is `true`, name the existing examples inspected and explain why none can be extended. Do not start by scaffolding a new primitive when a nearby example can be adapted.
+
 ## Capability Map
 
 | Request phrase | Required primitives | Notes |
