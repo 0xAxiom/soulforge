@@ -1,6 +1,6 @@
 # tools/normie-persona
 
-Generates an agent-digestible `PersonaProfile` from a SoulForge soul markdown file and an optional list of NFT traits. The key output is `persona_prompt` — a compact, ready-to-use system-prompt block that encodes the soul's identity, voice, values, scope, and refusals in under ~400 tokens.
+Generates an agent-digestible `PersonaProfile` from a SoulForge soul markdown file and an optional list of NFT traits. The key output is `persona_prompt` — a compact, ready-to-use system-prompt block that encodes the soul's identity, voice, values, scope, and refusals in under ~400 tokens. It also emits a CrewAI-compatible `crew_brief` (`role`, `goal`, `backstory`) for adapters that expect compressed agent identity fields.
 
 No model calls. No API keys. Deterministic given the same soul + traits.
 
@@ -48,6 +48,7 @@ if (result.ok) {
   console.log(profile.values);           // bullet strings from # Values
   console.log(profile.identity_summary); // first paragraph of # Identity
   console.log(profile.traits);           // NftTrait[] passed in
+  console.log(profile.crew_brief.role);  // CrewAI-style compressed identity
 } else {
   console.error(result.error);
 }
@@ -67,6 +68,9 @@ if (result.ok) {
 | `voice.preamble_banned` | `string[]` | Sycophantic openers the soul forbids |
 | `values` | `string[]` | Bullets from `# Values` section |
 | `traits` | `NftTrait[]` | Caller-supplied NFT traits |
+| `crew_brief.role` | `string` | `name` + first `scope` item |
+| `crew_brief.goal` | `string` | Concatenated `scope` items, or a fail-closed default |
+| `crew_brief.backstory` | `string` | `# Identity`, `# Voice`, `# Values`, `refuses`, and traits compressed into one audit-friendly paragraph |
 | `persona_prompt` | `string` | Assembled system-prompt block |
 | `source_path` | `string` | Resolved absolute path to soul file |
 
@@ -108,5 +112,6 @@ tsx tools/normie-persona/examples/demo.ts
 
 - **`eval/score/persona-fidelity.ts`** — after the agent responds, the fidelity scorer checks whether the output honored the soul. `normie-persona` builds the prompt input; `persona-fidelity` scores the output.
 - **`souls/`** — normie-persona reads any soul without modification. Souls don't need new frontmatter fields.
+- **CrewAI-style adapters** — `crew_brief` maps SoulForge's richer `Identity` + `Voice` + `Values` sections into `role`, `goal`, and `backstory` without losing the auditable source fields.
 - **`memory/`** — the returned `PersonaProfile` is JSON-serializable and can be stored in long-term memory for cross-session consistency.
 - **`endpoints/`** — endpoint handlers can call `buildPersona` at startup and include `profile.persona_prompt` in every model system prompt without re-parsing the soul per request.

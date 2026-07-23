@@ -18,9 +18,9 @@
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { NftTrait, PersonaOptions, PersonaProfile, PersonaResult, PersonaVoice } from "./types.js";
+import type { NftTrait, PersonaCrewBrief, PersonaOptions, PersonaProfile, PersonaResult, PersonaVoice } from "./types.js";
 
-export type { NftTrait, PersonaOptions, PersonaProfile, PersonaResult, PersonaVoice } from "./types.js";
+export type { NftTrait, PersonaCrewBrief, PersonaOptions, PersonaProfile, PersonaResult, PersonaVoice } from "./types.js";
 
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
@@ -59,6 +59,7 @@ export function buildPersona(options: PersonaOptions): PersonaResult {
 
   const voice = parseVoice(voiceSection);
   const values = extractBullets(valuesSection);
+  const crew_brief = buildCrewBrief({ name, scope, refuses, identity_summary, voice, values, traits });
 
   const profile: PersonaProfile = {
     name,
@@ -70,6 +71,7 @@ export function buildPersona(options: PersonaOptions): PersonaResult {
     voice,
     values,
     traits,
+    crew_brief,
     persona_prompt: buildPersonaPrompt({
       name,
       soul_version: `${name}@${version}`,
@@ -85,6 +87,38 @@ export function buildPersona(options: PersonaOptions): PersonaResult {
   };
 
   return { ok: true, profile };
+}
+
+// ─── CrewAI role / goal / backstory adapter ──────────────────────────────────
+
+function buildCrewBrief(p: Omit<PromptParts, "soul_version" | "includeVoiceExample">): PersonaCrewBrief {
+  const firstScope = p.scope[0];
+  const role = firstScope !== undefined
+    ? `${p.name} — ${stripTerminalPeriod(firstScope)}`
+    : `${p.name} — soul-defined specialist`;
+
+  const goal = p.scope.length > 0
+    ? p.scope.join(" ")
+    : "Act within the declared soul identity without inventing capabilities.";
+
+  const backstoryParts: string[] = [];
+  if (p.identity_summary) backstoryParts.push(p.identity_summary);
+  if (p.voice.traits.length > 0) backstoryParts.push(`Voice: ${p.voice.traits.join(" ")}`);
+  if (p.values.length > 0) backstoryParts.push(`Values: ${p.values.join(" ")}`);
+  if (p.refuses.length > 0) backstoryParts.push(`Refuses: ${p.refuses.join(" ")}`);
+  if (p.traits.length > 0) {
+    backstoryParts.push(`NFT traits: ${p.traits.map((trait) => `${trait.trait_type}=${String(trait.value)}`).join(", ")}`);
+  }
+
+  return {
+    role,
+    goal,
+    backstory: backstoryParts.join(" ").replace(/\s+/g, " ").trim(),
+  };
+}
+
+function stripTerminalPeriod(value: string): string {
+  return value.trim().replace(/[.!?]+$/u, "");
 }
 
 // ─── Persona prompt builder ───────────────────────────────────────────────────
@@ -225,7 +259,7 @@ function readStringList(values: Map<string, string | string[]>, key: string): st
 function extractSection(content: string, heading: string): string {
   const re = new RegExp(`^#{1,3}\\s+${heading}\\s*$`, "im");
   const match = re.exec(content);
-  if (!match || match.index === undefined) return "";
+  if (!match) return "";
   const start = match.index + match[0].length;
   const rest = content.slice(start);
   const nextHeading = /^#{1,3}\s/m.exec(rest);

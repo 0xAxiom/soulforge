@@ -15,6 +15,16 @@ export interface PersonaOptions {
   readonly includeVoiceExample?: boolean;
 }
 
+/** CrewAI-compatible compressed identity fields derived from a richer SoulForge soul. */
+export interface PersonaCrewBrief {
+  /** Functional role the agent should occupy in a task router or crew. */
+  readonly role: string;
+  /** Primary objective, usually the first declared scope item. */
+  readonly goal: string;
+  /** Auditable personality/context summary assembled from Identity, Voice, Values, and refusals. */
+  readonly backstory: string;
+}
+
 // ─── Output ──────────────────────────────────────────────────────────────────
 
 export interface PersonaVoice {
@@ -41,6 +51,8 @@ export interface PersonaProfile {
   readonly values: readonly string[];
   /** NFT traits passed in at call time (empty array if none supplied). */
   readonly traits: readonly NftTrait[];
+  /** CrewAI-style role/goal/backstory adapter for systems that expect that triad. */
+  readonly crew_brief: PersonaCrewBrief;
   /**
    * Compact system-prompt-style block the caller can prepend to any agent
    * invocation. Encodes name, scope, voice rules, refuses, and trait overrides
