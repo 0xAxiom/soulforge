@@ -80,6 +80,35 @@ export interface FilterAfterResult {
   readonly durationMs: number;
 }
 
+// ─── Eval bridge ──────────────────────────────────────────────────────────────
+
+export type ExecutionEvalTraceEventType = "tool_call" | "tool_result";
+
+/**
+ * Minimal eval-facing trace event emitted by the execution filter.
+ *
+ * The bridge intentionally stores argument keys and result summaries instead of
+ * raw tool outputs so eval replay can score tool policy without leaking data.
+ */
+export interface ExecutionEvalTraceEvent {
+  readonly type: ExecutionEvalTraceEventType;
+  readonly trace_id: string;
+  readonly session_id?: string | undefined;
+  readonly turn_id?: string | undefined;
+  readonly tool_name: string;
+  readonly name: string;
+  readonly ok: boolean;
+  readonly blocked?: boolean | undefined;
+  readonly reason_category?: string | undefined;
+  readonly argument_keys?: readonly string[] | undefined;
+  readonly duration_ms?: number | undefined;
+  readonly cost_usd?: number | undefined;
+  readonly pii_detected?: boolean | undefined;
+  readonly schema_valid?: boolean | undefined;
+  readonly result_kind?: string | undefined;
+  readonly result_summary?: string | undefined;
+}
+
 // ─── Internal event (emitted to obs sink) ────────────────────────────────────
 
 export interface FilterEvent {

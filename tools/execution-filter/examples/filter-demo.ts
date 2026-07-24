@@ -80,6 +80,9 @@ if (!before3.ok) {
 console.log("\n=== Session state ===");
 console.log(filter.getSessionState());
 
+console.log("\n=== Eval trace bridge ===");
+console.log(JSON.stringify(filter.getEvalTrace(), null, 2));
+
 console.log("\n=== Obs sink events ===");
 for (const event of sink.read()) {
   console.log(JSON.stringify(event));

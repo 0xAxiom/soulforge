@@ -77,6 +77,18 @@ After every call (blocked calls do NOT reach after):
 - Scans `toolOutput` for PII patterns → `piiDetected: boolean`
 - Validates `toolOutput` is a plain object → `schemaValid: boolean`
 - Emits a `filter/after_tool_call` event to the obs sink
+- Captures an eval-facing `tool_result` trace summary without raw outputs
+
+## Eval trace bridge
+
+Use `getEvalTrace()` when the same intercept boundary should feed offline eval, especially `eval/score/tool-call-accuracy.ts`. The trace contains ordered `tool_call` / `tool_result` records with stable names, argument keys, cost/latency metadata, block reasons, PII/schema flags, and result summaries. It intentionally does **not** store raw tool outputs.
+
+```typescript
+const trace = filter.getEvalTrace();
+// pass to extractToolCallsFromTrace(trace) or store as JSONL for replay
+```
+
+`resetSessionState()` clears the eval trace along with call counts and accumulated cost.
 
 ## Observability
 

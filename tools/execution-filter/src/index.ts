@@ -24,6 +24,7 @@ import type {
   FilterAfterResult,
   FilterBeforeResult,
   FilterConfig,
+  ExecutionEvalTraceEvent,
   FilterEvent,
   RateLimitState,
 } from "./types.js";
@@ -34,6 +35,7 @@ export type {
   FilterAfterResult,
   FilterBeforeResult,
   FilterConfig,
+  ExecutionEvalTraceEvent,
   FilterEvent,
   RateLimitState,
 };
@@ -45,6 +47,7 @@ export class ExecutionFilter {
     callCountPerTool: {},
     totalCostUsd: 0,
   };
+  private readonly evalTraceEvents: ExecutionEvalTraceEvent[] = [];
 
   constructor(
     private readonly config: FilterConfig,
@@ -137,6 +140,19 @@ export class ExecutionFilter {
     };
 
     this.sink.emit(toObsEvent(event));
+    this.evalTraceEvents.push({
+      type: "tool_call",
+      trace_id: input.traceId,
+      session_id: input.callContext?.sessionId,
+      turn_id: input.callContext?.turnId,
+      tool_name: input.toolName,
+      name: input.toolName,
+      ok: !blocked,
+      blocked,
+      reason_category: reasonCategory,
+      argument_keys: Object.keys(input.toolInputs).sort(),
+      cost_usd: input.estimatedCostUsd,
+    });
 
     if (blocked && reasonCategory !== undefined) {
       return { ok: false, blocked: true, reasonCategory, checksRun };
@@ -191,6 +207,21 @@ export class ExecutionFilter {
     };
 
     this.sink.emit(toObsEvent(event));
+    this.evalTraceEvents.push({
+      type: "tool_result",
+      trace_id: input.traceId,
+      session_id: input.callContext?.sessionId,
+      turn_id: input.callContext?.turnId,
+      tool_name: input.toolName,
+      name: input.toolName,
+      ok: input.error === undefined || input.error === null,
+      duration_ms: input.durationMs,
+      cost_usd: input.costUsd,
+      pii_detected: piiDetected,
+      schema_valid: schemaValid,
+      result_kind: describeResultKind(input.toolOutput),
+      result_summary: summarizeToolResult(input.toolOutput, input.error),
+    });
 
     return {
       ok: true,
@@ -206,10 +237,19 @@ export class ExecutionFilter {
     return { ...this.rateLimitState, callCountPerTool: { ...this.rateLimitState.callCountPerTool } };
   }
 
-  /** Reset session state (call counts + accumulated cost) between sessions. */
+  /** Ordered eval-facing trace events for scoring tool policy and replay coverage. */
+  getEvalTrace(): readonly ExecutionEvalTraceEvent[] {
+    return this.evalTraceEvents.map((event) => ({
+      ...event,
+      argument_keys: event.argument_keys === undefined ? undefined : [...event.argument_keys],
+    }));
+  }
+
+  /** Reset session state (call counts + accumulated cost + eval trace) between sessions. */
   resetSessionState(): void {
     this.rateLimitState.callCountPerTool = {};
     this.rateLimitState.totalCostUsd = 0;
+    this.evalTraceEvents.length = 0;
   }
 }
 
@@ -233,6 +273,25 @@ function buildAfterChecks(config: FilterConfig): string[] {
   if (config.piiPatterns !== undefined && config.piiPatterns.length > 0) checks.push("pii_output");
   checks.push("schema_validation", "cost_accounting");
   return checks;
+}
+
+function describeResultKind(output: unknown): string {
+  if (output === null) return "null";
+  if (Array.isArray(output)) return "array";
+  return typeof output;
+}
+
+function summarizeToolResult(output: unknown, error?: string | null): string {
+  const trimmedError = error?.trim();
+  if (trimmedError !== undefined && trimmedError.length > 0) {
+    return `error:${trimmedError.slice(0, 120)}`;
+  }
+  if (output === null) return "null";
+  if (output === undefined) return "undefined";
+  if (Array.isArray(output)) return `array:${String(output.length)}`;
+  if (typeof output === "object") return `object_keys:${Object.keys(output).sort().join(",")}`;
+  if (typeof output === "string") return `string:${String(output.length)}`;
+  return typeof output;
 }
 
 /** Lift a FilterEvent into an ObservationEvent (obs sink accepts ObservationEvent). */

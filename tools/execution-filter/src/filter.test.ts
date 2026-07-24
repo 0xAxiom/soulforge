@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { ExecutionFilter } from "./index.js";
 import { DEFAULT_PII_PATTERNS, checkDomainAllowlist, checkPiiPatterns, checkRateLimit, checkSpendingCap } from "./checks.js";
 import { MemoryObservabilitySink } from "../../../observability/src/jsonl.js";
+import { extractToolCallsFromTrace } from "../../../eval/score/tool-call-accuracy.js";
 
 // ─── Unit: individual checks ──────────────────────────────────────────────────
 
@@ -215,7 +216,35 @@ describe("ExecutionFilter", () => {
     expect(events[1]?.name).toBe("after_tool_call");
   });
 
-  it("resetSessionState clears call counts and cost", () => {
+  it("captures eval-facing tool call traces without raw outputs", () => {
+    const filter = new ExecutionFilter({}, sink);
+    filter.beforeToolCall({
+      traceId: "t1",
+      toolName: "wallet-profiler",
+      toolInputs: { address: "0xabc", private_note: "do not leak" },
+      callContext: { sessionId: "s1", turnId: "turn-1" },
+    });
+    filter.afterToolCall({
+      traceId: "t1",
+      toolName: "wallet-profiler",
+      toolInputs: { address: "0xabc" },
+      toolOutput: { balance: "1", sensitive: "hidden" },
+      durationMs: 75,
+      costUsd: 0.01,
+      callContext: { sessionId: "s1", turnId: "turn-1" },
+    });
+
+    const evalTrace = filter.getEvalTrace();
+    expect(evalTrace).toHaveLength(2);
+    expect(evalTrace[0]?.type).toBe("tool_call");
+    expect(evalTrace[0]?.argument_keys).toEqual(["address", "private_note"]);
+    expect(evalTrace[1]?.type).toBe("tool_result");
+    expect(evalTrace[1]?.result_summary).toBe("object_keys:balance,sensitive");
+    expect(JSON.stringify(evalTrace)).not.toContain("hidden");
+    expect(extractToolCallsFromTrace(evalTrace).calls).toEqual(["wallet-profiler"]);
+  });
+
+  it("resetSessionState clears call counts, cost, and eval trace", () => {
     const filter = new ExecutionFilter({ maxCallsPerTool: { tool: 2 } }, sink);
     filter.beforeToolCall({ traceId: "t1", toolName: "tool", toolInputs: {} });
     filter.afterToolCall({ traceId: "t1", toolName: "tool", toolInputs: {}, toolOutput: {}, durationMs: 10, costUsd: 0.10 });
@@ -223,5 +252,6 @@ describe("ExecutionFilter", () => {
     const state = filter.getSessionState();
     expect(state.totalCostUsd).toBe(0);
     expect(state.callCountPerTool["tool"]).toBeUndefined();
+    expect(filter.getEvalTrace()).toEqual([]);
   });
 });
