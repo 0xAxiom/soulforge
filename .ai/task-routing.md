@@ -19,12 +19,13 @@ Before editing files, emit a routing receipt in this exact shape so another agen
   "new_files_needed": false,
   "target_location": "endpoints/examples/<agent-name>",
   "primitives": ["soul", "endpoint", "memory", "eval", "observability"],
+  "scope_guardrails": ["extend an existing example unless reuse_checked proves none fit", "do not add live-money execution before payment and cap checks"],
   "failure_modes": ["missing refusal golden", "payment verified after tool execution"],
   "verification_plan": ["npm run typecheck", "npm run test -- endpoints/examples/<agent-name>"]
 }
 ```
 
-If `new_files_needed` is `true`, name the existing examples inspected and explain why none can be extended. Do not start by scaffolding a new primitive when a nearby example can be adapted.
+If `new_files_needed` is `true`, name the existing examples inspected and explain why none can be extended. If the request is ambiguous, default to extending the nearest existing example and record the assumption in `scope_guardrails`; do not start by scaffolding a new primitive when a nearby example can be adapted.
 
 ## Capability Map
 
