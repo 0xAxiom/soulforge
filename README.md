@@ -132,6 +132,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/voice-gate/` | VoiceOS-style public text gate: locked fact preservation, integrity checks, voice eval, authority handoff, and exact-text receipts | `npx tsx tools/voice-gate/examples/demo.ts` |
 | `tools/registry-scanner/` | ERC-8257 agent self-discovery with access checks, manifest fetches, and task-focused tool briefs with tag/price ranking | `npx tsx tools/registry-scanner/examples/static-brief.ts` |
 | `tools/normie-persona/` | Generates a typed `PersonaProfile`, CrewAI-compatible role/goal/backstory `crew_brief`, and ready-to-use `persona_prompt` from a soul file and optional NFT traits | `npx tsx tools/normie-persona/examples/demo.ts` |
+| `tools/worker-contract-validator/` | Validates specialist/worker soul `# Signature` tables before orchestrator dispatch, including task correlation fields and duplicate contract fields | `npx tsx tools/worker-contract-validator/examples/demo.ts` |
 | `tools/wallet-profiler/` | Summarizes EVM account state and normalized transaction history into an agent-digestible wallet profile | `npx tsx tools/wallet-profiler/examples/demo.ts` |
 | `tools/handoff-router/` | Route-and-handoff triage primitive with entry guardrails and structured specialist briefings | `npx tsx tools/handoff-router/examples/demo.ts` |
 | `tools/knowledge-retriever/` | Deterministic retrieval over curated corpus documents, separate from session/user memory | `npx tsx tools/knowledge-retriever/examples/demo.ts` |

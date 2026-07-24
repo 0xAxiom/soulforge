@@ -93,6 +93,7 @@
         "tools/tool-registry/",
         "tools/voice-gate/",
         "tools/wallet-profiler/",
+        "tools/worker-contract-validator/",
         "tools/workflow-checkpointer/",
         "tools/workflow-runner/",
         "tools/workflow-validator/"
