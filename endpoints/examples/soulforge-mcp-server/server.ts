@@ -3,11 +3,10 @@
  * SoulForge MCP Server
  *
  * Exposes SoulForge primitives (soul / memory / eval) to external agents via MCP.
- * Bind: stdio (default) or HTTP via --port <N>.
+ * Bind: stdio only. This example does not start an HTTP listener.
  *
  * Usage:
  *   npx tsx endpoints/examples/soulforge-mcp-server/server.ts
- *   npx tsx endpoints/examples/soulforge-mcp-server/server.ts --port 4242
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
