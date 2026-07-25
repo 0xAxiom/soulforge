@@ -200,7 +200,85 @@ describe("SessionStore.delete", () => {
   });
 });
 
-describe("SessionStore defaults", () => {
+describe("SessionStore.writeState", () => {
+  it("merges and deletes session-scoped shared state without rewriting transcript", () => {
+    const store = new SessionStore(dbPath, makeClock("2026-07-24T12:00:00Z"));
+    store.save({
+      sessionId: "shared-1",
+      transcript: [{ role: "user", content: "coordinate specialists" }],
+      state: { stage: "research", stale_note: "delete me" }
+    });
+
+    const receipt = store.writeState({
+      sessionId: "shared-1",
+      set: { draft: "ready", findings_count: 3 },
+      deleteKeys: ["stale_note"],
+      traceId: "trace-1",
+      turnId: "turn-2",
+      reason: "specialist wrote structured handoff state"
+    });
+
+    expect(receipt.ok).toBe(true);
+    expect(receipt.setKeys).toEqual(["draft", "findings_count"]);
+    expect(receipt.deletedKeys).toEqual(["stale_note"]);
+    expect(receipt.stateBefore).toEqual({ stage: "research", stale_note: "delete me" });
+    expect(receipt.stateAfter).toEqual({ stage: "research", draft: "ready", findings_count: 3 });
+    expect(receipt.traceId).toBe("trace-1");
+
+    const resumed = store.resume("shared-1");
+    expect(resumed).not.toBeNull();
+    if (resumed === null) throw new Error("expected shared-1 to resume");
+    expect(resumed.transcript).toEqual([{ role: "user", content: "coordinate specialists" }]);
+    expect(resumed.state).toEqual({ stage: "research", draft: "ready", findings_count: 3 });
+    store.close();
+  });
+
+  it("fails closed for missing sessions and does not create state", () => {
+    const store = new SessionStore(dbPath);
+    const receipt = store.writeState({ sessionId: "ghost", set: { draft: "nope" } });
+
+    expect(receipt.ok).toBe(false);
+    expect(receipt.issueCode).toBe("session_not_found");
+    expect(receipt.stateAfter).toEqual({});
+    expect(store.resume("ghost")).toBeNull();
+    store.close();
+  });
+
+  it("refuses to mutate expired sessions", () => {
+    const store = new SessionStore(dbPath, makeClock("2024-01-01T00:00:00Z"));
+    store.save({
+      sessionId: "expired-state",
+      transcript: [],
+      state: { stage: "old" },
+      ttlMs: 1000
+    });
+    store.close();
+
+    const futureStore = new SessionStore(dbPath, makeClock("2025-01-01T00:00:00Z"));
+    const receipt = futureStore.writeState({ sessionId: "expired-state", set: { stage: "new" } });
+
+    expect(receipt.ok).toBe(false);
+    expect(receipt.issueCode).toBe("session_expired");
+    expect(receipt.stateAfter).toEqual({ stage: "old" });
+    expect(futureStore.list({ includeExpired: true })[0]?.state).toEqual({ stage: "old" });
+    futureStore.close();
+  });
+
+  it("returns a replayable no-op receipt for empty writes", () => {
+    const store = new SessionStore(dbPath);
+    store.save({ sessionId: "empty-write", transcript: [], state: { stage: "draft" } });
+
+    const receipt = store.writeState({ sessionId: "empty-write" });
+
+    expect(receipt.ok).toBe(false);
+    expect(receipt.issueCode).toBe("no_state_changes");
+    expect(receipt.stateBefore).toEqual({ stage: "draft" });
+    expect(receipt.stateAfter).toEqual({ stage: "draft" });
+    store.close();
+  });
+});
+
+describe("SessionStore.defaults", () => {
   it("state defaults to empty object when not provided", () => {
     const store = new SessionStore(dbPath);
     store.save({ sessionId: "minimal", transcript: [] });

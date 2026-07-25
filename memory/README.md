@@ -10,7 +10,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Long-term | namespace, key, JSON value, tags, TTL, provenance | SQLite record | local SQLite write | stable id, timestamps, provenance |
 | Recall | id, text, metadata, embedding backend | ranked recall results | local SQLite vector write | deterministic local hash embeddings |
 | Reflect | session id, transcript turns, tags, correlation ids | summary, facts, decisions, open questions | long-term + recall writes, telemetry | transcript SHA-256 and provenance |
-| Session | session id, full transcript, state snapshot, TTL | SQLite session record | local SQLite write | full transcript + state for deterministic resumption |
+| Session | session id, full transcript, state snapshot, state write patch, TTL | SQLite session record, state-write receipts | local SQLite write | full transcript + state for deterministic resumption; replayable shared-state writes |
 
 ## Modules
 
@@ -21,7 +21,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Self-edit tool | `src/self-edit.ts` | Explicit memory mutation boundary that turns agent writes/deletes into replayable receipts. |
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
-| Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots. |
+| Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history. |
 | State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter and validate runtime state snapshots before persistence/resume. |
 | Procedural Memory | `src/procedural.ts` | Parse skill-shaped procedure documents into structured memory records and deterministic prompt blocks. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
@@ -42,9 +42,10 @@ npm run memory:example
 npx tsx memory/examples/state-schema.ts
 npx tsx memory/examples/self-edit.ts
 npx tsx memory/examples/procedural-memory.ts
+npx tsx memory/examples/session-state.ts
 ```
 
-The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block.
+The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -114,7 +115,6 @@ reflection.run({
     { role: "assistant", content: "We decided to query recall before fetching again." }
   ]
 });
-```
 
 const sessions = new SessionStore("./data/sessions.sqlite");
 
@@ -136,6 +136,17 @@ if (saved) {
   // saved.transcript → prior context window
   // saved.state → workflow position, accumulated data, etc.
 }
+
+// Specialists can update shared session state without rewriting transcript history.
+const stateReceipt = sessions.writeState({
+  sessionId: "research-run-001",
+  set: { findings_count: 5, draft_ready: true },
+  deleteKeys: ["scratch"],
+  traceId: "trace-1",
+  turnId: "turn-3",
+  reason: "research specialist completed its handoff"
+});
+console.log(stateReceipt.receiptType); // session_state_write
 
 const stateReport = validateSoulStateSnapshot(
   `---\nstate_schema:\n  draft: string\n  retry_count: number\n---\n`,

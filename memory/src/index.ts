@@ -29,6 +29,9 @@ export type {
   ListSessionsInput,
   SaveSessionInput,
   SessionRecord,
+  SessionStateWriteInput,
+  SessionStateWriteIssueCode,
+  SessionStateWriteReceipt,
   SessionTranscriptRole,
   SessionTranscriptTurn
 } from "./session-store.js";

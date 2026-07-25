@@ -21,7 +21,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import type { Database as DatabaseHandle } from "better-sqlite3";
-import type { Clock, JsonObject } from "./types.js";
+import type { Clock, JsonObject, JsonValue } from "./types.js";
 import { systemClock } from "./types.js";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -64,6 +64,35 @@ export interface ListSessionsInput {
   readonly tag?: string | undefined;
   readonly limit?: number | undefined;
   readonly includeExpired?: boolean | undefined;
+}
+
+export type SessionStateWriteIssueCode = "session_not_found" | "session_expired" | "no_state_changes";
+
+export interface SessionStateWriteInput {
+  readonly sessionId: string;
+  /** Keys to merge into the session's current state snapshot. */
+  readonly set?: JsonObject | undefined;
+  /** Keys to remove from the session's current state snapshot. */
+  readonly deleteKeys?: readonly string[] | undefined;
+  /** Optional correlation fields copied into the replay receipt. */
+  readonly traceId?: string | undefined;
+  readonly turnId?: string | undefined;
+  readonly reason?: string | undefined;
+}
+
+export interface SessionStateWriteReceipt {
+  readonly receiptType: "session_state_write";
+  readonly ok: boolean;
+  readonly sessionId: string;
+  readonly writtenAt: string;
+  readonly setKeys: readonly string[];
+  readonly deletedKeys: readonly string[];
+  readonly stateBefore: JsonObject;
+  readonly stateAfter: JsonObject;
+  readonly issueCode?: SessionStateWriteIssueCode | undefined;
+  readonly reason?: string | undefined;
+  readonly traceId?: string | undefined;
+  readonly turnId?: string | undefined;
 }
 
 // ─── Internal row shape ───────────────────────────────────────────────────────
@@ -198,6 +227,58 @@ export class SessionStore {
   }
 
   /**
+   * Merge/delete keys in a persisted session state snapshot without rewriting the
+   * transcript. This is the durable shared-state whiteboard boundary for long
+   * running agents: specialists can write structured handoff state while the
+   * session transcript remains append-only and resumable.
+   */
+  writeState(input: SessionStateWriteInput): SessionStateWriteReceipt {
+    const now = this.clock.now().toISOString();
+    const row = this.db
+      .prepare("SELECT * FROM sessions WHERE session_id = ?")
+      .get(input.sessionId) as SessionRow | undefined;
+
+    if (!row) {
+      return this.stateWriteReceipt(input, now, {}, {}, [], [], "session_not_found");
+    }
+
+    if (row.expires_at !== null && row.expires_at < now) {
+      const expiredState = JSON.parse(row.state_json) as JsonObject;
+      return this.stateWriteReceipt(input, now, expiredState, expiredState, [], [], "session_expired");
+    }
+
+    const stateBefore = JSON.parse(row.state_json) as JsonObject;
+    const nextState: Record<string, JsonValue> = { ...stateBefore };
+    const setEntries = Object.entries(input.set ?? {}).sort(([a], [b]) => a.localeCompare(b));
+    const deleteKeys = [...new Set(input.deleteKeys ?? [])].sort();
+
+    if (setEntries.length === 0 && deleteKeys.length === 0) {
+      return this.stateWriteReceipt(input, now, stateBefore, stateBefore, [], [], "no_state_changes");
+    }
+
+    for (const [key, value] of setEntries) {
+      nextState[key] = value;
+    }
+
+    const deleted = new Set(deleteKeys);
+    const stateAfter = Object.fromEntries(
+      Object.entries(nextState).filter(([key]) => !deleted.has(key))
+    ) as JsonObject;
+    this.db
+      .prepare("UPDATE sessions SET state_json = ?, saved_at = ? WHERE session_id = ?")
+      .run(JSON.stringify(stateAfter), now, input.sessionId);
+
+    return this.stateWriteReceipt(
+      input,
+      now,
+      stateBefore,
+      stateAfter,
+      setEntries.map(([key]) => key),
+      deleteKeys
+    );
+  }
+
+  /**
    * Delete a session record. Returns true if a row was removed.
    */
   delete(sessionId: string): boolean {
@@ -216,12 +297,71 @@ export class SessionStore {
     return result.changes;
   }
 
+  private stateWriteReceipt(
+    input: SessionStateWriteInput,
+    writtenAt: string,
+    stateBefore: JsonObject,
+    stateAfter: JsonObject,
+    setKeys: readonly string[],
+    deletedKeys: readonly string[],
+    issueCode?: SessionStateWriteIssueCode
+  ): SessionStateWriteReceipt {
+    const receipt: SessionStateWriteReceipt = {
+      receiptType: "session_state_write",
+      ok: issueCode === undefined,
+      sessionId: input.sessionId,
+      writtenAt,
+      setKeys,
+      deletedKeys,
+      stateBefore,
+      stateAfter
+    };
+
+    return withDefinedReceiptFields(receipt, {
+      issueCode,
+      reason: input.reason,
+      traceId: input.traceId,
+      turnId: input.turnId
+    });
+  }
+
   close(): void {
     this.db.close();
   }
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function withDefinedReceiptFields(
+  receipt: SessionStateWriteReceipt,
+  fields: {
+    readonly issueCode?: SessionStateWriteIssueCode | undefined;
+    readonly reason?: string | undefined;
+    readonly traceId?: string | undefined;
+    readonly turnId?: string | undefined;
+  }
+): SessionStateWriteReceipt {
+  const next: {
+    receiptType: "session_state_write";
+    ok: boolean;
+    sessionId: string;
+    writtenAt: string;
+    setKeys: readonly string[];
+    deletedKeys: readonly string[];
+    stateBefore: JsonObject;
+    stateAfter: JsonObject;
+    issueCode?: SessionStateWriteIssueCode | undefined;
+    reason?: string | undefined;
+    traceId?: string | undefined;
+    turnId?: string | undefined;
+  } = { ...receipt };
+
+  if (fields.issueCode !== undefined) next.issueCode = fields.issueCode;
+  if (fields.reason !== undefined) next.reason = fields.reason;
+  if (fields.traceId !== undefined) next.traceId = fields.traceId;
+  if (fields.turnId !== undefined) next.turnId = fields.turnId;
+  return next;
+}
 
 function openDatabase(path: string): DatabaseHandle {
   return new Database(path);
