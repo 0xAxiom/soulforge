@@ -246,17 +246,28 @@ Do **not** expect `localhost:PORT` to answer unless a future HTTP transport is a
 
 ```
 endpoints/examples/soulforge-mcp-server/
-├── README.md       ← setup + usage
-├── server.ts       ← MCP server entrypoint (≤150 lines)
+├── README.md                   ← setup + usage
+├── server.ts                   ← stdio MCP server entrypoint
 ├── handlers/
-│   ├── soul.ts
-│   ├── memory.ts
-│   └── eval.ts
+│   ├── roots.ts                ← filesystem-root discovery + fail-closed path resolver
+│   ├── soul.ts                 ← soul_state, raw soul resources, intro prompt
+│   ├── memory.ts               ← memory_recall, memory_write, recent memory resource
+│   ├── eval.ts                 ← eval_run
+│   ├── state-schema.ts         ← state_schema_validate
+│   ├── workflow.ts             ← workflow_validate
+│   ├── socket-validate.ts      ← socket_validate
+│   ├── network-filter.ts       ← network_filter
+│   ├── tool-call-accuracy.ts   ← tool_call_accuracy_check
+│   ├── persona.ts              ← persona_check
+│   ├── hallucination.ts        ← hallucination_check
+│   ├── observability.ts        ← obs_report
+│   ├── tool-index.ts           ← soulforge://tools resources
+│   └── eval-scorer-index.ts    ← soulforge://eval/scorers resources
 └── __tests__/
-    └── handlers.test.ts
+    └── handlers.test.ts        ← unit coverage for exposed handlers/resources
 ```
 
-Server uses [`@modelcontextprotocol/sdk`](https://github.com/modelcontextprotocol/typescript-sdk). No SoulForge-specific runtime dependency. Copy the folder to any project and it works.
+Server uses [`@modelcontextprotocol/sdk`](https://github.com/modelcontextprotocol/typescript-sdk). No SoulForge-specific runtime dependency. Copy the folder to any project and it works. Treat this tree as a behavioral receipt: if a handler is added, removed, or renamed, update this list in the same commit and verify the docs against the checked-in handler files.
 
 ---
 
