@@ -10,7 +10,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Long-term | namespace, key, JSON value, tags, TTL, provenance | SQLite record | local SQLite write | stable id, timestamps, provenance |
 | Recall | id, text, metadata, embedding backend | ranked recall results | local SQLite vector write | deterministic local hash embeddings |
 | Reflect | session id, transcript turns, tags, correlation ids | summary, facts, decisions, open questions | long-term + recall writes, telemetry | transcript SHA-256 and provenance |
-| Session | session id, full transcript, state snapshot, state write patch, TTL | SQLite session record, state-write receipts | local SQLite write | full transcript + state for deterministic resumption; replayable shared-state writes |
+| Session | session id, full transcript, state snapshot, state write patch, optional parent session lineage, TTL | SQLite session record, state-write receipts, root→leaf lineage chains | local SQLite write | full transcript + state for deterministic resumption; replayable shared-state writes; ancestry across compression/fork handoffs |
 
 ## Modules
 
@@ -21,7 +21,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Self-edit tool | `src/self-edit.ts` | Explicit memory mutation boundary that turns agent writes/deletes into replayable receipts. |
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
-| Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history. |
+| Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history; `lineage()` returns available parent→child ancestry across compression or fork boundaries. |
 | State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter and validate runtime state snapshots before persistence/resume. |
 | Procedural Memory | `src/procedural.ts` | Parse skill-shaped procedure documents into structured memory records and deterministic prompt blocks. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
@@ -43,9 +43,10 @@ npx tsx memory/examples/state-schema.ts
 npx tsx memory/examples/self-edit.ts
 npx tsx memory/examples/procedural-memory.ts
 npx tsx memory/examples/session-state.ts
+npx tsx memory/examples/session-lineage.ts
 ```
 
-The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history.
+The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -137,6 +138,15 @@ if (saved) {
   // saved.state → workflow position, accumulated data, etc.
 }
 
+sessions.save({
+  sessionId: "research-run-001-compressed",
+  parentSessionId: "research-run-001",
+  transcript: [{ role: "system", content: "Compressed context for next fire." }],
+  state: { stage: "draft" }
+});
+const lineage = sessions.lineage("research-run-001-compressed");
+console.log(lineage.map(session => session.sessionId)); // root → leaf, stopping at retention gaps
+
 // Specialists can update shared session state without rewriting transcript history.
 const stateReceipt = sessions.writeState({
   sessionId: "research-run-001",
@@ -164,7 +174,8 @@ console.log(procedure.document?.summary);
 ## Session Resume
 
 `SessionStore` implements the session-resume memory strategy from the Claude Agent SDK
-(`research/2026-05-26-claude-agent-sdk.md`): full-history continuation for long-horizon
+(`research/2026-05-26-claude-agent-sdk.md`) and the session-lineage pattern from Hermes
+research (`research/2026-05-16-nous-hermes.md`): full-history continuation for long-horizon
 agents where re-establishing context from scratch on each invocation is expensive.
 
 This is distinct from other memory primitives:
@@ -178,7 +189,10 @@ This is distinct from other memory primitives:
 | **`SessionStore`** | **Full transcript + state** | **Full context for resumption** |
 
 Use `SessionStore` when the agent needs to continue exactly where it stopped — same
-transcript, same accumulated state — not reconstruct from summarized facts.
+transcript, same accumulated state — not reconstruct from summarized facts. Use
+`parentSessionId` plus `lineage(sessionId)` when a session is compressed, forked, or handed
+off: callers get the available root→leaf chain, and missing/expired ancestors become explicit
+retention boundaries instead of hard failures.
 
 ## AI Coding Agent Guidance
 

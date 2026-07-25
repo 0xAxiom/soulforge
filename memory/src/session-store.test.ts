@@ -278,6 +278,47 @@ describe("SessionStore.writeState", () => {
   });
 });
 
+describe("SessionStore.lineage", () => {
+  it("returns root-to-leaf lineage across resumed or forked sessions", () => {
+    const store = new SessionStore(dbPath);
+    store.save({ sessionId: "root", transcript: [{ role: "user", content: "start" }] });
+    store.save({
+      sessionId: "compressed",
+      parentSessionId: "root",
+      transcript: [{ role: "system", content: "compressed context" }]
+    });
+    store.save({
+      sessionId: "leaf",
+      parentSessionId: "compressed",
+      transcript: [{ role: "assistant", content: "continue" }]
+    });
+
+    const leaf = store.resume("leaf");
+    expect(leaf?.rootSessionId).toBe("root");
+    expect(leaf?.lineageDepth).toBe(2);
+    expect(store.lineage("leaf").map(session => session.sessionId)).toEqual([
+      "root",
+      "compressed",
+      "leaf"
+    ]);
+    store.close();
+  });
+
+  it("treats missing or expired ancestors as retention boundaries", () => {
+    const store = new SessionStore(dbPath, makeClock("2024-01-01T00:00:00Z"));
+    store.save({ sessionId: "expired-root", transcript: [], ttlMs: 1000 });
+    store.save({ sessionId: "child", parentSessionId: "expired-root", transcript: [] });
+    store.close();
+
+    const futureStore = new SessionStore(dbPath, makeClock("2025-01-01T00:00:00Z"));
+    const child = futureStore.resume("child");
+    expect(child?.parentSessionId).toBe("expired-root");
+    expect(child?.rootSessionId).toBe("expired-root");
+    expect(futureStore.lineage("child").map(session => session.sessionId)).toEqual(["child"]);
+    futureStore.close();
+  });
+});
+
 describe("SessionStore.defaults", () => {
   it("state defaults to empty object when not provided", () => {
     const store = new SessionStore(dbPath);

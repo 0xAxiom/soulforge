@@ -36,6 +36,8 @@ export interface SessionTranscriptTurn {
 
 export interface SaveSessionInput {
   readonly sessionId: string;
+  /** Optional parent session when this record resumes, compresses, or forks an earlier run. */
+  readonly parentSessionId?: string | undefined;
   readonly transcript: readonly SessionTranscriptTurn[];
   /** Arbitrary JSON state snapshot — tool state, workflow position, etc. */
   readonly state?: JsonObject | undefined;
@@ -51,6 +53,9 @@ export interface SaveSessionInput {
 
 export interface SessionRecord {
   readonly sessionId: string;
+  readonly parentSessionId: string | null;
+  readonly rootSessionId: string;
+  readonly lineageDepth: number;
   readonly transcript: readonly SessionTranscriptTurn[];
   readonly state: JsonObject;
   readonly tags: readonly string[];
@@ -99,6 +104,9 @@ export interface SessionStateWriteReceipt {
 
 interface SessionRow {
   readonly session_id: string;
+  readonly parent_session_id: string | null;
+  readonly root_session_id: string | null;
+  readonly lineage_depth: number | null;
   readonly transcript_json: string;
   readonly state_json: string;
   readonly tags_json: string;
@@ -133,6 +141,9 @@ export class SessionStore {
     const state = input.state ?? {};
     const tags = input.tags ?? [];
     const metadata = input.metadata ?? {};
+    const parent = input.parentSessionId === undefined ? null : this.resume(input.parentSessionId);
+    const rootSessionId = parent === null ? input.sessionId : parent.rootSessionId;
+    const lineageDepth = parent === null ? 0 : parent.lineageDepth + 1;
     const expiresAt =
       input.ttlMs === undefined
         ? null
@@ -141,10 +152,14 @@ export class SessionStore {
     this.db
       .prepare(
         `INSERT INTO sessions
-           (session_id, transcript_json, state_json, tags_json, metadata_json,
+           (session_id, parent_session_id, root_session_id, lineage_depth,
+            transcript_json, state_json, tags_json, metadata_json,
             saved_at, expires_at, turn_count)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(session_id) DO UPDATE SET
+           parent_session_id = excluded.parent_session_id,
+           root_session_id   = excluded.root_session_id,
+           lineage_depth     = excluded.lineage_depth,
            transcript_json = excluded.transcript_json,
            state_json      = excluded.state_json,
            tags_json       = excluded.tags_json,
@@ -155,6 +170,9 @@ export class SessionStore {
       )
       .run(
         input.sessionId,
+        input.parentSessionId ?? null,
+        rootSessionId,
+        lineageDepth,
         JSON.stringify(input.transcript),
         JSON.stringify(state),
         JSON.stringify(tags),
@@ -166,6 +184,9 @@ export class SessionStore {
 
     return {
       sessionId: input.sessionId,
+      parentSessionId: input.parentSessionId ?? null,
+      rootSessionId,
+      lineageDepth,
       transcript: input.transcript,
       state,
       tags,
@@ -227,6 +248,31 @@ export class SessionStore {
   }
 
   /**
+   * Return the available parent→child chain for a session. Missing or expired
+   * ancestors are retention boundaries, not resume failures: callers still get
+   * the deepest available suffix so compressed/forked sessions remain usable.
+   */
+  lineage(sessionId: string): SessionRecord[] {
+    const leaf = this.resume(sessionId);
+    if (leaf === null) return [];
+
+    const chain: SessionRecord[] = [leaf];
+    const seen = new Set<string>([leaf.sessionId]);
+    let cursor: string | null = leaf.parentSessionId;
+
+    while (cursor !== null) {
+      if (seen.has(cursor)) break;
+      const parent = this.resume(cursor);
+      if (parent === null) break;
+      chain.unshift(parent);
+      seen.add(parent.sessionId);
+      cursor = parent.parentSessionId;
+    }
+
+    return chain;
+  }
+
+  /**
    * Merge/delete keys in a persisted session state snapshot without rewriting the
    * transcript. This is the durable shared-state whiteboard boundary for long
    * running agents: specialists can write structured handoff state while the
@@ -263,7 +309,7 @@ export class SessionStore {
     const deleted = new Set(deleteKeys);
     const stateAfter = Object.fromEntries(
       Object.entries(nextState).filter(([key]) => !deleted.has(key))
-    ) as JsonObject;
+    );
     this.db
       .prepare("UPDATE sessions SET state_json = ?, saved_at = ? WHERE session_id = ?")
       .run(JSON.stringify(stateAfter), now, input.sessionId);
@@ -398,6 +444,9 @@ function runMigrations(db: DatabaseHandle): void {
 function rowToRecord(row: SessionRow): SessionRecord {
   return {
     sessionId: row.session_id,
+    parentSessionId: row.parent_session_id,
+    rootSessionId: row.root_session_id ?? row.session_id,
+    lineageDepth: row.lineage_depth ?? 0,
     transcript: JSON.parse(row.transcript_json) as SessionTranscriptTurn[],
     state: JSON.parse(row.state_json) as JsonObject,
     tags: JSON.parse(row.tags_json) as string[],
