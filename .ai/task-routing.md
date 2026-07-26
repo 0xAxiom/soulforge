@@ -14,6 +14,8 @@ Before editing files, emit a routing receipt in this exact shape so another agen
 
 ```json
 {
+  "request_class": "agent",
+  "routing_decision": "extend-existing",
   "capabilities_detected": ["memory", "x402-paid", "Base-native"],
   "reuse_checked": ["endpoints/examples/url-inspector-with-memory", "tools/tool-registry"],
   "new_files_needed": false,
@@ -25,7 +27,7 @@ Before editing files, emit a routing receipt in this exact shape so another agen
 }
 ```
 
-If `new_files_needed` is `true`, name the existing examples inspected and explain why none can be extended. If the request is ambiguous, default to extending the nearest existing example and record the assumption in `scope_guardrails`; do not start by scaffolding a new primitive when a nearby example can be adapted.
+Use `request_class: "agent" | "agent-adjacent" | "non-agent"` and `routing_decision: "extend-existing" | "create-new-example" | "redirect-out-of-repo"`. If `request_class` is `non-agent` (for example a mobile app, static website, generic dashboard, or unrelated API), stop before file edits, set `routing_decision` to `redirect-out-of-repo`, and explain the handoff target instead of reshaping SoulForge to fit. If `new_files_needed` is `true`, name the existing examples inspected and explain why none can be extended. If the request is ambiguous, default to extending the nearest existing example and record the assumption in `scope_guardrails`; do not start by scaffolding a new primitive when a nearby example can be adapted.
 
 ## Capability Map
 
