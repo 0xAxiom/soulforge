@@ -86,6 +86,7 @@ export interface WalletProfile {
   readonly tokenBalances: readonly TokenBalance[];
   readonly recentTransactions: readonly RecentTransaction[];
   readonly riskFlags: readonly string[];
+  readonly flowSummary: WalletFlowSummary;
   readonly agentDigest: string;
   readonly summary: string;
   readonly fetchedAt: string;
@@ -152,7 +153,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     }
   }
 
-  const activityTier = inferActivityTier(txCount, lastSeenBlock);
+  const activityTier = inferActivityTier(txCount);
   const riskFlags = inferWalletRiskFlags({
     transactionCount: txCount,
     activityTier,
@@ -161,6 +162,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     recentTransactions,
     errors
   });
+  const flowSummary = summarizeWalletFlow(input.address, recentTransactions);
   const agentDigest = buildWalletAgentDigest({
     address: input.address,
     network: input.network,
@@ -171,7 +173,8 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     isContract,
     tokenBalances,
     recentTransactions,
-    riskFlags
+    riskFlags,
+    flowSummary
   });
   const summary = buildSummary(input.address, nativeBalance, config.nativeSymbol, txCount, activityTier, isContract, tokenBalances.length);
 
@@ -189,6 +192,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     tokenBalances,
     recentTransactions,
     riskFlags,
+    flowSummary,
     agentDigest,
     summary,
     fetchedAt: new Date().toISOString(),
@@ -202,7 +206,9 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
 
 async function rpcCall(endpoint: string, method: string, params: unknown[], timeoutMs: number): Promise<unknown> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
   try {
     const res = await fetch(endpoint, {
       method: "POST",
@@ -229,7 +235,9 @@ interface BlockscoutTokenItem {
 async function fetchTokenBalances(baseUrl: string, address: string, timeoutMs: number): Promise<TokenBalance[]> {
   const url = `${baseUrl}?module=account&action=tokenlist&address=${address}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
@@ -264,7 +272,9 @@ async function fetchRecentTransactions(
 ): Promise<{ transactions: RecentTransaction[]; firstBlock: number | null; lastBlock: number | null }> {
   const url = `${baseUrl}?module=account&action=txlist&address=${address}&sort=desc&page=1&offset=${String(limit)}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
@@ -296,7 +306,7 @@ async function fetchRecentTransactions(
 
 // ─── Inference ────────────────────────────────────────────────────────────────
 
-function inferActivityTier(txCount: number, lastSeenBlock: number | null): ActivityTier {
+function inferActivityTier(txCount: number): ActivityTier {
   if (txCount === 0) return "inactive";
   if (txCount < 10) return "light";
   if (txCount < 100) return "active";
@@ -328,6 +338,27 @@ export interface WalletDigestInput {
   readonly tokenBalances: readonly TokenBalance[];
   readonly recentTransactions: readonly RecentTransaction[];
   readonly riskFlags: readonly string[];
+  readonly flowSummary?: WalletFlowSummary;
+}
+
+export type WalletFlowDirection = "inbound_only" | "outbound_only" | "mixed" | "none";
+
+export interface WalletCounterpartySummary {
+  readonly address: string;
+  readonly interactions: number;
+  readonly inbound: number;
+  readonly outbound: number;
+  readonly totalValueEth: string;
+}
+
+export interface WalletFlowSummary {
+  readonly direction: WalletFlowDirection;
+  readonly sampledTransactions: number;
+  readonly inboundCount: number;
+  readonly outboundCount: number;
+  readonly uniqueCounterparties: number;
+  readonly topCounterparties: readonly WalletCounterpartySummary[];
+  readonly digest: string;
 }
 
 export interface WalletRiskInput {
@@ -337,6 +368,65 @@ export interface WalletRiskInput {
   readonly tokenBalances: readonly TokenBalance[];
   readonly recentTransactions: readonly RecentTransaction[];
   readonly errors: readonly string[];
+}
+
+export function summarizeWalletFlow(address: string, recentTransactions: readonly RecentTransaction[]): WalletFlowSummary {
+  const lowerAddress = address.toLowerCase();
+  const counters = new Map<string, { inbound: number; outbound: number; totalWei: bigint }>();
+  let inboundCount = 0;
+  let outboundCount = 0;
+
+  for (const tx of recentTransactions) {
+    const isInbound = tx.isInbound;
+    if (isInbound) inboundCount += 1;
+    else outboundCount += 1;
+
+    const counterparty = isInbound ? tx.from : (tx.to ?? "unknown");
+    const normalized = counterparty.toLowerCase() === lowerAddress ? "self" : counterparty.toLowerCase();
+    const prior = counters.get(normalized) ?? { inbound: 0, outbound: 0, totalWei: 0n };
+    const valueWei = parseEthToWei(tx.valueEth);
+    counters.set(normalized, {
+      inbound: prior.inbound + (isInbound ? 1 : 0),
+      outbound: prior.outbound + (isInbound ? 0 : 1),
+      totalWei: prior.totalWei + valueWei
+    });
+  }
+
+  const direction: WalletFlowDirection = recentTransactions.length === 0
+    ? "none"
+    : inboundCount > 0 && outboundCount > 0
+      ? "mixed"
+      : inboundCount > 0
+        ? "inbound_only"
+        : "outbound_only";
+
+  const topCounterparties = Array.from(counters.entries())
+    .map(([counterpartyAddress, counts]) => ({
+      address: counterpartyAddress,
+      interactions: counts.inbound + counts.outbound,
+      inbound: counts.inbound,
+      outbound: counts.outbound,
+      totalValueEth: formatEther(counts.totalWei)
+    }))
+    .sort((a, b) => {
+      if (b.interactions !== a.interactions) return b.interactions - a.interactions;
+      const valueDelta = parseEthToWei(b.totalValueEth) - parseEthToWei(a.totalValueEth);
+      if (valueDelta !== 0n) return valueDelta > 0n ? 1 : -1;
+      return a.address.localeCompare(b.address);
+    })
+    .slice(0, 5);
+
+  const digest = buildWalletFlowDigest(direction, recentTransactions.length, inboundCount, outboundCount, topCounterparties);
+
+  return {
+    direction,
+    sampledTransactions: recentTransactions.length,
+    inboundCount,
+    outboundCount,
+    uniqueCounterparties: counters.size,
+    topCounterparties,
+    digest
+  };
 }
 
 export function inferWalletRiskFlags(input: WalletRiskInput): string[] {
@@ -364,7 +454,23 @@ export function buildWalletAgentDigest(input: WalletDigestInput): string {
     ? input.tokenBalances.slice(0, 5).map((token) => token.symbol).join(", ")
     : "no token balances loaded";
   const flags = input.riskFlags.length > 0 ? input.riskFlags.join(", ") : "none";
-  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.`;
+  const flow = input.flowSummary ? ` Flow: ${input.flowSummary.digest}` : "";
+  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.${flow}`;
+}
+
+function buildWalletFlowDigest(
+  direction: WalletFlowDirection,
+  sampledTransactions: number,
+  inboundCount: number,
+  outboundCount: number,
+  topCounterparties: readonly WalletCounterpartySummary[]
+): string {
+  if (sampledTransactions === 0) return "no recent flow sample";
+  const top = topCounterparties[0];
+  const topText = top
+    ? `top counterparty ${shortAddress(top.address)} (${String(top.interactions)} interaction${top.interactions === 1 ? "" : "s"})`
+    : "no counterparty identified";
+  return `${direction}; ${String(inboundCount)} inbound / ${String(outboundCount)} outbound across ${String(sampledTransactions)} sampled txs; ${topText}`;
 }
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
@@ -384,6 +490,19 @@ function formatEther(wei: bigint): string {
   const remainder = wei % 10n ** 18n;
   const decimals = remainder.toString().padStart(18, "0").slice(0, 6).replace(/0+$/, "") || "0";
   return `${whole.toString()}.${decimals}`;
+}
+
+function parseEthToWei(valueEth: string): bigint {
+  const trimmed = valueEth.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return 0n;
+  const [whole = "0", fraction = ""] = trimmed.split(".");
+  const paddedFraction = fraction.padEnd(18, "0").slice(0, 18);
+  return BigInt(whole) * 10n ** 18n + BigInt(paddedFraction || "0");
+}
+
+function shortAddress(address: string): string {
+  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) return address;
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
 function settled<T>(result: PromiseSettledResult<unknown>, fallback: T, errors: string[], label: string): T {

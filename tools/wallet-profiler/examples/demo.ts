@@ -54,6 +54,7 @@ async function main(): Promise<void> {
   console.log("\n─── Agent Digest ─────────────────────────────────────────");
   console.log(p.agentDigest);
   console.log(`Risk Flags: ${p.riskFlags.length > 0 ? p.riskFlags.join(", ") : "none"}`);
+  console.log(`Flow:       ${p.flowSummary.digest}`);
   console.log(`\nFetched at: ${p.fetchedAt}`);
 }
 

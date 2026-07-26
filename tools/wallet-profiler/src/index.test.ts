@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, buildWalletAgentDigest, inferWalletRiskFlags } from "./index.js";
+import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, buildWalletAgentDigest, inferWalletRiskFlags, summarizeWalletFlow } from "./index.js";
 
 describe("WalletProfilerInputSchema", () => {
   it("accepts a valid base address", () => {
@@ -83,6 +83,53 @@ describe("WalletProfilerInputSchema", () => {
     });
 
     expect(flags).toEqual(["thin_history", "partial_profile", "recent_outbound_only"]);
+  });
+
+  it("summarizes sampled flow by direction and top counterparty", () => {
+    const wallet = "0x2222222222222222222222222222222222222222";
+    const counterparty = "0x1111111111111111111111111111111111111111";
+    const flow = summarizeWalletFlow(wallet, [
+      {
+        hash: "0x1",
+        blockNumber: 1,
+        timestamp: "2026-07-02T00:00:00.000Z",
+        from: counterparty,
+        to: wallet,
+        valueEth: "0.1",
+        isInbound: true
+      },
+      {
+        hash: "0x2",
+        blockNumber: 2,
+        timestamp: "2026-07-03T00:00:00.000Z",
+        from: wallet,
+        to: counterparty,
+        valueEth: "0.25",
+        isInbound: false
+      },
+      {
+        hash: "0x3",
+        blockNumber: 3,
+        timestamp: "2026-07-04T00:00:00.000Z",
+        from: "0x3333333333333333333333333333333333333333",
+        to: wallet,
+        valueEth: "1",
+        isInbound: true
+      }
+    ]);
+
+    expect(flow.direction).toBe("mixed");
+    expect(flow.inboundCount).toBe(2);
+    expect(flow.outboundCount).toBe(1);
+    expect(flow.uniqueCounterparties).toBe(2);
+    expect(flow.topCounterparties[0]).toEqual({
+      address: counterparty,
+      interactions: 2,
+      inbound: 1,
+      outbound: 1,
+      totalValueEth: "0.35"
+    });
+    expect(flow.digest).toContain("mixed; 2 inbound / 1 outbound");
   });
 
   it("builds an agent-digestible wallet summary", () => {
