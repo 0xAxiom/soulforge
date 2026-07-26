@@ -143,3 +143,25 @@ export type {
   X402ReceiptVerificationErrorCode,
   X402ReceiptVerificationReceipt,
 } from "./x402-receipt.js";
+
+export {
+  IdempotencyBoundaryErrorCodeSchema,
+  IdempotencyReceiptSchema,
+  IdempotencyStatusSchema,
+  MemoryIdempotencyStore,
+  checkIdempotency,
+  commitIdempotency,
+  idempotencyKeyDigest,
+  requestFingerprint,
+} from "./idempotency.js";
+export type {
+  CheckIdempotencyInput,
+  CheckIdempotencyResult,
+  CommitIdempotencyInput,
+  CommitIdempotencyResult,
+  IdempotencyBoundaryErrorCode,
+  IdempotencyReceipt,
+  IdempotencyRecord,
+  IdempotencyStatus,
+  IdempotencyStore,
+} from "./idempotency.js";

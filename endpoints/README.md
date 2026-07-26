@@ -26,6 +26,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Webhook receiver boundary | `src/webhook-receiver.ts` | HTTP-shaped signed webhook dispatcher that verifies raw bodies before handler side effects. |
 | API-key verifier | `src/api-key.ts` | Fail-closed bearer/custom-header API-key verification with hashed credentials and observability-safe receipts. |
 | x402 receipt verifier | `src/x402-receipt.ts` | Fail-closed paid-route receipt boundary that checks amount, network, and configured pay-to before business logic. |
+| Idempotency boundary | `src/idempotency.ts` | Reserves first execution, rejects in-flight/conflicting duplicates, and replays committed responses for side-effecting endpoint routes. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
 | MCP eval scorer discovery | `examples/soulforge-mcp-server/handlers/eval-scorer-index.ts` | Derives `soulforge://eval/scorers` metadata and per-scorer documentation bundles from `eval/score`. |
@@ -33,6 +34,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | API-key template | `templates/api-key-endpoint.md` | Bearer-token authenticated endpoint template; schema-first typed-function pattern. |
 | A2A template | `templates/a2a-endpoint.md` | Agent-to-Agent (A2A) compatible endpoint: Agent Card discovery, JSON-RPC task endpoint, manifest alignment. |
 | Webhook receiver template | `templates/webhook-receiver.md` | Signed callback endpoint pattern with raw-body verification, event dispatch, and safe receipts. |
+| Idempotent endpoint template | `templates/idempotent-endpoint.md` | Side-effecting endpoint pattern with `Idempotency-Key` reservation, conflict rejection, and replayed committed responses. |
 | URL inspector | `examples/url-inspector/` | Paid x402 endpoint example. |
 | URL inspector with memory | `examples/url-inspector-with-memory/` | Local memory-backed endpoint reference. |
 
@@ -93,6 +95,26 @@ Verify locally:
 ```bash
 npm run test -- endpoints/src/api-key.test.ts
 npx tsx endpoints/examples/api-key-verifier.ts
+```
+
+## Idempotency Boundary
+
+Side-effecting endpoints should reserve an `Idempotency-Key` before business logic runs, then commit the response after the side effect succeeds. `checkIdempotency()` fails closed for missing/malformed keys, in-flight duplicates, expired records, and key reuse with a different request fingerprint. Completed matching requests return `action: "replay"` with the stored response.
+
+```ts
+import { checkIdempotency, commitIdempotency, MemoryIdempotencyStore } from "./endpoints/src/index.js";
+
+const store = new MemoryIdempotencyStore();
+const idem = checkIdempotency({ headers: request.headers, method: "POST", route: "/api/run", body: input, store });
+if (!idem.ok) return Response.json({ error: idem.code }, { status: idem.status });
+if (idem.action === "replay") return Response.json(idem.response, { status: idem.statusCode ?? 200 });
+// execute side effect once, then commit response for replay
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/idempotency.test.ts
+npx tsx endpoints/examples/idempotency-boundary.ts
 ```
 
 ## MCP HTTP Auth Boundary

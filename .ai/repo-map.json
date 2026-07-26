@@ -126,7 +126,8 @@
         "endpoints/examples/a2a-wallet-analyst",
         "endpoints/examples/social-channel-ingress",
         "endpoints/examples/soulforge-launch",
-        "endpoints/examples/soulforge-mcp-server"
+        "endpoints/examples/soulforge-mcp-server",
+        "endpoints/examples/idempotency-boundary.ts"
       ],
       "tests": [
         "npm run test -- endpoints"
@@ -135,7 +136,8 @@
         "HTTP responses",
         "payment manifests",
         "tool calls",
-        "payment receipts"
+        "payment receipts",
+        "idempotency receipts"
       ]
     },
     "memory": {
