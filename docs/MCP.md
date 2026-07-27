@@ -217,7 +217,22 @@ Output: Plain text, ≤200 words.
 Delegation preflight prompt that asks the caller to inspect the raw soul or `soul_state` output, summarize declared scope/refusals/voice, identify state schema or caller-authorization boundaries, and name the safest next delegation verb.
 
 Input: `soul_path?`
-Output: Prompt messages for a structured inspection.
+Output: Prompt messages requiring exactly one JSON object:
+
+```json
+{
+  "soul_name": "starter-soul",
+  "soul_version": "0.1.0",
+  "delegation_safe": false,
+  "safest_next_verb": "refuse | clarify | delegate | read-only-inspect | eval-first",
+  "scope_summary": "one sentence describing what this soul may do",
+  "refusal_boundaries": ["boundary copied or summarized from the soul"],
+  "state_or_caller_requirements": ["state_schema and allowed_callers requirements, or 'none declared'"],
+  "blocker_reason": "required when delegation_safe is false; null only when safe"
+}
+```
+
+If capabilities, refusals, state schema, or caller authorization are missing or ambiguous for the requested task, the prompt tells the caller to fail closed with `delegation_safe=false`; silence never implies write permission.
 
 #### `run_eval_before_handoff`
 
