@@ -31,6 +31,9 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Resource | `soulforge://eval/scorers` | JSON index of deterministic eval scorers with source, test, example, and verification metadata |
 | Resource | `soulforge://eval/scorers/{name}` | JSON documentation bundle for one eval scorer |
 | Prompt | `soulforge_intro` | ≤200-word plain-text agent introduction |
+| Prompt | `inspect_soul` | Delegation preflight for identity, scope, refusals, voice, and state contract |
+| Prompt | `run_eval_before_handoff` | Bounded eval checklist before trusting or handing work to a soul |
+| Prompt | `review_runtime_guardrails` | Selects deterministic guardrail tools and block conditions before execution |
 
 ---
 
@@ -105,7 +108,12 @@ soulforge-mcp-server/
 │   ├── tool-index.ts       ← soulforge://tools index + tool README resources
 │   ├── eval-scorer-index.ts ← soulforge://eval/scorers index + scorer doc bundles
 │   ├── workflow.ts         ← workflow_validate
-│   └── observability.ts    ← obs_report
+│   ├── observability.ts    ← obs_report
+│   ├── socket-validate.ts  ← socket_validate
+│   ├── network-filter.ts   ← network_filter
+│   ├── persona.ts          ← persona_check
+│   ├── hallucination.ts    ← hallucination_check
+│   └── tool-call-accuracy.ts ← tool_call_accuracy_check
 └── __tests__/
     └── handlers.test.ts    ← unit tests for all handlers
 ```

@@ -405,6 +405,106 @@ server.prompt(
   }
 );
 
+server.prompt(
+  "inspect_soul",
+  "Guide a caller through inspecting a soul before delegation: identity, scope, refusal policy, voice, and state contract.",
+  { soul_path: z.string().optional().describe("Soul to inspect. Default: starter-soul.md") },
+  ({ soul_path }) => {
+    try {
+      const state = soulState(soul_path !== undefined ? { soul_path } : {});
+      return {
+        messages: [{
+          role: "user",
+          content: {
+            type: "text",
+            text: [
+              `Inspect the SoulForge soul "${state.name}" before delegating work to it.`,
+              "",
+              "Use the available MCP resources/tools in this order:",
+              "1. Read the raw soul via soulforge://souls/{name} or call soul_state for parsed frontmatter.",
+              "2. Summarize the soul's declared scope, refusal policy, and voice constraints.",
+              "3. Identify any state_schema or allowed_callers requirements before assuming writes are safe.",
+              "4. State the safest next delegation verb, or refuse delegation if the requested task crosses a boundary.",
+              "",
+              "Known parsed fields:",
+              `- version: ${state.version}`,
+              `- capabilities: ${state.capabilities.length > 0 ? state.capabilities.join(", ") : "none declared"}`,
+              `- refusals: ${state.refusals.length > 0 ? state.refusals.join(", ") : "none declared"}`,
+              ...(state.voice_notes ? [`- voice_notes: ${state.voice_notes}`] : []),
+            ].join("\n"),
+          },
+        }],
+      };
+    } catch (err) {
+      throw new Error(`Failed to inspect soul: ${(err as Error).message}`);
+    }
+  }
+);
+
+server.prompt(
+  "run_eval_before_handoff",
+  "Prepare a bounded eval pass before trusting or handing work to a soul.",
+  {
+    soul_path: z.string().optional().describe("Soul to evaluate. Default: starter-soul.md"),
+    golden_set: z.string().optional().describe("Golden set folder to request. Default: the soul's matching set."),
+    max_goldens: z.string().optional().describe("Optional small integer budget for a quick pass."),
+  },
+  ({ soul_path, golden_set, max_goldens }) => ({
+    messages: [{
+      role: "user",
+      content: {
+        type: "text",
+        text: [
+          "Before handing work to this SoulForge agent, run a receipt-backed eval pass.",
+          "",
+          "Call eval_run with:",
+          JSON.stringify({
+            ...(soul_path !== undefined && { soul_path }),
+            ...(golden_set !== undefined && { golden_set }),
+            ...(max_goldens !== undefined && { max_goldens: Number.parseInt(max_goldens, 10) }),
+          }, null, 2),
+          "",
+          "Then report passed, failed, skipped, total, cache_hits, and any failure IDs. Do not claim the handoff is safe unless eval_run returns zero failures or the remaining failures are explicitly out of scope for this task.",
+        ].join("\n"),
+      },
+    }],
+  })
+);
+
+server.prompt(
+  "review_runtime_guardrails",
+  "Select deterministic SoulForge guardrail checks before runtime execution.",
+  {
+    task: z.string().describe("The planned runtime action or handoff."),
+    network: z.string().optional().describe("Optional chain/network context, e.g. base or eip155:8453."),
+  },
+  ({ task, network }) => ({
+    messages: [{
+      role: "user",
+      content: {
+        type: "text",
+        text: [
+          "Review the runtime guardrails for this SoulForge task before execution.",
+          "",
+          `Task: ${task}`,
+          ...(network ? [`Network: ${network}`] : []),
+          "",
+          "Use deterministic MCP tools where relevant:",
+          "- state_schema_validate before writing runtime state.",
+          "- workflow_validate before executing a multi-step pipeline.",
+          "- socket_validate before passing handoff data between steps.",
+          "- network_filter before dispatching network-scoped tools.",
+          "- persona_check and hallucination_check before trusting or publishing model-written output.",
+          "- tool_call_accuracy_check after an agent trace to verify only authorized tools were used.",
+          "- obs_report when reporting behavior from JSONL telemetry.",
+          "",
+          "Return the minimum check set, the exact tool inputs to call, and the condition that would block execution.",
+        ].join("\n"),
+      },
+    }],
+  })
+);
+
 // ── Transport ─────────────────────────────────────────────────────────────────
 
 const transport = new StdioServerTransport();

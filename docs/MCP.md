@@ -209,8 +209,29 @@ Expected shape: `valid: false` with an `issues[]` entry for the missing `canonic
 
 Returns a condensed description of the agent (name, capabilities, refusals) formatted as a natural-language introduction. Useful when one agent needs to explain another agent's profile to a user.
 
-Input: `soul_path?`  
+Input: `soul_path?`
 Output: Plain text, ≤200 words.
+
+#### `inspect_soul`
+
+Delegation preflight prompt that asks the caller to inspect the raw soul or `soul_state` output, summarize declared scope/refusals/voice, identify state schema or caller-authorization boundaries, and name the safest next delegation verb.
+
+Input: `soul_path?`
+Output: Prompt messages for a structured inspection.
+
+#### `run_eval_before_handoff`
+
+Eval preflight prompt that tells a caller to invoke `eval_run` with an optional `soul_path`, `golden_set`, and small `max_goldens` budget before trusting or handing work to a soul. The prompt requires reporting pass/fail/skip totals and failure IDs before claiming the handoff safe.
+
+Input: `soul_path?`, `golden_set?`, `max_goldens?`
+Output: Prompt messages for a receipt-backed eval run.
+
+#### `review_runtime_guardrails`
+
+Runtime guardrail selection prompt. Given a planned task and optional network, it chooses the minimum relevant deterministic checks from `state_schema_validate`, `workflow_validate`, `socket_validate`, `network_filter`, `persona_check`, `hallucination_check`, `tool_call_accuracy_check`, and `obs_report`, then asks the caller to state exact inputs and block conditions.
+
+Input: `task`, `network?`
+Output: Prompt messages for guardrail selection.
 
 ---
 
