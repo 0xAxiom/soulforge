@@ -19,6 +19,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
+| Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 
 ## Event contract
@@ -139,6 +140,28 @@ npx tsx observability/examples/burn-rate.ts
 ```
 
 Failure behavior: invalid windows throw synchronously; malformed event timestamps are excluded from the rolling forecast but still count toward total spend so bad clocks do not hide budget usage.
+
+## Turn cost tracker
+
+Use `buildTurnCostReport` when aggregate spend is not enough and operators need to find the expensive agent turns inside a trace:
+
+```ts
+import { buildTurnCostReport, formatTurnCostReport } from "./src/index.js";
+
+const report = buildTurnCostReport(events, {
+  budgetUsd: 0.025,
+  limit: 5
+});
+console.log(formatTurnCostReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/turn-cost.ts
+```
+
+Failure behavior: invalid budgets or limits throw synchronously; zero-cost events are skipped; missing `session_id` or `turn_id` values are grouped under stable `unknown-*` labels instead of disappearing.
 
 ## Receipt completeness
 

@@ -63,3 +63,5 @@ export type {
   TraceTimelineOptions,
   TraceTimelineReport
 } from "./trace-timeline.js";
+export { buildTurnCostReport, formatTurnCostReport } from "./turn-cost.js";
+export type { TurnCostBucket, TurnCostOptions, TurnCostReport } from "./turn-cost.js";
