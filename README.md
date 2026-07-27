@@ -117,7 +117,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | Module | Status | Verification |
 | --- | --- | --- |
 | `souls/` | Schema, examples, validate CLI | `npm run validate-souls` |
-| `memory/` | Local-first memory contracts: Map KV, explicit self-edit receipts, SQLite long-term, composite recall scoring, procedural memory document parsing, reflection, session resume with shared-state write receipts and lineage chains, typed state-schema validation, telemetry | `npm run test -- memory` |
+| `memory/` | Local-first memory contracts: Map KV, explicit self-edit receipts, deterministic promotion planning, SQLite long-term, composite recall scoring, procedural memory document parsing, reflection, session resume with shared-state write receipts and lineage chains, typed state-schema validation, telemetry | `npm run test -- memory` |
 | `eval/` | JSONL traces, goldens, scoring, diff, cache, deterministic scorers, persona scope-boundary checks, action-format checks, typed assertion metrics, artifact-contract checks, refusal-boundary checks, planning-trace, loop-stop, state-write coverage checks, tool-call trace extraction, and ShareGPT trajectory export | `npm run eval -- run --soul souls/examples/starter-soul.md` |
 | `observability/` | JSONL sink, cost ledger, cost attribution, per-turn cost tracking, budget guard, burn-rate forecast, receipt completeness audit, trace timeline, latency histogram/dashboard, error grouping/dashboard | `npm run test -- observability` |
 | `tools/tool-planner/` | Plan-first tool execution with speculative-call refusal, per-turn loop limits, synthesis framing, and replayable planned-call receipts | `npx tsx tools/tool-planner/examples/basic-plan.ts` |

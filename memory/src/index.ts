@@ -64,3 +64,13 @@ export type {
   ProceduralMemoryParseReport,
   ProceduralMemorySection
 } from "./procedural.js";
+export { formatMemoryPromotionPlan, planMemoryPromotion } from "./promotion.js";
+export type {
+  MemoryPromotionAction,
+  MemoryPromotionActionType,
+  MemoryPromotionInput,
+  MemoryPromotionIssue,
+  MemoryPromotionIssueCode,
+  MemoryPromotionPlan,
+  MemoryPromotionSignal
+} from "./promotion.js";

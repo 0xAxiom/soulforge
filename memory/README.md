@@ -21,6 +21,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Self-edit tool | `src/self-edit.ts` | Explicit memory mutation boundary that turns agent writes/deletes into replayable receipts. |
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
+| Promotion Planner | `src/promotion.ts` | Deterministically maps explicit tier-promotion signals into replayable memory actions before callers mutate storage. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history; `lineage()` returns available parent→child ancestry across compression or fork boundaries. |
 | State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter and validate runtime state snapshots before persistence/resume. |
 | Procedural Memory | `src/procedural.ts` | Parse skill-shaped procedure documents into structured memory records and deterministic prompt blocks. |
@@ -42,11 +43,12 @@ npm run memory:example
 npx tsx memory/examples/state-schema.ts
 npx tsx memory/examples/self-edit.ts
 npx tsx memory/examples/procedural-memory.ts
+npx tsx memory/examples/promotion-plan.ts
 npx tsx memory/examples/session-state.ts
 npx tsx memory/examples/session-lineage.ts
 ```
 
-The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
+The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -65,6 +67,7 @@ import {
   executeSelfEditMemoryTool,
   LongTermMemoryStore,
   parseProceduralMemoryDocument,
+  planMemoryPromotion,
   ReflectionPipeline,
   SessionStore,
   ShortTermMemory,
@@ -169,6 +172,14 @@ if (stateReport?.ok === false) {
 
 const procedure = parseProceduralMemoryDocument(`# Debug Runbook\n\n## Problem\nA repeatable fix needs replayable steps.\n\n## Steps\n1. Reproduce the failure.\n2. Patch the smallest boundary.\n\n## Verification\n- npm run test -- memory\n`);
 console.log(procedure.document?.summary);
+
+const promotion = planMemoryPromotion({
+  signal: "workflow_step_completed",
+  workflowId: "research-to-build",
+  stepId: "verify",
+  stateSnapshot: { build_passed: true }
+});
+console.log(promotion.actions[0]?.key); // checkpoint:research-to-build:verify
 ```
 
 ## Session Resume
