@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { filterByNetwork, getKnownNetwork, normalizeNetworkId } from "./index.js";
+import {
+  filterByNetwork,
+  fromAgentKitProvider,
+  fromAgentKitProviders,
+  getKnownNetwork,
+  normalizeNetworkId,
+} from "./index.js";
 
 const tools = [
   { name: "base-payments", networks: ["base", "base-sepolia"] },
@@ -37,5 +43,32 @@ describe("Robinhood Chain network support", () => {
       "rh-caip-tool",
     ]);
     expect(result.pruned.map((tool) => tool.name)).toEqual(["base-payments"]);
+  });
+});
+
+describe("AgentKit provider adapter", () => {
+  it("converts dynamic supportsNetwork providers into static network-scoped tools", () => {
+    const provider = {
+      name: "agentkit-base-action",
+      supportsNetwork: (network: string) => network === "base" || network === "eip155:8453",
+    };
+
+    const tool = fromAgentKitProvider(provider);
+    expect(tool.networks).toEqual(["base"]);
+
+    const result = filterByNetwork([tool], "8453");
+    expect(result.available.map((candidate) => candidate.name)).toEqual(["agentkit-base-action"]);
+  });
+
+  it("keeps unsupported dynamic providers out of MCP-visible tool lists", () => {
+    const providers = fromAgentKitProviders([
+      { name: "base-wallet", supportsNetwork: (network: string) => network === "base" },
+      { name: "ethereum-wallet", supportsNetwork: (network: string) => network === "eip155:1" },
+    ]);
+
+    const result = filterByNetwork(providers, "base-sepolia");
+
+    expect(result.available).toEqual([]);
+    expect(result.pruned.map((candidate) => candidate.name)).toEqual(["base-wallet", "ethereum-wallet"]);
   });
 });

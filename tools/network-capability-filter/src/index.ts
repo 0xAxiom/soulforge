@@ -17,6 +17,8 @@ import { randomUUID } from "node:crypto";
 import type { JsonObject, ObservabilitySink } from "../../../observability/src/types.js";
 import { nowIso } from "../../../observability/src/types.js";
 import type {
+  AgentKitAdapterOptions,
+  AgentKitNetworkProvider,
   FilterResult,
   NetworkDefinition,
   NetworkScopedTool,
@@ -24,7 +26,15 @@ import type {
   ValidationReport,
 } from "./types.js";
 
-export type { FilterResult, NetworkDefinition, NetworkScopedTool, PrunedTool, ValidationReport };
+export type {
+  AgentKitAdapterOptions,
+  AgentKitNetworkProvider,
+  FilterResult,
+  NetworkDefinition,
+  NetworkScopedTool,
+  PrunedTool,
+  ValidationReport,
+};
 
 // ---------------------------------------------------------------------------
 // Known networks + aliases
@@ -89,6 +99,59 @@ export function normalizeNetworkId(network: string): string {
 export function getKnownNetwork(network: string): NetworkDefinition | undefined {
   const normalized = normalizeNetworkId(network);
   return KNOWN_NETWORKS.find((candidate) => candidate.id === normalized);
+}
+
+// ---------------------------------------------------------------------------
+// AgentKit provider adapter
+// ---------------------------------------------------------------------------
+
+function aliasesForProbe(network: string, options: Required<Omit<AgentKitAdapterOptions, "candidateNetworks">>): string[] {
+  const normalized = normalizeNetworkId(network);
+  const aliases = [normalized];
+  const definition = getKnownNetwork(normalized);
+  if (definition !== undefined) {
+    if (options.probeCaip2) {
+      aliases.push(definition.caip2);
+    }
+    if (options.probeChainId) {
+      aliases.push(String(definition.chainId));
+    }
+  }
+  return Array.from(new Set(aliases));
+}
+
+/**
+ * Convert an AgentKit-style dynamic provider into SoulForge's static network
+ * descriptor shape before calling filterByNetwork or exporting an MCP tool list.
+ */
+export function fromAgentKitProvider<T extends AgentKitNetworkProvider>(
+  provider: T,
+  options: AgentKitAdapterOptions = {}
+): T & NetworkScopedTool {
+  const resolvedOptions = {
+    probeCaip2: options.probeCaip2 ?? true,
+    probeChainId: options.probeChainId ?? true,
+  };
+  const candidates = options.candidateNetworks ?? KNOWN_NETWORKS.map((network) => network.id);
+  const networks: string[] = [];
+
+  for (const candidate of candidates) {
+    const normalized = normalizeNetworkId(candidate);
+    const supported = aliasesForProbe(normalized, resolvedOptions).some((alias) => provider.supportsNetwork(alias));
+    if (supported && !networks.includes(normalized)) {
+      networks.push(normalized);
+    }
+  }
+
+  return { ...provider, networks };
+}
+
+/** Convert a list of AgentKit-style dynamic providers into network-scoped tools. */
+export function fromAgentKitProviders<T extends AgentKitNetworkProvider>(
+  providers: readonly T[],
+  options: AgentKitAdapterOptions = {}
+): Array<T & NetworkScopedTool> {
+  return providers.map((provider) => fromAgentKitProvider(provider, options));
 }
 
 // ---------------------------------------------------------------------------

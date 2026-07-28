@@ -37,6 +37,27 @@ export interface NetworkScopedTool {
   readonly networks: readonly string[];
 }
 
+/** AgentKit-style dynamic tool descriptor. */
+export interface AgentKitNetworkProvider {
+  readonly name: string;
+  readonly description?: string | undefined;
+  /**
+   * Return true when this provider can run on the supplied network alias,
+   * chain id string, or CAIP-2 id.
+   */
+  supportsNetwork(network: string): boolean;
+}
+
+/** Options for converting dynamic provider capabilities into static tool scope. */
+export interface AgentKitAdapterOptions {
+  /** Candidate networks to probe. Defaults to SoulForge known network ids. */
+  readonly candidateNetworks?: readonly string[];
+  /** Also probe CAIP-2 aliases for known networks. Defaults to true. */
+  readonly probeCaip2?: boolean | undefined;
+  /** Also probe decimal chain-id aliases for known networks. Defaults to true. */
+  readonly probeChainId?: boolean | undefined;
+}
+
 /** A tool that was filtered out, with the reason why. */
 export interface PrunedTool {
   readonly name: string;

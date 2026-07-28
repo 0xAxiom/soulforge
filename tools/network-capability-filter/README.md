@@ -64,7 +64,12 @@ Robinhood Chain metadata is sourced from `https://chainid.network/chains.json` (
 ## API
 
 ```typescript
-import { filterByNetwork, CapabilityFilter, getKnownNetwork } from "./tools/network-capability-filter/src/index.js";
+import {
+  CapabilityFilter,
+  filterByNetwork,
+  fromAgentKitProviders,
+  getKnownNetwork,
+} from "./tools/network-capability-filter/src/index.js";
 
 // Pure function — no side effects
 const result = filterByNetwork(tools, "rh-testnet");
@@ -83,6 +88,21 @@ const available = filter.availableFor("base");
 // Validate pool before use
 const { valid, issues } = filter.validate();
 ```
+
+## AgentKit provider bridge
+
+AgentKit-style providers often expose `supportsNetwork(network)` instead of a static `networks` array. Convert them once before filtering or exporting an MCP tool list:
+
+```typescript
+const providers = fromAgentKitProviders([
+  { name: "base-wallet", supportsNetwork: (network) => network === "base" },
+  { name: "base-pay", supportsNetwork: (network) => network === "eip155:8453" },
+]);
+
+const baseTools = filterByNetwork(providers, "8453").available;
+```
+
+The adapter probes known SoulForge network ids plus CAIP-2 and decimal chain-id aliases by default. Providers that support none of the probed networks get `networks: []`, so `CapabilityFilter.validate()` and `filterByNetwork()` keep them out of model and MCP listings with an explicit pruning reason.
 
 ## NetworkScopedTool type
 
