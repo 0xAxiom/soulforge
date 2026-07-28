@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, buildWalletAgentDigest, inferWalletRiskFlags, summarizeWalletFlow } from "./index.js";
+import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, buildWalletAgentDigest, classifyWalletBehavior, inferWalletRiskFlags, summarizeWalletFlow } from "./index.js";
 
 describe("WalletProfilerInputSchema", () => {
   it("accepts a valid base address", () => {
@@ -130,6 +130,69 @@ describe("WalletProfilerInputSchema", () => {
       totalValueEth: "0.35"
     });
     expect(flow.digest).toContain("mixed; 2 inbound / 1 outbound");
+  });
+
+  it("classifies behavior tags and planner notes from sampled flow", () => {
+    const flow = summarizeWalletFlow("0x2222222222222222222222222222222222222222", [
+      {
+        hash: "0x1",
+        blockNumber: 1,
+        timestamp: "2026-07-02T00:00:00.000Z",
+        from: "0x1111111111111111111111111111111111111111",
+        to: "0x2222222222222222222222222222222222222222",
+        valueEth: "0.1",
+        isInbound: true
+      },
+      {
+        hash: "0x2",
+        blockNumber: 2,
+        timestamp: "2026-07-03T00:00:00.000Z",
+        from: "0x3333333333333333333333333333333333333333",
+        to: "0x2222222222222222222222222222222222222222",
+        valueEth: "0.2",
+        isInbound: true
+      },
+      {
+        hash: "0x3",
+        blockNumber: 3,
+        timestamp: "2026-07-04T00:00:00.000Z",
+        from: "0x4444444444444444444444444444444444444444",
+        to: "0x2222222222222222222222222222222222222222",
+        valueEth: "0.3",
+        isInbound: true
+      }
+    ]);
+
+    const behavior = classifyWalletBehavior({
+      transactionCount: 14,
+      activityTier: "active",
+      isContract: false,
+      tokenBalances: [],
+      riskFlags: [],
+      flowSummary: flow
+    });
+
+    expect(behavior.primaryUseCase).toBe("flow_sink");
+    expect(behavior.confidence).toBe("high");
+    expect(behavior.tags).toEqual(["active_eoa", "inbound_sink"]);
+    expect(behavior.plannerNotes).toContain("Recent sample only receives funds; verify spend authority separately before planning outbound actions.");
+    expect(behavior.digest).toContain("flow_sink");
+  });
+
+  it("keeps behavior confidence low for partial profiles", () => {
+    const behavior = classifyWalletBehavior({
+      transactionCount: 0,
+      activityTier: "inactive",
+      isContract: false,
+      tokenBalances: [],
+      riskFlags: ["no_transaction_history", "partial_profile"],
+      flowSummary: summarizeWalletFlow("0x2222222222222222222222222222222222222222", [])
+    });
+
+    expect(behavior.primaryUseCase).toBe("cold_wallet");
+    expect(behavior.confidence).toBe("low");
+    expect(behavior.tags).toEqual(["new_wallet", "partial_profile"]);
+    expect(behavior.plannerNotes.length).toBe(2);
   });
 
   it("builds an agent-digestible wallet summary", () => {

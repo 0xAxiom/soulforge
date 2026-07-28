@@ -55,6 +55,11 @@ async function main(): Promise<void> {
   console.log(p.agentDigest);
   console.log(`Risk Flags: ${p.riskFlags.length > 0 ? p.riskFlags.join(", ") : "none"}`);
   console.log(`Flow:       ${p.flowSummary.digest}`);
+  console.log(`Behavior:   ${p.behaviorSummary.digest}`);
+  if (p.behaviorSummary.plannerNotes.length > 0) {
+    console.log("Planner notes:");
+    for (const note of p.behaviorSummary.plannerNotes) console.log(`  • ${note}`);
+  }
   console.log(`\nFetched at: ${p.fetchedAt}`);
 }
 

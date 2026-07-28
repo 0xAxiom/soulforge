@@ -87,6 +87,7 @@ export interface WalletProfile {
   readonly recentTransactions: readonly RecentTransaction[];
   readonly riskFlags: readonly string[];
   readonly flowSummary: WalletFlowSummary;
+  readonly behaviorSummary: WalletBehaviorSummary;
   readonly agentDigest: string;
   readonly summary: string;
   readonly fetchedAt: string;
@@ -163,6 +164,14 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     errors
   });
   const flowSummary = summarizeWalletFlow(input.address, recentTransactions);
+  const behaviorSummary = classifyWalletBehavior({
+    transactionCount: txCount,
+    activityTier,
+    isContract,
+    tokenBalances,
+    riskFlags,
+    flowSummary
+  });
   const agentDigest = buildWalletAgentDigest({
     address: input.address,
     network: input.network,
@@ -174,7 +183,8 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     tokenBalances,
     recentTransactions,
     riskFlags,
-    flowSummary
+    flowSummary,
+    behaviorSummary
   });
   const summary = buildSummary(input.address, nativeBalance, config.nativeSymbol, txCount, activityTier, isContract, tokenBalances.length);
 
@@ -193,6 +203,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     recentTransactions,
     riskFlags,
     flowSummary,
+    behaviorSummary,
     agentDigest,
     summary,
     fetchedAt: new Date().toISOString(),
@@ -339,6 +350,7 @@ export interface WalletDigestInput {
   readonly recentTransactions: readonly RecentTransaction[];
   readonly riskFlags: readonly string[];
   readonly flowSummary?: WalletFlowSummary;
+  readonly behaviorSummary?: WalletBehaviorSummary;
 }
 
 export type WalletFlowDirection = "inbound_only" | "outbound_only" | "mixed" | "none";
@@ -368,6 +380,35 @@ export interface WalletRiskInput {
   readonly tokenBalances: readonly TokenBalance[];
   readonly recentTransactions: readonly RecentTransaction[];
   readonly errors: readonly string[];
+}
+
+export type WalletBehaviorTag =
+  | "new_wallet"
+  | "thin_history"
+  | "active_eoa"
+  | "power_user"
+  | "contract_wallet"
+  | "inbound_sink"
+  | "outbound_sender"
+  | "two_way_flow"
+  | "token_collector"
+  | "partial_profile";
+
+export interface WalletBehaviorInput {
+  readonly transactionCount: number;
+  readonly activityTier: ActivityTier;
+  readonly isContract: boolean;
+  readonly tokenBalances: readonly TokenBalance[];
+  readonly riskFlags: readonly string[];
+  readonly flowSummary: WalletFlowSummary;
+}
+
+export interface WalletBehaviorSummary {
+  readonly primaryUseCase: "unknown" | "cold_wallet" | "active_eoa" | "contract_account" | "collector" | "flow_sink" | "flow_sender";
+  readonly confidence: "low" | "medium" | "high";
+  readonly tags: readonly WalletBehaviorTag[];
+  readonly plannerNotes: readonly string[];
+  readonly digest: string;
 }
 
 export function summarizeWalletFlow(address: string, recentTransactions: readonly RecentTransaction[]): WalletFlowSummary {
@@ -445,6 +486,35 @@ export function inferWalletRiskFlags(input: WalletRiskInput): string[] {
   return flags;
 }
 
+export function classifyWalletBehavior(input: WalletBehaviorInput): WalletBehaviorSummary {
+  const tags: WalletBehaviorTag[] = [];
+  const plannerNotes: string[] = [];
+
+  if (input.transactionCount === 0) tags.push("new_wallet");
+  if (input.riskFlags.includes("thin_history")) tags.push("thin_history");
+  if (input.activityTier === "active" && !input.isContract) tags.push("active_eoa");
+  if (input.activityTier === "power") tags.push("power_user");
+  if (input.isContract) tags.push("contract_wallet");
+  if (input.flowSummary.direction === "inbound_only") tags.push("inbound_sink");
+  if (input.flowSummary.direction === "outbound_only") tags.push("outbound_sender");
+  if (input.flowSummary.direction === "mixed") tags.push("two_way_flow");
+  if (input.tokenBalances.length >= 3) tags.push("token_collector");
+  if (input.riskFlags.includes("partial_profile")) tags.push("partial_profile");
+
+  if (input.transactionCount === 0) plannerNotes.push("Treat this as an unfunded or newly created wallet until another funding signal exists.");
+  if (input.riskFlags.includes("thin_history")) plannerNotes.push("Ask for stronger provenance before using this wallet as a trust signal.");
+  if (input.isContract) plannerNotes.push("Do not assume EOA signing ability; route calls through contract-wallet or account-abstraction paths.");
+  if (input.flowSummary.direction === "inbound_only") plannerNotes.push("Recent sample only receives funds; verify spend authority separately before planning outbound actions.");
+  if (input.flowSummary.direction === "outbound_only") plannerNotes.push("Recent sample only sends funds; check replenishment or funding source before paid workflows.");
+  if (input.riskFlags.includes("partial_profile")) plannerNotes.push("Profile is partial because one or more upstream reads failed; keep confidence bounded.");
+
+  const primaryUseCase = inferPrimaryUseCase(input, tags);
+  const confidence = inferBehaviorConfidence(input, tags);
+  const digest = buildWalletBehaviorDigest(primaryUseCase, confidence, tags);
+
+  return { primaryUseCase, confidence, tags, plannerNotes, digest };
+}
+
 export function buildWalletAgentDigest(input: WalletDigestInput): string {
   const kind = input.isContract ? "contract" : "EOA";
   const recent = input.recentTransactions.length > 0
@@ -455,7 +525,33 @@ export function buildWalletAgentDigest(input: WalletDigestInput): string {
     : "no token balances loaded";
   const flags = input.riskFlags.length > 0 ? input.riskFlags.join(", ") : "none";
   const flow = input.flowSummary ? ` Flow: ${input.flowSummary.digest}` : "";
-  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.${flow}`;
+  const behavior = input.behaviorSummary ? ` Behavior: ${input.behaviorSummary.digest}.` : "";
+  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.${flow}${behavior}`;
+}
+
+function inferPrimaryUseCase(input: WalletBehaviorInput, tags: readonly WalletBehaviorTag[]): WalletBehaviorSummary["primaryUseCase"] {
+  if (input.isContract) return "contract_account";
+  if (input.transactionCount === 0) return "cold_wallet";
+  if (tags.includes("token_collector")) return "collector";
+  if (input.flowSummary.direction === "inbound_only") return "flow_sink";
+  if (input.flowSummary.direction === "outbound_only") return "flow_sender";
+  if (input.activityTier === "active" || input.activityTier === "power") return "active_eoa";
+  return "unknown";
+}
+
+function inferBehaviorConfidence(input: WalletBehaviorInput, tags: readonly WalletBehaviorTag[]): WalletBehaviorSummary["confidence"] {
+  if (tags.includes("partial_profile") || input.transactionCount === 0) return "low";
+  if (input.flowSummary.sampledTransactions >= 3 || input.tokenBalances.length > 0 || input.activityTier === "power") return "high";
+  return "medium";
+}
+
+function buildWalletBehaviorDigest(
+  primaryUseCase: WalletBehaviorSummary["primaryUseCase"],
+  confidence: WalletBehaviorSummary["confidence"],
+  tags: readonly WalletBehaviorTag[]
+): string {
+  const tagText = tags.length > 0 ? tags.join(", ") : "no behavior tags";
+  return `${primaryUseCase} (${confidence} confidence; ${tagText})`;
 }
 
 function buildWalletFlowDigest(
