@@ -165,3 +165,18 @@ export type {
   IdempotencyStatus,
   IdempotencyStore,
 } from "./idempotency.js";
+
+export {
+  MemoryRateLimitStore,
+  RateLimitBoundaryErrorCodeSchema,
+  RateLimitReceiptSchema,
+  checkRateLimit,
+} from "./rate-limit.js";
+export type {
+  CheckRateLimitInput,
+  CheckRateLimitResult,
+  RateLimitBoundaryErrorCode,
+  RateLimitReceipt,
+  RateLimitRecord,
+  RateLimitStore,
+} from "./rate-limit.js";

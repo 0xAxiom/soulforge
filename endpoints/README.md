@@ -27,6 +27,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | API-key verifier | `src/api-key.ts` | Fail-closed bearer/custom-header API-key verification with hashed credentials and observability-safe receipts. |
 | x402 receipt verifier | `src/x402-receipt.ts` | Fail-closed paid-route receipt boundary that checks amount, network, and configured pay-to before business logic. |
 | Idempotency boundary | `src/idempotency.ts` | Reserves first execution, rejects in-flight/conflicting duplicates, and replays committed responses for side-effecting endpoint routes. |
+| Rate-limit boundary | `src/rate-limit.ts` | Fixed-window per-route/per-subject admission control with 429-shaped failures, `RateLimit-*` headers, and safe receipts. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
 | MCP eval scorer discovery | `examples/soulforge-mcp-server/handlers/eval-scorer-index.ts` | Derives `soulforge://eval/scorers` metadata and per-scorer documentation bundles from `eval/score`. |
@@ -42,9 +43,9 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 
 | Kind | Auth model | Required guardrail |
 | --- | --- | --- |
-| `free` | none | no sensitive side effects |
-| `x402` | per-call USDC payment | payment contract, receipt observability, no execution before payment |
-| `api-key` | bearer token | key validation before side effects |
+| `free` | none | no sensitive side effects; rate limit anonymous/IP buckets when public |
+| `x402` | per-call USDC payment | payment contract, receipt observability, no execution before payment; rate limit payer/principal |
+| `api-key` | bearer token | key validation and caller rate limit before side effects |
 | `webhook` | signed payload | signature verification before side effects |
 
 ## x402 Receipt Verification
@@ -115,6 +116,32 @@ Verify locally:
 ```bash
 npm run test -- endpoints/src/idempotency.test.ts
 npx tsx endpoints/examples/idempotency-boundary.ts
+```
+
+## Rate-Limit Boundary
+
+Free, paid, and authenticated routes should enforce caller budgets before handler execution. `checkRateLimit()` reserves one request in a fixed `(route, subject)` window, returns `RateLimit-*`/`Retry-After` headers, and emits a safe receipt keyed by subject hash. Use a verified API-key principal, wallet, x402 payer, or auth principal as `subjectId`; anonymous routes can fall back to `ip`.
+
+```ts
+import { MemoryRateLimitStore, checkRateLimit } from "./endpoints/src/index.js";
+
+const rateLimit = checkRateLimit({
+  store: new MemoryRateLimitStore(),
+  route: "/api/run",
+  subjectId: apiKeyReceipt.principal_id,
+  requireSubject: true,
+  limit: 30,
+  windowMs: 60_000,
+});
+
+if (!rateLimit.ok) return Response.json({ error: rateLimit.code }, { status: rateLimit.status, headers: rateLimit.headers });
+// rateLimit.receipt is safe to persist before running the endpoint handler.
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/rate-limit.test.ts
+npx tsx endpoints/examples/rate-limit-boundary.ts
 ```
 
 ## MCP HTTP Auth Boundary
