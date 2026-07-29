@@ -73,3 +73,10 @@ export type {
   TraceIntegrityReport,
   TraceIntegritySeverity
 } from "./trace-integrity.js";
+export { detectRetryStorms, formatRetryStorms } from "./retry-storm.js";
+export type {
+  RetryStormBucket,
+  RetryStormDimension,
+  RetryStormOptions,
+  RetryStormReport
+} from "./retry-storm.js";

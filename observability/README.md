@@ -18,6 +18,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, and receipt linkage gaps. |
+| Retry storms | `src/retry-storm.ts` | Detects repeated failed tool/error attempts by name, tool, trace, or session before retry loops become budget fires. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
@@ -226,6 +227,30 @@ npx tsx observability/examples/trace-integrity.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; structural defects are returned as typed `error` or `warning` issues so operators can fail replay on errors while still seeing non-blocking bucketing gaps.
+
+## Retry storm detection
+
+Use `detectRetryStorms` when raw error counts hide a runaway loop. It groups tool/error attempts by event name, tool, trace, or session, then flags buckets that exceed attempt/failure thresholds inside an optional time window.
+
+```ts
+import { detectRetryStorms, formatRetryStorms } from "./src/index.js";
+
+const report = detectRetryStorms(events, {
+  dimension: "tool",
+  minAttempts: 3,
+  minFailures: 3,
+  windowMs: 5_000
+});
+console.log(formatRetryStorms(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/retry-storm.ts
+```
+
+Failure behavior: invalid thresholds throw synchronously; malformed timestamps are ignored for windowed density rather than guessed, and missing tool/session/trace values land in stable `unknown-*` buckets so retry loops cannot disappear.
 
 ## Span hierarchy
 
