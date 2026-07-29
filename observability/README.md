@@ -17,6 +17,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
+| Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, and receipt linkage gaps. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
@@ -202,6 +203,29 @@ npx tsx observability/examples/trace-timeline.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed timestamps are sorted after valid timestamps and omitted from gap calculation so one bad clock does not hide the rest of the run.
+
+## Trace integrity
+
+Use `auditTraceIntegrity` before replaying or summarizing a JSONL batch when trace structure itself is suspect. It checks for missing trace IDs, optionally required session/turn IDs, malformed timestamps, orphan `parent_turn_id` references, and receipt events that do not echo trace linkage.
+
+```ts
+import { auditTraceIntegrity, formatTraceIntegrity } from "./src/index.js";
+
+const report = auditTraceIntegrity(events, {
+  requireSessionId: true,
+  requireTurnId: true,
+  requireReceiptTraceLink: true
+});
+console.log(formatTraceIntegrity(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/trace-integrity.ts
+```
+
+Failure behavior: invalid limits throw synchronously; structural defects are returned as typed `error` or `warning` issues so operators can fail replay on errors while still seeing non-blocking bucketing gaps.
 
 ## Span hierarchy
 

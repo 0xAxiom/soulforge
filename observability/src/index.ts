@@ -65,3 +65,11 @@ export type {
 } from "./trace-timeline.js";
 export { buildTurnCostReport, formatTurnCostReport } from "./turn-cost.js";
 export type { TurnCostBucket, TurnCostOptions, TurnCostReport } from "./turn-cost.js";
+export { auditTraceIntegrity, formatTraceIntegrity } from "./trace-integrity.js";
+export type {
+  TraceIntegrityIssue,
+  TraceIntegrityIssueCode,
+  TraceIntegrityOptions,
+  TraceIntegrityReport,
+  TraceIntegritySeverity
+} from "./trace-integrity.js";
