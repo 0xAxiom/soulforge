@@ -80,3 +80,12 @@ export type {
   RetryStormOptions,
   RetryStormReport
 } from "./retry-storm.js";
+export { auditHeartbeats, formatHeartbeats } from "./heartbeat.js";
+export type {
+  HeartbeatBucket,
+  HeartbeatDimension,
+  HeartbeatExpectation,
+  HeartbeatOptions,
+  HeartbeatReport,
+  HeartbeatStatus
+} from "./heartbeat.js";

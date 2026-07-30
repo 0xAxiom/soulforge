@@ -19,6 +19,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, and receipt linkage gaps. |
 | Retry storms | `src/retry-storm.ts` | Detects repeated failed tool/error attempts by name, tool, trace, or session before retry loops become budget fires. |
+| Heartbeats | `src/heartbeat.ts` | Audits expected telemetry streams for fresh, stale, missing, and malformed-event status. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
@@ -251,6 +252,31 @@ npx tsx observability/examples/retry-storm.ts
 ```
 
 Failure behavior: invalid thresholds throw synchronously; malformed timestamps are ignored for windowed density rather than guessed, and missing tool/session/trace values land in stable `unknown-*` buckets so retry loops cannot disappear.
+
+## Heartbeat audit
+
+Use `auditHeartbeats` when silence itself is the incident: scheduled crons, receipt writers, eval passes, or webhook drains that should emit at least one event inside a known freshness window.
+
+```ts
+import { auditHeartbeats, formatHeartbeats } from "./src/index.js";
+
+const report = auditHeartbeats(events, {
+  now: new Date(),
+  expectations: [
+    { key: "cron.fire", maxAgeMs: 10 * 60 * 1000 },
+    { key: "receipt.write", maxAgeMs: 5 * 60 * 1000 }
+  ]
+});
+console.log(formatHeartbeats(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/heartbeat.ts
+```
+
+Failure behavior: invalid clocks, duplicate expectations, empty keys, invalid limits, or non-positive freshness windows throw synchronously; malformed event timestamps are counted separately and do not manufacture freshness.
 
 ## Span hierarchy
 
