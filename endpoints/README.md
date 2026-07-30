@@ -28,6 +28,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | x402 receipt verifier | `src/x402-receipt.ts` | Fail-closed paid-route receipt boundary that checks amount, network, and configured pay-to before business logic. |
 | Idempotency boundary | `src/idempotency.ts` | Reserves first execution, rejects in-flight/conflicting duplicates, and replays committed responses for side-effecting endpoint routes. |
 | Rate-limit boundary | `src/rate-limit.ts` | Fixed-window per-route/per-subject admission control with 429-shaped failures, `RateLimit-*` headers, and safe receipts. |
+| Endpoint-as-tool adapter | `src/endpoint-tool.ts` | Wraps a validated endpoint route as a callable tool contract and typed invocation artifact without executing business logic. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
 | MCP eval scorer discovery | `examples/soulforge-mcp-server/handlers/eval-scorer-index.ts` | Derives `soulforge://eval/scorers` metadata and per-scorer documentation bundles from `eval/score`. |
@@ -143,6 +144,29 @@ Verify locally:
 npm run test -- endpoints/src/rate-limit.test.ts
 npx tsx endpoints/examples/rate-limit-boundary.ts
 ```
+
+## Endpoint-as-Tool Adapter
+
+Use `endpointToolsFromManifest()` when a full endpoint should appear to another agent as one callable tool. The adapter derives stable tool names from manifest routes, preserves auth/payment/replay contracts, preflights required object inputs and simple JSON-schema property types, then emits a typed `EndpointInvocation` artifact. It does not execute route business logic; auth, payment, idempotency, rate limits, and handlers still run at the endpoint boundary.
+
+```ts
+import { createEndpointToolInvocation, endpointToolsFromManifest } from "./endpoints/src/index.js";
+
+const [tool] = endpointToolsFromManifest(manifest);
+const call = createEndpointToolInvocation({
+  tool,
+  input: { topic: "Base agents" },
+  trace: { trace_id: "trace-1" },
+});
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/endpoint-tool.test.ts
+npx tsx endpoints/examples/endpoint-as-tool.ts
+```
+
+Failure behavior: invalid route/manifests fail through Zod parsing; invalid tool input returns structured issue codes before route invocation material is built.
 
 ## MCP HTTP Auth Boundary
 

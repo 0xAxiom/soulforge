@@ -180,3 +180,20 @@ export type {
   RateLimitRecord,
   RateLimitStore,
 } from "./rate-limit.js";
+
+export {
+  EndpointToolContractSchema,
+  createEndpointToolInvocation,
+  endpointToolFromRoute,
+  endpointToolName,
+  endpointToolsFromManifest,
+  validateEndpointToolInput,
+} from "./endpoint-tool.js";
+export type {
+  EndpointToolContract,
+  EndpointToolInputIssue,
+  EndpointToolInputIssueCode,
+  EndpointToolInputValidationResult,
+  EndpointToolInvocationInput,
+  EndpointToolInvocationResult,
+} from "./endpoint-tool.js";

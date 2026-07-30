@@ -140,7 +140,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/network-capability-filter/` | Network-scoped tool gating — canonical EVM network metadata and alias normalization for Base, Base Sepolia, and Robinhood Chain Testnet | `npx tsx tools/network-capability-filter/examples/bankr-filter.ts` |
 | `tools/provider-context/` | Read-only Provider context injection before model calls — time, channel, relationship data, and feature flags without tool side effects | `npx tsx tools/provider-context/examples/demo.ts` |
 | `generator/` | Optional scaffold accelerator and six structure examples | `npm run scaffold:smoke` |
-| `endpoints/` | Endpoint contracts, A2A contracts + Agent Card discovery + handler boundaries, webhook verifier + receiver dispatcher, API-key verifier, idempotency boundary, rate-limit boundary, x402 receipt verifier, MCP HTTP auth boundary, MCP soul/tool/eval-scorer discovery resources, x402 template, URL inspector examples | `npm run test -- endpoints` |
+| `endpoints/` | Endpoint contracts, A2A contracts + Agent Card discovery + handler boundaries, endpoint-as-tool adapter, webhook verifier + receiver dispatcher, API-key verifier, idempotency boundary, rate-limit boundary, x402 receipt verifier, MCP HTTP auth boundary, MCP soul/tool/eval-scorer discovery resources, x402 template, URL inspector examples | `npm run test -- endpoints` |
 | `endpoints/examples/personal-ops/` | Full-lifecycle personal assistant: plan, discover, execute, evaluate, remember | `npm run test -- endpoints/examples/personal-ops` |
 
 Quality gates:
