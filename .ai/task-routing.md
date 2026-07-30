@@ -21,15 +21,17 @@ Before editing files, emit a routing receipt in this exact shape so another agen
   "new_files_needed": false,
   "target_location": "endpoints/examples/<agent-name>",
   "handoff_target": null,
+  "ownership_reason": "SoulForge owns this because the request is an agent behavior surface with typed tools, evals, and observability.",
   "primitives": ["soul", "endpoint", "memory", "eval", "observability"],
   "scope_guardrails": ["extend an existing example unless reuse_checked proves none fit", "do not add live-money execution before payment and cap checks"],
+  "non_goals": ["do not build a generic dashboard/API unless it is only the agent-facing wrapper around a SoulForge primitive"],
   "assumptions": ["treat 'research agent' as a Base-native endpoint example unless the user names another output directory"],
-  "failure_modes": ["missing refusal golden", "payment verified after tool execution", "non-agent request reshaped into a SoulForge primitive"],
+  "failure_modes": ["missing refusal golden", "payment verified after tool execution", "agent-adjacent request expanded into a full product surface"],
   "verification_plan": ["npm run typecheck", "npm run test -- endpoints/examples/<agent-name>"]
 }
 ```
 
-Use `request_class: "agent" | "agent-adjacent" | "non-agent"` and `routing_decision: "extend-existing" | "create-new-example" | "redirect-out-of-repo"`. If `request_class` is `non-agent` (for example a mobile app, static website, generic dashboard, or unrelated API), stop before file edits, set `routing_decision` to `redirect-out-of-repo`, set `target_location` to `null`, set `handoff_target` to the repo or project type that should own the work, and do not reshape SoulForge to fit. If `new_files_needed` is `true`, name the existing examples inspected and explain why none can be extended. If the request is ambiguous, default to extending the nearest existing example, record the assumption in `assumptions`, and mirror any risk in `scope_guardrails`; do not start by scaffolding a new primitive when a nearby example can be adapted.
+Use `request_class: "agent" | "agent-adjacent" | "non-agent"` and `routing_decision: "extend-existing" | "create-new-example" | "redirect-out-of-repo"`. Fill `ownership_reason` and `non_goals` before any file edits. If `request_class` is `agent-adjacent` (for example an SDK helper, integration shim, dashboard, docs site, webhook receiver, or generic API that only touches agents indirectly), keep the SoulForge edit to the smallest agent-facing wrapper or contract, set `handoff_target` for the product surface that should own the rest, and list the excluded product work in `non_goals`. If `request_class` is `non-agent` (for example a mobile app, static website, generic dashboard, or unrelated API), stop before file edits, set `routing_decision` to `redirect-out-of-repo`, set `target_location` to `null`, set `handoff_target` to the repo or project type that should own the work, and do not reshape SoulForge to fit. If `new_files_needed` is `true`, name the existing examples inspected and explain why none can be extended. If the request is ambiguous, default to extending the nearest existing example, record the assumption in `assumptions`, and mirror any risk in `scope_guardrails`; do not start by scaffolding a new primitive when a nearby example can be adapted.
 
 ## Capability Map
 
