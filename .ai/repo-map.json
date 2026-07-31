@@ -86,6 +86,7 @@
         "tools/knowledge-retriever/",
         "tools/network-capability-filter/",
         "tools/normie-persona/",
+        "tools/planning-contract/",
         "tools/production-evaluator/",
         "tools/registry-scanner/",
         "tools/state-schema-validator/",
@@ -103,6 +104,7 @@
       ],
       "outputs": [
         "schema-validated tool results",
+        "compiled planning directives",
         "receipts",
         "observability events"
       ]
