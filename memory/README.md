@@ -6,6 +6,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 
 | Layer | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
+| Memory Blocks | soul frontmatter `memory_blocks`, runtime block snapshots | validated in-context prompt blocks | None | deterministic prompt rendering with named issue codes |
 | Short-term | typed key/value entries | in-process entries | `Map` mutation only | inspectable during process lifetime |
 | Long-term | namespace, key, JSON value, tags, TTL, provenance | SQLite record | local SQLite write | stable id, timestamps, provenance |
 | Recall | id, text, metadata, embedding backend | ranked recall results | local SQLite vector write | deterministic local hash embeddings |
@@ -23,6 +24,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Promotion Planner | `src/promotion.ts` | Deterministically maps explicit tier-promotion signals into replayable memory actions before callers mutate storage. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history; `lineage()` returns available parent→child ancestry across compression or fork boundaries. |
+| Memory Blocks | `src/memory-blocks.ts` | Parse soul `memory_blocks` frontmatter, validate runtime snapshots against required/char-limit/tier declarations, and render deterministic prompt blocks. |
 | State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter and validate runtime state snapshots before persistence/resume. |
 | Procedural Memory | `src/procedural.ts` | Parse skill-shaped procedure documents into structured memory records and deterministic prompt blocks. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
@@ -46,9 +48,10 @@ npx tsx memory/examples/procedural-memory.ts
 npx tsx memory/examples/promotion-plan.ts
 npx tsx memory/examples/session-state.ts
 npx tsx memory/examples/session-lineage.ts
+npx tsx memory/examples/memory-blocks.ts
 ```
 
-The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
+The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -66,17 +69,27 @@ npm run lint
 import {
   executeSelfEditMemoryTool,
   LongTermMemoryStore,
+  parseSoulMemoryBlocks,
   parseProceduralMemoryDocument,
   planMemoryPromotion,
   ReflectionPipeline,
+  renderMemoryBlockPrompt,
   SessionStore,
   ShortTermMemory,
   SqliteRecallStore,
+  validateMemoryBlockSnapshot,
   validateSoulStateSnapshot
 } from "./memory/src/index.js";
 
 const shortTerm = new ShortTermMemory<string>();
 shortTerm.set("current-url", "https://example.com");
+
+const blockContract = parseSoulMemoryBlocks(`---\nmemory_blocks:\n  - label: user_context\n    description: durable user context\n    char_limit: 2000\n    tier: core\n    required: true\n---\n`);
+if (blockContract.contract) {
+  const blockSnapshot = { user_context: "Prefers verified receipts." };
+  validateMemoryBlockSnapshot(blockContract.contract, blockSnapshot, { allowUnknownBlocks: false });
+  console.log(renderMemoryBlockPrompt(blockContract.contract, blockSnapshot));
+}
 
 const longTerm = new LongTermMemoryStore("./data/memory.sqlite");
 const writeReceipt = executeSelfEditMemoryTool(

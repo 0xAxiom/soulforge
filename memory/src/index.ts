@@ -65,6 +65,19 @@ export type {
   ProceduralMemorySection
 } from "./procedural.js";
 export { formatMemoryPromotionPlan, planMemoryPromotion } from "./promotion.js";
+export { parseSoulMemoryBlocks, renderMemoryBlockPrompt, validateMemoryBlockSnapshot } from "./memory-blocks.js";
+export type {
+  MemoryBlockContract,
+  MemoryBlockDeclaration,
+  MemoryBlockIssue,
+  MemoryBlockIssueCode,
+  MemoryBlockParseReport,
+  MemoryBlockSnapshot,
+  MemoryBlockTier,
+  MemoryBlockValidationOptions,
+  MemoryBlockValidationReport,
+  RenderMemoryBlockOptions
+} from "./memory-blocks.js";
 export type {
   MemoryPromotionAction,
   MemoryPromotionActionType,
