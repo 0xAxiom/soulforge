@@ -243,10 +243,42 @@ Output: Prompt messages for a receipt-backed eval run.
 
 #### `review_runtime_guardrails`
 
-Runtime guardrail selection prompt. Given a planned task and optional network, it chooses the minimum relevant deterministic checks from `state_schema_validate`, `workflow_validate`, `socket_validate`, `network_filter`, `persona_check`, `hallucination_check`, `tool_call_accuracy_check`, and `obs_report`, then asks the caller to state exact inputs and block conditions.
+Runtime guardrail selection prompt. Given a planned task and optional network, it chooses the minimum relevant deterministic checks from `state_schema_validate`, `workflow_validate`, `socket_validate`, `network_filter`, `persona_check`, `hallucination_check`, `tool_call_accuracy_check`, and `obs_report`, then requires exactly one JSON object so callers can branch on the selected checks instead of parsing prose.
 
 Input: `task`, `network?`
-Output: Prompt messages for guardrail selection.
+Output: Prompt messages. Return exactly one JSON object:
+
+```json
+{
+  "task_summary": "one sentence",
+  "minimum_checks": [
+    {
+      "tool": "socket_validate",
+      "why_needed": "handoff data crosses workflow steps and missing keys would break execution",
+      "input": {
+        "initial_keys": ["url"],
+        "steps": [
+          {
+            "name": "fetch",
+            "output_schema": { "properties": { "html": { "type": "string" } } }
+          },
+          {
+            "name": "summarize",
+            "input_schema": { "required": ["html", "canonical_url"] }
+          }
+        ]
+      },
+      "blocks_when": "valid=false or error_count>0"
+    }
+  ],
+  "block_execution_if": ["any selected check returns its blocks_when condition"],
+  "skipped_checks": [
+    { "tool": "network_filter", "reason": "task has no network-scoped tool dispatch" }
+  ]
+}
+```
+
+Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`.
 
 ---
 
