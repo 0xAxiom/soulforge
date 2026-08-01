@@ -140,6 +140,12 @@ Reference implementation: `souls/examples/workflow-orchestrator-soul.md` demonst
 
 **Shared-state pipeline** is only appropriate inside a session (state is ephemeral). For stateless HTTP endpoints, pass outputs explicitly between calls — do not rely on shared mutable state as a coordination mechanism.
 
+## Pub-Sub Event Delivery
+
+Broadcast coordination needs a different boundary from point-to-point handoff. `tools/event-dispatcher` owns the publisher-side contract: classify a trigger to a typed topic, validate payload fields, generate an idempotent event id, publish once, and emit observability. It remains fire-and-observe; it does not wait for subscriber acknowledgments.
+
+When a coordinator needs to know who should receive an event, use `planTopicDelivery()` before dispatch. Subscribers self-register exact topics such as `document.extracted` or namespace topics such as `document.*`; inactive, invalid, or version-lagging subscribers become structured issues. The plan is deterministic and side-effect free, so routing can be evaluated or replayed without invoking handlers.
+
 ## Knowledge Retrieval vs Memory
 
 Curated reference material is **knowledge**, not memory. Knowledge retrieval reads operator-maintained corpora such as product docs, policies, manuals, schemas, and source-of-truth reference pages. Memory stores interaction-derived facts: user preferences, session summaries, prior tool receipts, and state needed to resume work.

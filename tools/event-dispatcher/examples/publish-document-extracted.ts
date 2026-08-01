@@ -12,7 +12,12 @@
  *   npx tsx tools/event-dispatcher/examples/publish-document-extracted.ts
  */
 
-import { EventDispatcher, DEFAULT_SCHEMAS, buildSchemaRegistry } from "../src/index.js";
+import {
+  EventDispatcher,
+  DEFAULT_SCHEMAS,
+  buildSchemaRegistry,
+  planTopicDelivery,
+} from "../src/index.js";
 
 const registry = buildSchemaRegistry(DEFAULT_SCHEMAS);
 const dispatcher = new EventDispatcher(registry, (ev) => {
@@ -88,3 +93,32 @@ const result5 = dispatcher2.dispatch({
 });
 console.log(result5.log.join("\n"));
 console.log(`\noutcome: ${result5.outcome}\n`);
+
+// ─── 6. Subscriber delivery plan ─────────────────────────────────────────────
+
+console.log("=== Scenario 6: Resolve subscriber delivery plan ===\n");
+const deliveryPlan = planTopicDelivery("document.extracted", [
+  {
+    subscriber_id: "summarizer-agent",
+    description: "Turns extracted documents into concise summaries",
+    topics: ["document.extracted"],
+  },
+  {
+    subscriber_id: "search-indexer",
+    description: "Indexes all document namespace events",
+    topics: ["document.*"],
+  },
+  {
+    subscriber_id: "legacy-v1-only",
+    topics: ["document.*"],
+    max_topic_version: 1,
+    active: false,
+  },
+]);
+console.log(deliveryPlan.summary);
+for (const target of deliveryPlan.targets) {
+  console.log(`  target: ${target.subscriber_id} via ${target.matched_topic}`);
+}
+for (const issue of deliveryPlan.issues) {
+  console.log(`  issue: ${issue.code} ${issue.subscriber_id ?? ""} — ${issue.detail}`);
+}

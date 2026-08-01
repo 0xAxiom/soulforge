@@ -37,6 +37,42 @@ export interface TopicSchema {
   readonly fieldHints: Partial<Record<string, string>>;
 }
 
+/**
+ * Declared subscriber for a topic. Subscribers self-register the event topics
+ * they understand; publishers do not need to know downstream agent names.
+ */
+export interface TopicSubscriber {
+  readonly subscriber_id: string;
+  readonly description?: string;
+  readonly topics: readonly string[];
+  readonly active?: boolean;
+  readonly max_topic_version?: number;
+}
+
+export interface TopicDeliveryTarget {
+  readonly subscriber_id: string;
+  readonly matched_topic: string;
+  readonly description?: string;
+}
+
+export interface TopicDeliveryIssue {
+  readonly code:
+    | "NO_MATCHING_SUBSCRIBER"
+    | "INACTIVE_SUBSCRIBER"
+    | "SUBSCRIBER_VERSION_BEHIND"
+    | "INVALID_SUBSCRIBER";
+  readonly subscriber_id?: string;
+  readonly topic: string;
+  readonly detail: string;
+}
+
+export interface TopicDeliveryPlan {
+  readonly topic: string;
+  readonly targets: readonly TopicDeliveryTarget[];
+  readonly issues: readonly TopicDeliveryIssue[];
+  readonly summary: string;
+}
+
 export type DispatchOutcome =
   | "published"
   | "skipped_duplicate"
@@ -126,6 +162,84 @@ export function classifyTopic(trigger: string, registry: Map<string, TopicSchema
   return null;
 }
 
+/**
+ * Resolve which subscribers should receive a topic without executing handlers.
+ *
+ * Topic matches are exact by default. A subscriber may end a topic with `.*` to
+ * subscribe to a namespace, e.g. `document.*` matches `document.extracted` and
+ * `document.extracted.v2`. Version caps fail closed: if the published topic is
+ * `.v3` and a subscriber declares `max_topic_version: 2`, the subscriber is not
+ * targeted and a warning issue is returned.
+ */
+export function planTopicDelivery(
+  topic: string,
+  subscribers: readonly TopicSubscriber[]
+): TopicDeliveryPlan {
+  const issues: TopicDeliveryIssue[] = [];
+  const targets: TopicDeliveryTarget[] = [];
+  const trimmedTopic = topic.trim();
+
+  for (const subscriber of subscribers) {
+    const subscriberId = subscriber.subscriber_id.trim();
+    if (subscriberId.length === 0 || subscriber.topics.length === 0) {
+      issues.push({
+        code: "INVALID_SUBSCRIBER",
+        ...(subscriberId.length > 0 ? { subscriber_id: subscriberId } : {}),
+        topic: trimmedTopic,
+        detail: "subscriber_id and at least one topic are required",
+      });
+      continue;
+    }
+
+    const matchedTopic = subscriber.topics.find((candidate) => topicMatches(candidate, trimmedTopic));
+    if (matchedTopic === undefined) continue;
+
+    if (subscriber.active === false) {
+      issues.push({
+        code: "INACTIVE_SUBSCRIBER",
+        subscriber_id: subscriberId,
+        topic: trimmedTopic,
+        detail: `${subscriberId} matches ${trimmedTopic} but is inactive`,
+      });
+      continue;
+    }
+
+    const topicVersion = parseTopicVersion(trimmedTopic);
+    if (subscriber.max_topic_version !== undefined && topicVersion > subscriber.max_topic_version) {
+      issues.push({
+        code: "SUBSCRIBER_VERSION_BEHIND",
+        subscriber_id: subscriberId,
+        topic: trimmedTopic,
+        detail: `${subscriberId} accepts up to v${String(subscriber.max_topic_version)} but ${trimmedTopic} is v${String(topicVersion)}`,
+      });
+      continue;
+    }
+
+    targets.push({
+      subscriber_id: subscriberId,
+      matched_topic: matchedTopic,
+      ...(subscriber.description !== undefined ? { description: subscriber.description } : {}),
+    });
+  }
+
+  targets.sort((a, b) => a.subscriber_id.localeCompare(b.subscriber_id));
+
+  if (targets.length === 0) {
+    issues.push({
+      code: "NO_MATCHING_SUBSCRIBER",
+      topic: trimmedTopic,
+      detail: `no active subscriber is ready for ${trimmedTopic}`,
+    });
+  }
+
+  return {
+    topic: trimmedTopic,
+    targets,
+    issues,
+    summary: `${trimmedTopic}: ${String(targets.length)} delivery target${targets.length === 1 ? "" : "s"}, ${String(issues.length)} issue${issues.length === 1 ? "" : "s"}`,
+  };
+}
+
 // ─── Dispatcher ──────────────────────────────────────────────────────────────
 
 export class EventDispatcher {
@@ -157,14 +271,18 @@ export class EventDispatcher {
     }
     log.push(`  topic: ${topicName}`);
 
-    const schema = this.registry.get(topicName)!;
+    const schema = this.registry.get(topicName);
+    if (schema === undefined) {
+      log.push(`  topic: ${topicName} — registry lookup failed after classification`);
+      return makeResult("schema_error", { topic: topicName, log });
+    }
 
     // Step 2: detect undeclared fields (schema contract violation)
     const undeclaredFields = Object.keys(input.context).filter(
       (k) => !schema.declared.includes(k)
     );
-    if (undeclaredFields.length > 0) {
-      const unknown = undeclaredFields[0]!;
+    const unknown = undeclaredFields[0];
+    if (unknown !== undefined) {
       const nextVersion = deriveNextVersion(topicName);
       log.push(`\nPayload construction: new field '${unknown}' detected.`);
       log.push(`  This field is not in the declared schema for topic ${topicName}.`);
@@ -202,8 +320,8 @@ export class EventDispatcher {
 
     // Step 4: check required fields
     const missingFields = schema.required.filter((f) => payload[f] === null);
-    if (missingFields.length > 0) {
-      const missing = missingFields[0]!;
+    const missing = missingFields[0];
+    if (missing !== undefined) {
       const hint = schema.fieldHints[missing] ?? `What is the value of '${missing}'?`;
       log.push(``);
       log.push(
@@ -340,6 +458,21 @@ function deriveNextVersion(topic: string): string {
     return `${topic.slice(0, -versionMatch[0].length)}.v${String(next)}`;
   }
   return `${topic}.v2`;
+}
+
+function parseTopicVersion(topic: string): number {
+  const versionMatch = /\.v(\d+)$/.exec(topic);
+  if (versionMatch === null) return 1;
+  return Number(versionMatch[1]);
+}
+
+function topicMatches(candidate: string, topic: string): boolean {
+  const trimmedCandidate = candidate.trim();
+  if (trimmedCandidate.endsWith(".*")) {
+    const prefix = trimmedCandidate.slice(0, -1);
+    return topic.startsWith(prefix);
+  }
+  return trimmedCandidate === topic;
 }
 
 interface MakeResultOptions {

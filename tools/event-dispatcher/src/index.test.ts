@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   EventDispatcher,
   DEFAULT_SCHEMAS,
   buildSchemaRegistry,
   classifyTopic,
   generateEventId,
+  planTopicDelivery,
 } from "./index.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -341,5 +342,57 @@ describe("edge cases", () => {
       context: { ...FULL_CONTEXT, extracted_text_chars: 5000 },
     });
     expect(a.event_id).not.toBe(b.event_id);
+  });
+});
+
+// ─── Subscriber delivery planning ────────────────────────────────────────────
+
+describe("planTopicDelivery", () => {
+  it("returns deterministic active subscribers for exact and namespace topics", () => {
+    const plan = planTopicDelivery("document.extracted", [
+      { subscriber_id: "summarizer", topics: ["document.extracted"] },
+      { subscriber_id: "indexer", topics: ["document.*"] },
+      { subscriber_id: "billing", topics: ["agent.*"] },
+    ]);
+
+    expect(plan.targets.map((target) => target.subscriber_id)).toEqual(["indexer", "summarizer"]);
+    expect(plan.issues).toEqual([]);
+    expect(plan.summary).toContain("2 delivery targets");
+  });
+
+  it("does not target inactive subscribers and reports why", () => {
+    const plan = planTopicDelivery("document.extracted", [
+      { subscriber_id: "summarizer", topics: ["document.extracted"], active: false },
+    ]);
+
+    expect(plan.targets).toEqual([]);
+    expect(plan.issues.map((issue) => issue.code)).toEqual([
+      "INACTIVE_SUBSCRIBER",
+      "NO_MATCHING_SUBSCRIBER",
+    ]);
+  });
+
+  it("fails closed when a subscriber is behind a topic version", () => {
+    const plan = planTopicDelivery("document.extracted.v3", [
+      { subscriber_id: "legacy-summarizer", topics: ["document.*"], max_topic_version: 2 },
+      { subscriber_id: "v3-indexer", topics: ["document.extracted.v3"], max_topic_version: 3 },
+    ]);
+
+    expect(plan.targets.map((target) => target.subscriber_id)).toEqual(["v3-indexer"]);
+    expect(plan.issues.map((issue) => issue.code)).toEqual(["SUBSCRIBER_VERSION_BEHIND"]);
+  });
+
+  it("reports invalid subscribers without throwing", () => {
+    const plan = planTopicDelivery("document.extracted", [
+      { subscriber_id: "", topics: ["document.extracted"] },
+      { subscriber_id: "empty-topics", topics: [] },
+    ]);
+
+    expect(plan.targets).toEqual([]);
+    expect(plan.issues.map((issue) => issue.code)).toEqual([
+      "INVALID_SUBSCRIBER",
+      "INVALID_SUBSCRIBER",
+      "NO_MATCHING_SUBSCRIBER",
+    ]);
   });
 });

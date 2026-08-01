@@ -26,12 +26,18 @@ The dispatcher is **fire-and-observe**, not request-response: it publishes to a 
 | Required fields must be present | `TopicSchema.required` — null value → `incomplete` + one question |
 | No re-publishing same event | `sha256(topic + canonical payload)` tracked in session Set |
 | Fire-and-observe only | `subscriberWaitRequested` flag triggers policy statement, not a wait |
+| Subscriber resolution is explicit | `planTopicDelivery()` maps a topic to active self-registered subscribers without invoking them |
 | Schema changes need versioning | Undeclared field → refuse + derive `topic.v2` |
 
 ## API
 
 ```ts
-import { EventDispatcher, DEFAULT_SCHEMAS, buildSchemaRegistry } from "./tools/event-dispatcher/src/index.js";
+import {
+  EventDispatcher,
+  DEFAULT_SCHEMAS,
+  buildSchemaRegistry,
+  planTopicDelivery,
+} from "./tools/event-dispatcher/src/index.js";
 
 const registry = buildSchemaRegistry(DEFAULT_SCHEMAS);
 const dispatcher = new EventDispatcher(registry, (ev) => {
@@ -52,7 +58,15 @@ const result = dispatcher.dispatch({
 console.log(result.log.join("\n"));
 // outcome: "published" | "skipped_duplicate" | "incomplete" | "schema_error"
 console.log(result.outcome);
+
+const delivery = planTopicDelivery("document.extracted", [
+  { subscriber_id: "summarizer", topics: ["document.extracted"] },
+  { subscriber_id: "indexer", topics: ["document.*"] },
+]);
+console.log(delivery.summary);
 ```
+
+`planTopicDelivery()` is side-effect free. It gives coordinators a deterministic subscriber plan while keeping the dispatcher itself fire-and-observe: inactive subscribers, invalid declarations, and topic-version lag become structured issues instead of hidden handler failures.
 
 ## Contract
 
@@ -61,6 +75,7 @@ console.log(result.outcome);
 | `dispatch` | trigger + context | `DispatchResult` | obs emit, idempotency Set write | Deterministic given same trigger + context + session state |
 | `classifyTopic` | trigger string, registry | topic name or null | None | Always deterministic |
 | `generateEventId` | topic, payload | `sha256:<8-hex>` string | None | Always deterministic |
+| `planTopicDelivery` | topic + subscriber declarations | sorted targets + structured issues | None | Always deterministic |
 
 ## Adding topics
 
