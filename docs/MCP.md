@@ -271,14 +271,16 @@ Output: Prompt messages. Return exactly one JSON object:
       "blocks_when": "valid=false or error_count>0"
     }
   ],
+  "execution_allowed": false,
   "block_execution_if": ["any selected check returns its blocks_when condition"],
+  "unresolved_inputs": ["canonical_url is not produced by an earlier step"],
   "skipped_checks": [
     { "tool": "network_filter", "reason": "task has no network-scoped tool dispatch" }
   ]
 }
 ```
 
-Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`.
+Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`. Set `execution_allowed=false` when any required check cannot be given exact inputs, the task has irreversible side effects, a network-scoped dispatch has no network, or any selected check would block. Silence is not permission to execute.
 
 ---
 
