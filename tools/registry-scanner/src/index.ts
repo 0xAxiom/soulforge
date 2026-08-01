@@ -68,6 +68,10 @@ export interface ToolBriefOptions {
   readonly preferredTags?: readonly string[];
   /** Maximum x402 price, in USDC, the agent is allowed to consider. */
   readonly maxPriceUsdc?: number;
+  /** Require a manifest-declared input schema before the tool can be recommended. */
+  readonly requireInputSchema?: boolean;
+  /** Require a manifest-declared output schema before the tool can be recommended. */
+  readonly requireOutputSchema?: boolean;
   /** Maximum tools to include in the brief. Default: 5 */
   readonly limit?: number;
 }
@@ -370,6 +374,16 @@ export function createToolBrief(
       continue;
     }
 
+    if (options.requireInputSchema === true && !hasSchema(manifest?.inputs)) {
+      skipped.push(`#${String(tool.toolId)} ${name}: missing input schema`);
+      continue;
+    }
+
+    if (options.requireOutputSchema === true && !hasSchema(manifest?.outputs)) {
+      skipped.push(`#${String(tool.toolId)} ${name}: missing output schema`);
+      continue;
+    }
+
     const matchedTerms = unique([
       ...taskTerms.filter((term) => textTerms.has(term)),
       ...preferredTags.filter((tag) => tags.includes(tag)),
@@ -379,6 +393,8 @@ export function createToolBrief(
     if (manifest == null) warnings.push("manifest_missing");
     if (manifest?.endpoint == null) warnings.push("endpoint_missing");
     if (estimatedPriceUsdc == null) warnings.push("price_unknown");
+    if (manifest != null && !hasSchema(manifest.inputs)) warnings.push("input_schema_missing");
+    if (manifest != null && !hasSchema(manifest.outputs)) warnings.push("output_schema_missing");
     if (tool.accessGranted == null) warnings.push("access_unchecked_or_unknown");
 
     const score =
@@ -503,6 +519,10 @@ function tokenize(input: string): string[] {
 
 function normalizeList(values: readonly string[]): string[] {
   return unique(values.map((value) => value.toLowerCase().trim()).filter(Boolean));
+}
+
+function hasSchema(schema: Record<string, unknown> | null | undefined): boolean {
+  return schema != null && Object.keys(schema).length > 0;
 }
 
 function unique(values: readonly string[]): string[] {

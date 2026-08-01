@@ -9,7 +9,7 @@ Agent self-discovery for ERC-8257 tools. Given a wallet address, scans the Base 
 - Skips the predicate check for open tools (no predicate / ZERO_ADDRESS) — no wasted RPC calls
 - Optionally fetches tool manifests (name, description, endpoint, pricing, tags)
 - Returns a structured `ScanResult` + `formatForAgent()` for direct context injection
-- Builds task-focused `ToolBrief`s with deterministic tag/price ranking before invocation
+- Builds task-focused `ToolBrief`s with deterministic tag/price/schema ranking before invocation
 
 ## Usage
 
@@ -32,6 +32,8 @@ const brief = createToolBrief(result, {
   task: "profile a wallet's Base activity",
   preferredTags: ["wallet", "onchain"],
   maxPriceUsdc: 0.25,
+  requireInputSchema: true,
+  requireOutputSchema: true,
 });
 console.log(formatToolBrief(brief));
 
@@ -90,7 +92,9 @@ Renders a `ScanResult` as a compact text block for LLM context injection.
 
 ### `createToolBrief(result, options?): ToolBrief`
 
-Ranks accessible tools for a concrete task using deterministic keyword/tag matches, required tags, preferred tags, and an optional `maxPriceUsdc` cap. Returns candidates with matched terms, estimated x402 price, and warnings such as `manifest_missing`, `endpoint_missing`, `price_unknown`, and `access_unchecked_or_unknown`.
+Ranks accessible tools for a concrete task using deterministic keyword/tag matches, required tags, optional typed-schema requirements, and an optional `maxPriceUsdc` cap. Returns candidates with matched terms, estimated x402 price, and warnings such as `manifest_missing`, `endpoint_missing`, `price_unknown`, `input_schema_missing`, `output_schema_missing`, and `access_unchecked_or_unknown`.
+
+Set `requireInputSchema: true` and/or `requireOutputSchema: true` when another agent needs an invocation-ready contract instead of just a discoverable endpoint; schema-less tools are skipped with explicit reasons rather than silently recommended.
 
 ### `formatToolBrief(brief): string`
 

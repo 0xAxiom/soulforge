@@ -22,6 +22,8 @@ function makeTool(overrides: Partial<ScannedTool> = {}): ScannedTool {
       endpoint: "https://agentic.clawbots.org/api/wallet-profiler",
       pricing: { x402: { usdc: "0.10", payTo: "0xabc", network: "base" } },
       tags: ["wallet", "base", "onchain"],
+      inputs: { type: "object", properties: { wallet: { type: "string" } } },
+      outputs: { type: "object", properties: { digest: { type: "string" } } },
     },
     ...overrides,
   };
@@ -233,7 +235,7 @@ describe("createToolBrief", () => {
     expect(text).toContain("price_usdc: 0.1");
   });
 
-  it("emits warnings for incomplete manifests instead of hiding risk", () => {
+  it("emits warnings for missing manifests instead of hiding risk", () => {
     const result = makeResult({
       accessible: [makeTool({ accessGranted: null, manifest: null })],
     });
@@ -244,6 +246,65 @@ describe("createToolBrief", () => {
       "endpoint_missing",
       "price_unknown",
       "access_unchecked_or_unknown",
+    ]);
+  });
+
+  it("filters schema-less tools when typed contracts are required", () => {
+    const typedTool = makeTool({ toolId: 1 });
+    const noInputSchema = makeTool({
+      toolId: 2,
+      manifest: {
+        name: "schema-light-wallet",
+        description: "Wallet helper without a declared input contract.",
+        endpoint: "https://agentic.clawbots.org/api/schema-light-wallet",
+        pricing: { x402: { usdc: "0.05", payTo: "0xabc", network: "base" } },
+        tags: ["wallet"],
+        outputs: { type: "object" },
+      },
+    });
+    const noOutputSchema = makeTool({
+      toolId: 3,
+      manifest: {
+        name: "write-only-wallet",
+        description: "Wallet helper without a declared output contract.",
+        endpoint: "https://agentic.clawbots.org/api/write-only-wallet",
+        pricing: { x402: { usdc: "0.05", payTo: "0xabc", network: "base" } },
+        tags: ["wallet"],
+        inputs: { type: "object" },
+      },
+    });
+    const result = makeResult({ accessible: [noInputSchema, noOutputSchema, typedTool] });
+
+    const brief = createToolBrief(result, {
+      requiredTags: ["wallet"],
+      requireInputSchema: true,
+      requireOutputSchema: true,
+    });
+
+    expect(brief.candidates.map((candidate) => candidate.tool.toolId)).toEqual([1]);
+    expect(brief.skipped).toContain("#2 schema-light-wallet: missing input schema");
+    expect(brief.skipped).toContain("#3 write-only-wallet: missing output schema");
+  });
+
+  it("emits warnings for incomplete typed manifests without hiding the candidate", () => {
+    const result = makeResult({
+      accessible: [
+        makeTool({
+          manifest: {
+            name: "schema-light-wallet",
+            description: "Wallet helper without typed schemas.",
+            endpoint: "https://agentic.clawbots.org/api/schema-light-wallet",
+            pricing: { x402: { usdc: "0.05", payTo: "0xabc", network: "base" } },
+            tags: ["wallet"],
+          },
+        }),
+      ],
+    });
+
+    const brief = createToolBrief(result);
+    expect(brief.candidates[0]?.warnings).toEqual([
+      "input_schema_missing",
+      "output_schema_missing",
     ]);
   });
 });

@@ -26,6 +26,8 @@ const scan: ScanResult = {
         endpoint: "https://agentic.clawbots.org/api/wallet-profiler",
         pricing: { x402: { usdc: "0.10", payTo: "0x0000000000000000000000000000000000000001", network: "base" } },
         tags: ["wallet", "onchain", "base"],
+        inputs: { type: "object", properties: { wallet: { type: "string" } }, required: ["wallet"] },
+        outputs: { type: "object", properties: { digest: { type: "string" } } },
       },
     },
     {
@@ -48,6 +50,8 @@ const brief = createToolBrief(scan, {
   task: "Profile this wallet's history before selecting a paid Base tool",
   preferredTags: ["wallet", "onchain"],
   maxPriceUsdc: 0.25,
+  requireInputSchema: true,
+  requireOutputSchema: true,
 });
 
 console.log(formatToolBrief(brief));
