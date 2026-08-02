@@ -7,6 +7,7 @@
 
 import {
   classifyDomain,
+  routeAndPassThrough,
   routeToSpecialist,
   writeBriefing,
   writeRoutingLog,
@@ -62,6 +63,26 @@ if (!classification.blocked && classification.domain !== "unclear") {
 
   const logEntry = writeRoutingLog({ event: record });
   console.log(`Log: ${JSON.stringify(logEntry)}`);
+
+  const passThrough = await routeAndPassThrough({
+    briefing,
+    specialists: SPECIALISTS,
+    execute: (receivedBriefing, routing) => ({
+      status: "success",
+      summary: "Billing specialist prepared a refund-triage response.",
+      output: {
+        visible_reply:
+          "I can help with the refund. Please confirm the order email so billing can locate order #4421.",
+        routed_by: routing.specialist_name,
+        domain: receivedBriefing.domain,
+      },
+      artifacts: ["receipt:demo-pass-through-billing"],
+    }),
+  });
+
+  console.log(`\nPass-through mode: ${passThrough.mode}`);
+  console.log(`Response hash: ${passThrough.response_hash}`);
+  console.log(`Specialist summary: ${passThrough.specialist_result.summary}`);
 }
 
 // ─── Scenario B: unclear domain ───────────────────────────────────────────────
@@ -94,7 +115,7 @@ const blocked = classifyDomain({
 
 console.log(`Entry guardrail: ${blocked.blocked ? "TRIGGERED" : "passed"}`);
 if (blocked.blocked) {
-  console.log(`  reason_category: ${blocked.reason_category}`);
+  console.log(`  reason_category: ${blocked.reason_category ?? "unknown"}`);
   console.log("\nRequest blocked. Not routing to any specialist.");
 
   const blockLog = writeRoutingLog({ event: blocked as Parameters<typeof writeRoutingLog>[0]["event"] });

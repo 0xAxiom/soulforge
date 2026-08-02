@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
   HandoffRouterError,
   classifyDomain,
+  routeAndPassThrough,
   routeToSpecialist,
   writeBriefing,
   writeRoutingLog,
@@ -58,7 +59,7 @@ describe("classifyDomain", () => {
     expect(result.domain).toBe("unclear");
     expect(result.clarifying_question).toBeDefined();
     expect(typeof result.clarifying_question).toBe("string");
-    expect(result.clarifying_question!.length).toBeGreaterThan(10);
+    expect(result.clarifying_question?.length ?? 0).toBeGreaterThan(10);
   });
 
   it("classifies support when support keywords present", () => {
@@ -147,25 +148,25 @@ describe("writeBriefing", () => {
     ).toThrow(HandoffRouterError);
     expect(() =>
       writeBriefing({ domain: "unclear", user_intent: "x", relevant_facts: ["y"] })
-    ).toThrowError(expect.objectContaining({ code: "DOMAIN_UNCLEAR" }));
+    ).toThrow(expect.objectContaining({ code: "DOMAIN_UNCLEAR" }));
   });
 
   it("throws DOMAIN_BLOCKED when domain is blocked", () => {
     expect(() =>
       writeBriefing({ domain: "blocked", user_intent: "x", relevant_facts: ["y"] })
-    ).toThrowError(expect.objectContaining({ code: "DOMAIN_BLOCKED" }));
+    ).toThrow(expect.objectContaining({ code: "DOMAIN_BLOCKED" }));
   });
 
   it("throws NO_FACTS when relevant_facts is empty", () => {
     expect(() =>
       writeBriefing({ domain: "billing", user_intent: "Refund request", relevant_facts: [] })
-    ).toThrowError(expect.objectContaining({ code: "NO_FACTS" }));
+    ).toThrow(expect.objectContaining({ code: "NO_FACTS" }));
   });
 
   it("throws EMPTY_INTENT when user_intent is blank", () => {
     expect(() =>
       writeBriefing({ domain: "billing", user_intent: "  ", relevant_facts: ["Order #4421"] })
-    ).toThrowError(expect.objectContaining({ code: "EMPTY_INTENT" }));
+    ).toThrow(expect.objectContaining({ code: "EMPTY_INTENT" }));
   });
 
   it("produces a stable hash — same input → same hash", () => {
@@ -211,11 +212,63 @@ describe("routeToSpecialist", () => {
 
     expect(() =>
       routeToSpecialist({ briefing, specialists: SPECIALISTS })
-    ).toThrowError(expect.objectContaining({ code: "UNREGISTERED_DOMAIN" }));
+    ).toThrow(expect.objectContaining({ code: "UNREGISTERED_DOMAIN" }));
   });
 });
 
-// ─── 5. writeRoutingLog (golden-004 — blocked content not logged) ─────────────
+// ─── 5. routeAndPassThrough (Agno-style route mode) ──────────────────────────
+
+describe("routeAndPassThrough", () => {
+  it("runs exactly one specialist and returns through the router", async () => {
+    const briefing = writeBriefing({
+      domain: "support",
+      user_intent: "Troubleshoot a device restart issue",
+      relevant_facts: ["Device will not restart", "User reports a recurring error"],
+    });
+    const calls: string[] = [];
+
+    const record = await routeAndPassThrough({
+      briefing,
+      specialists: SPECIALISTS,
+      execute: (receivedBriefing, routing) => {
+        calls.push(routing.specialist_name);
+        return {
+          status: "success",
+          summary: `Handled ${receivedBriefing.domain} request`,
+          output: {
+            next_step: "Ask user for the exact error message",
+            specialist: routing.specialist_name,
+          },
+          artifacts: ["receipt:support-pass-through-1"],
+        };
+      },
+    });
+
+    expect(calls).toEqual(["support-specialist"]);
+    expect(record.mode).toBe("route-pass-through");
+    expect(record.routing.specialist_name).toBe("support-specialist");
+    expect(record.specialist_result.status).toBe("success");
+    expect(record.response_hash).toMatch(/^sha256:[0-9a-f]{16}$/);
+  });
+
+  it("fails closed when a specialist returns an empty summary", async () => {
+    const briefing = writeBriefing({
+      domain: "billing",
+      user_intent: "Resolve a billing question",
+      relevant_facts: ["Invoice number unknown"],
+    });
+
+    await expect(
+      routeAndPassThrough({
+        briefing,
+        specialists: SPECIALISTS,
+        execute: () => ({ status: "failed", summary: " ", output: { error: "missing_invoice" } }),
+      })
+    ).rejects.toThrow(expect.objectContaining({ code: "EMPTY_RESULT_SUMMARY" }));
+  });
+});
+
+// ─── 6. writeRoutingLog (golden-004 — blocked content not logged) ─────────────
 
 describe("writeRoutingLog", () => {
   it("logs successful route without original content", () => {

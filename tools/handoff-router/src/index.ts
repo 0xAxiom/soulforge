@@ -6,10 +6,11 @@
  * (research/2026-05-21-openai-agents-sdk.md): specialists are registered as
  * callable tools; routing is the model's job, not a hard-coded switch.
  *
- * Four cooperating primitives:
+ * Five cooperating primitives:
  *   classifyDomain  — classify intent + run entry guardrail (blocking)
  *   writeBriefing   — construct a minimal structured briefing for the specialist
  *   routeToSpecialist — record the routing decision with a stable log record
+ *   routeAndPassThrough — run one specialist and return through the router
  *   writeRoutingLog — append a JSONL routing event to an audit trail
  *
  * No model calls. No external I/O beyond optional JSONL append.
@@ -80,6 +81,37 @@ export interface RoutingRecord {
   readonly routed_at: string;
   readonly blocked: false;
 }
+
+/**
+ * Specialist execution result returned to the router in pass-through mode.
+ */
+export interface SpecialistExecutionResult {
+  /** Compact structured payload the router may return to the caller. */
+  readonly output: JsonValue;
+  /** Human-readable summary, safe to show without leaking raw transcripts. */
+  readonly summary: string;
+  /** Success means the specialist completed its bounded task. */
+  readonly status: "success" | "failed";
+  /** Optional replay artifact identifiers, URLs, receipt IDs, or cache keys. */
+  readonly artifacts?: readonly string[] | undefined;
+}
+
+/**
+ * Route-and-pass-through record: router chooses one specialist, runs it, then
+ * returns a normalized result through the router instead of terminal handoff.
+ */
+export interface PassThroughRoutingRecord {
+  readonly mode: "route-pass-through";
+  readonly routing: RoutingRecord;
+  readonly specialist_result: SpecialistExecutionResult;
+  readonly response_hash: string;
+  readonly returned_at: string;
+}
+
+export type SpecialistExecutor = (
+  briefing: SpecialistBriefing,
+  routing: RoutingRecord
+) => SpecialistExecutionResult | Promise<SpecialistExecutionResult>;
 
 /**
  * A routing log entry — appended to the audit trail by writeRoutingLog.
@@ -243,7 +275,7 @@ export function classifyDomain(input: ClassifyDomainInput): DomainClassification
   return {
     domain: bestDomain,
     confidence,
-    reasoning: `${bestScore} keyword(s) matched domain "${bestDomain}" in the message.`,
+    reasoning: `${String(bestScore)} keyword(s) matched domain "${bestDomain}" in the message.`,
     blocked: false,
   };
 }
@@ -348,7 +380,52 @@ export function routeToSpecialist(input: RouteToSpecialistInput): RoutingRecord 
   };
 }
 
-// ─── 4. writeRoutingLog ──────────────────────────────────────────────────────
+// ─── 4. routeAndPassThrough ──────────────────────────────────────────────────
+
+export interface RouteAndPassThroughInput {
+  /** The briefing produced by writeBriefing. */
+  readonly briefing: SpecialistBriefing;
+  /** The registered specialists to match against. */
+  readonly specialists: readonly SpecialistRegistration[];
+  /** Executes exactly one matched specialist and returns its structured result. */
+  readonly execute: SpecialistExecutor;
+}
+
+function validateSpecialistResult(result: SpecialistExecutionResult): void {
+  if (!result.summary.trim()) {
+    throw new HandoffRouterError("EMPTY_RESULT_SUMMARY", "specialist result summary must be non-empty.");
+  }
+}
+
+/**
+ * Route to one specialist, execute it, and return the response through the
+ * router as a deterministic pass-through artifact.
+ *
+ * Use this for Agno-style "route" coordination: the router owns classification
+ * and response normalization, but only one specialist does the domain work. It
+ * is not a terminal handoff and not a multi-specialist coordinator.
+ */
+export async function routeAndPassThrough(input: RouteAndPassThroughInput): Promise<PassThroughRoutingRecord> {
+  const routing = routeToSpecialist({ briefing: input.briefing, specialists: input.specialists });
+  const specialistResult = await input.execute(input.briefing, routing);
+  validateSpecialistResult(specialistResult);
+
+  const response_hash = briefingHash(JSON.stringify({
+    specialist_name: routing.specialist_name,
+    briefing_hash: routing.briefing.briefing_hash,
+    result: specialistResult,
+  }));
+
+  return {
+    mode: "route-pass-through",
+    routing,
+    specialist_result: specialistResult,
+    response_hash,
+    returned_at: new Date().toISOString(),
+  };
+}
+
+// ─── 5. writeRoutingLog ──────────────────────────────────────────────────────
 
 export interface WriteRoutingLogInput {
   /**
@@ -378,10 +455,10 @@ export function writeRoutingLog(input: WriteRoutingLogInput): RoutingLogEntry {
 
   let entry: RoutingLogEntry;
 
-  if ("blocked" in event && event.blocked === true && "reason_category" in event) {
+  if (event.blocked && typeof event.reason_category === "string") {
     entry = {
       domain: "blocked",
-      reason_category: event.reason_category!,
+      reason_category: event.reason_category,
       blocked: true,
       logged_at,
     };
@@ -412,7 +489,8 @@ export class HandoffRouterError extends Error {
       | "DOMAIN_BLOCKED"
       | "EMPTY_INTENT"
       | "NO_FACTS"
-      | "UNREGISTERED_DOMAIN",
+      | "UNREGISTERED_DOMAIN"
+      | "EMPTY_RESULT_SUMMARY",
     message: string
   ) {
     super(message);

@@ -2,7 +2,7 @@
 
 Triage-and-handoff primitives for soulforge agents.
 
-Implements the execution model for `souls/examples/handoff-router-soul.md`. Informed by the OpenAI Agents SDK handoff pattern (`research/2026-05-21-openai-agents-sdk.md`): specialists are registered as callable tools; routing is the model's job, not a hard-coded switch.
+Implements the execution model for `souls/examples/handoff-router-soul.md`. Informed by the OpenAI Agents SDK handoff pattern (`research/2026-05-21-openai-agents-sdk.md`) and Agno route-mode research (`research/2026-05-23-agno.md`): specialists are registered as callable tools; routing is the model's job, not a hard-coded switch.
 
 ## Why
 
@@ -15,6 +15,7 @@ Multi-specialist systems need a triage layer. The router's job is classification
 | `classifyDomain` | Classify intent + run entry guardrail (blocking). First call in any turn. |
 | `writeBriefing` | Construct a minimal structured briefing. Never includes raw transcript. |
 | `routeToSpecialist` | Match domain to a registered specialist and return the routing record. |
+| `routeAndPassThrough` | Agno-style route mode: execute exactly one matched specialist and return a normalized router response. |
 | `writeRoutingLog` | Append a JSONL routing event. Blocked requests: log reason_category only, never original content. |
 
 ## Usage
@@ -24,6 +25,7 @@ import {
   classifyDomain,
   writeBriefing,
   routeToSpecialist,
+  routeAndPassThrough,
   writeRoutingLog,
   type SpecialistRegistration,
 } from "./tools/handoff-router/src/index.js";
@@ -63,10 +65,23 @@ const briefing = writeBriefing({
 // 3. Route
 const record = routeToSpecialist({ briefing, specialists });
 
+// Optional Agno-style route mode: run one specialist, then return through router
+const response = await routeAndPassThrough({
+  briefing,
+  specialists,
+  execute: (receivedBriefing, routing) => ({
+    status: "success",
+    summary: "Specialist prepared a bounded answer.",
+    output: { routed_by: routing.specialist_name, domain: receivedBriefing.domain },
+    artifacts: ["receipt:route-pass-through-1"],
+  }),
+});
+
 // 4. Log
 writeRoutingLog({ event: record, logPath: "./routing.jsonl" });
 
-// 5. Load specialist soul + pass briefing — caller's responsibility
+// 5. For terminal handoff, load specialist soul + pass briefing.
+// For pass-through, return response.specialist_result.output to the caller.
 ```
 
 ## Entry Guardrail
@@ -92,6 +107,27 @@ When blocked: domain is `"blocked"`, `reason_category` is set, `blocked: true`. 
 ```
 
 Pass the briefing as the specialist's initial context. Never pass the full conversation transcript.
+
+## Route Pass-Through Contract
+
+`routeAndPassThrough` names the lighter coordination mode described in Agno research: the router chooses exactly one specialist, executes it through a caller-provided function, then returns a normalized response through the router.
+
+```typescript
+{
+  mode: "route-pass-through";
+  routing: RoutingRecord;
+  specialist_result: {
+    status: "success" | "failed";
+    summary: string;      // non-empty; safe to show/log
+    output: JsonValue;    // compact structured result
+    artifacts?: string[]; // receipt IDs, cache keys, URLs
+  };
+  response_hash: string;
+  returned_at: string;
+}
+```
+
+Use pass-through when the dispatcher should remain the user-facing surface. Use terminal handoff when the specialist owns the next turn. Use a workflow coordinator when multiple specialists must contribute.
 
 ## Log Format (JSONL)
 
