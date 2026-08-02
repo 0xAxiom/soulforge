@@ -236,10 +236,25 @@ If capabilities, refusals, state schema, or caller authorization are missing or 
 
 #### `run_eval_before_handoff`
 
-Eval preflight prompt that tells a caller to invoke `eval_run` with an optional `soul_path`, `golden_set`, and small `max_goldens` budget before trusting or handing work to a soul. The prompt requires reporting pass/fail/skip totals and failure IDs before claiming the handoff safe.
+Eval preflight prompt that tells a caller to invoke `eval_run` with an optional `soul_path`, `golden_set`, and small `max_goldens` budget before trusting or handing work to a soul. The prompt requires a branchable JSON receipt before claiming the handoff safe.
 
 Input: `soul_path?`, `golden_set?`, `max_goldens?`
-Output: Prompt messages for a receipt-backed eval run.
+Output: Prompt messages requiring exactly one JSON object:
+
+```json
+{
+  "eval_tool_called": "eval_run",
+  "requested_input": { "soul_path": "souls/examples/starter-soul.md", "golden_set": "starter-soul", "max_goldens": 3 },
+  "scores": { "passed": 3, "failed": 0, "skipped": 0, "total": 3 },
+  "cache_hits": 2,
+  "failure_ids": [],
+  "out_of_scope_failures": [],
+  "handoff_safe": true,
+  "blocker_reason": null
+}
+```
+
+Do not return prose outside the JSON object. If `eval_run` was not called, its result is unavailable, or any failure remains without a task-specific entry in `out_of_scope_failures`, the prompt requires `handoff_safe=false` and a `blocker_reason`.
 
 #### `review_runtime_guardrails`
 
