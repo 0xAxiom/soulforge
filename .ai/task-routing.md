@@ -47,7 +47,7 @@ Use `request_class: "agent" | "agent-adjacent" | "non-agent"` and `routing_decis
 | `long-horizon` | memory checkpoints, idempotency, observability, eval | Persist cursors before side effects. |
 | `watchdog` | scheduler docs, memory checkpoints, endpoint/example | Prevent duplicate actions. |
 | `planner` | planner soul, `tools/planning-contract`, `tools/tool-planner`, typed handoff records, eval | Compile the soul planning posture before tool dispatch; avoid a central orchestrator; create receipts that link executed calls back to plan steps. |
-| `orchestrator`, `worker`, `specialist`, `hierarchical agent` | `souls/examples/role-specialist-soul.md`, `tools/worker-contract-validator`, handoff/router or workflow primitive | Validate specialist `# Signature` contracts before dispatch; require `task_id` correlation for worker traces. |
+| `orchestrator`, `worker`, `specialist`, `hierarchical agent` | `souls/examples/role-specialist-soul.md`, `tools/worker-contract-validator`, handoff/router, `tools/fanout-runner`, or workflow primitive | Validate specialist `# Signature` contracts before dispatch; require `task_id` correlation for worker traces; use fanout-runner only when briefings are independent and context-isolation validation passes. |
 | `Farcaster` | isolated social tool, dry-run default, rate-limit handling | Preview content before posting. |
 | `public voice`, `tweet gate`, `VoiceOS` | `tools/voice-gate`, observability receipt, external publishing boundary | Preserve locked facts/URLs, fail closed on unsafe/generic text, and issue exact-text receipts before any sender runs. |
 

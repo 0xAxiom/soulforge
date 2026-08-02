@@ -140,6 +140,8 @@ Reference implementation: `souls/examples/workflow-orchestrator-soul.md` demonst
 
 **Shared-state pipeline** is only appropriate inside a session (state is ephemeral). For stateless HTTP endpoints, pass outputs explicitly between calls — do not rely on shared mutable state as a coordination mechanism.
 
+**Context-isolated fan-out** is the parallel counterpart when specialist inputs are independent. Use `tools/fanout-runner` to dispatch independent specialist tasks concurrently, but enable `enforce_context_isolation` or call `validateContextIsolation()` first so raw parent transcripts/history cannot leak through keys such as `messages`, `transcript`, or `full_context`. This turns the minimal-briefing rule from style guidance into a pre-dispatch guard.
+
 ## Route Pass-Through Mode
 
 Agno's lighter `route` coordination mode is distinct from terminal handoff and workflow coordination. In SoulForge, `tools/handoff-router` owns this surface with `routeAndPassThrough()`: classify a request, write a minimal specialist briefing, select exactly one specialist, execute that specialist through a caller-provided function, and return a normalized router response with briefing and response hashes.

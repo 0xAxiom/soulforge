@@ -77,6 +77,38 @@ export interface FanoutRunOptions {
    * Optional trace ID for observability correlation.
    */
   readonly trace_id?: string;
+  /**
+   * If true, validates every briefing before dispatch to prevent raw parent
+   * history from leaking into context-isolated specialists. Default: false for
+   * backward compatibility; enable for production multi-agent dispatch.
+   */
+  readonly enforce_context_isolation?: boolean;
+}
+
+export type ContextIsolationIssueCode =
+  | "briefing_not_object"
+  | "forbidden_history_key"
+  | "empty_briefing";
+
+export interface ContextIsolationIssue {
+  readonly specialist: string;
+  readonly code: ContextIsolationIssueCode;
+  readonly path: string;
+  readonly message: string;
+}
+
+export interface ContextIsolationOptions {
+  /** Additional key names that must not appear anywhere in a briefing. */
+  readonly forbidden_keys?: readonly string[];
+  /** If true, an empty object briefing is an error instead of a warning. */
+  readonly require_non_empty?: boolean;
+}
+
+export interface ContextIsolationReport {
+  readonly passed: boolean;
+  readonly checked: readonly string[];
+  readonly issues: readonly ContextIsolationIssue[];
+  readonly forbidden_keys: readonly string[];
 }
 
 // ─── Error types ─────────────────────────────────────────────────────────────
@@ -133,6 +165,116 @@ export function validateTasks(tasks: readonly ValidatableTask[]): void {
   }
 }
 
+const DEFAULT_FORBIDDEN_BRIEFING_KEYS = [
+  "messages",
+  "conversation",
+  "conversation_history",
+  "history",
+  "parent_history",
+  "raw_history",
+  "transcript",
+  "full_transcript",
+  "full_context",
+  "chat_log",
+] as const;
+
+/**
+ * Audits specialist briefings for context-isolation leaks before dispatch.
+ *
+ * The Claude Agent SDK's useful invariant is that subagents cannot receive the
+ * parent's full context by accident. SoulForge keeps this provider-agnostic by
+ * validating caller-supplied briefings: structured facts are allowed; raw
+ * transcripts/history keys are not.
+ */
+export function validateContextIsolation(
+  tasks: readonly Pick<SpecialistTask<unknown, unknown>, "name" | "briefing">[],
+  options: ContextIsolationOptions = {}
+): ContextIsolationReport {
+  const forbiddenKeys = [...DEFAULT_FORBIDDEN_BRIEFING_KEYS, ...(options.forbidden_keys ?? [])]
+    .map((key) => key.toLowerCase());
+  const forbidden = new Set(forbiddenKeys);
+  const issues: ContextIsolationIssue[] = [];
+
+  for (const task of tasks) {
+    if (!isPlainObject(task.briefing)) {
+      issues.push({
+        specialist: task.name,
+        code: "briefing_not_object",
+        path: "briefing",
+        message: `Specialist "${task.name}" briefing must be a JSON object, not ${typeof task.briefing}.`,
+      });
+      continue;
+    }
+
+    const keys = Object.keys(task.briefing);
+    if (options.require_non_empty === true && keys.length === 0) {
+      issues.push({
+        specialist: task.name,
+        code: "empty_briefing",
+        path: "briefing",
+        message: `Specialist "${task.name}" briefing is empty; context-isolated dispatch needs explicit minimal facts.`,
+      });
+    }
+
+    collectForbiddenKeyIssues(task.name, task.briefing, "briefing", forbidden, issues);
+  }
+
+  return {
+    passed: issues.length === 0,
+    checked: tasks.map((task) => task.name),
+    issues,
+    forbidden_keys: [...forbidden].sort(),
+  };
+}
+
+/** Throws FanoutValidationError when context-isolation validation fails. */
+export function assertContextIsolation(
+  tasks: readonly Pick<SpecialistTask<unknown, unknown>, "name" | "briefing">[],
+  options: ContextIsolationOptions = {}
+): void {
+  const report = validateContextIsolation(tasks, options);
+  if (!report.passed) {
+    const summary = report.issues
+      .map((issue) => `${issue.specialist}:${issue.path}:${issue.code}`)
+      .join(", ");
+    throw new FanoutValidationError(`Context isolation validation failed: ${summary}`);
+  }
+}
+
+function collectForbiddenKeyIssues(
+  specialist: string,
+  value: JsonValue,
+  path: string,
+  forbidden: ReadonlySet<string>,
+  issues: ContextIsolationIssue[]
+): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      collectForbiddenKeyIssues(specialist, item, `${path}[${String(index)}]`, forbidden, issues);
+    });
+    return;
+  }
+
+  if (!isPlainObject(value)) return;
+
+  for (const [key, nested] of Object.entries(value)) {
+    const nextPath = `${path}.${key}`;
+    if (forbidden.has(key.toLowerCase())) {
+      issues.push({
+        specialist,
+        code: "forbidden_history_key",
+        path: nextPath,
+        message: `Briefing key "${nextPath}" looks like raw parent history; pass minimal extracted facts instead.`,
+      });
+    }
+    collectForbiddenKeyIssues(specialist, nested, nextPath, forbidden, issues);
+  }
+}
+
+function isPlainObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * Runs a list of specialist tasks in parallel, collecting typed results.
  *
@@ -152,6 +294,9 @@ export async function runFanout<TBriefing = JsonObject, TResult = JsonObject>(
   const abort_on_error = options.abort_on_error ?? true;
 
   validateTasks(tasks);
+  if (options.enforce_context_isolation === true) {
+    assertContextIsolation(tasks, { require_non_empty: true });
+  }
 
   const dispatched = tasks.map((t) => t.name);
   const fanoutStart = Date.now();

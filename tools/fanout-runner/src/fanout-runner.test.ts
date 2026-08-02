@@ -3,6 +3,8 @@ import type { JsonObject } from "./index.js";
 import {
   runFanout,
   validateTasks,
+  validateContextIsolation,
+  assertContextIsolation,
   FanoutValidationError,
   type SpecialistTask,
 } from "./index.js";
@@ -39,32 +41,89 @@ function makeErrorTask(name: string, message: string, delayMs = 0): SpecialistTa
 
 describe("validateTasks", () => {
   it("throws on empty task list", () => {
-    expect(() => validateTasks([])).toThrow(FanoutValidationError);
+    expect(() => { validateTasks([]); }).toThrow(FanoutValidationError);
   });
 
   it("throws on empty specialist name", () => {
-    expect(() =>
-      validateTasks([{ name: "", briefing: {}, run: async () => ({}) }])
-    ).toThrow(FanoutValidationError);
+    expect(() => {
+      validateTasks([{ name: "", briefing: {}, run: () => Promise.resolve({}) }]);
+    }).toThrow(FanoutValidationError);
   });
 
   it("throws on duplicate specialist names", () => {
-    expect(() =>
-      validateTasks([makeTask("alpha", {}), makeTask("alpha", {})])
-    ).toThrow(FanoutValidationError);
+    expect(() => {
+      validateTasks([makeTask("alpha", {}), makeTask("alpha", {})]);
+    }).toThrow(FanoutValidationError);
   });
 
   it("throws when run is not a function", () => {
-    expect(() =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      validateTasks([{ name: "x", briefing: {}, run: "not-a-function" as any }])
-    ).toThrow(FanoutValidationError);
+    const invalidRun = "not-a-function" as unknown as () => Promise<JsonObject>;
+    expect(() => {
+      validateTasks([{ name: "x", briefing: {}, run: invalidRun }]);
+    }).toThrow(FanoutValidationError);
   });
 
   it("passes for a valid task list", () => {
+    expect(() => {
+      validateTasks([makeTask("alpha", {}), makeTask("beta", {})]);
+    }).not.toThrow();
+  });
+});
+
+// ─── context isolation ────────────────────────────────────────────────────────
+
+describe("validateContextIsolation", () => {
+  it("passes minimal JSON object briefings", () => {
+    const report = validateContextIsolation([
+      { name: "security", briefing: { goal: "review auth", facts: ["OAuth only"] } },
+    ]);
+    expect(report.passed).toBe(true);
+    expect(report.checked).toEqual(["security"]);
+    expect(report.issues).toEqual([]);
+  });
+
+  it("flags raw parent-history keys at nested paths", () => {
+    const report = validateContextIsolation([
+      {
+        name: "analyst",
+        briefing: {
+          goal: "summarize",
+          context: { transcript: [{ role: "user", content: "full chat" }] },
+        },
+      },
+    ]);
+    expect(report.passed).toBe(false);
+    expect(report.issues[0]?.code).toBe("forbidden_history_key");
+    expect(report.issues[0]?.path).toBe("briefing.context.transcript");
+  });
+
+  it("supports caller-provided forbidden keys", () => {
+    const report = validateContextIsolation(
+      [{ name: "billing", briefing: { goal: "audit", secret_notes: "do not pass" } }],
+      { forbidden_keys: ["secret_notes"] }
+    );
+    expect(report.passed).toBe(false);
+    expect(report.issues[0]?.path).toBe("briefing.secret_notes");
+  });
+
+  it("throws before dispatch when runFanout enforces isolation", async () => {
+    let ran = false;
+    const task: SpecialistTask = {
+      name: "leaky",
+      briefing: { messages: ["raw conversation"] },
+      run: () => {
+        ran = true;
+        return Promise.resolve({});
+      },
+    };
+    await expect(runFanout([task], { enforce_context_isolation: true })).rejects.toThrow(FanoutValidationError);
+    expect(ran).toBe(false);
+  });
+
+  it("assertContextIsolation rejects empty briefings when required", () => {
     expect(() =>
-      validateTasks([makeTask("alpha", {}), makeTask("beta", {})])
-    ).not.toThrow();
+      { assertContextIsolation([{ name: "empty", briefing: {} }], { require_non_empty: true }); }
+    ).toThrow(FanoutValidationError);
   });
 });
 
@@ -166,10 +225,8 @@ describe("runFanout — specialist errors", () => {
     const task: SpecialistTask = {
       name: "alpha",
       briefing: {},
-      run: async () => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw "string error";
-      },
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      run: () => Promise.reject("string error"),
     };
     const result = await runFanout([task]);
     const r = result.results["alpha"];

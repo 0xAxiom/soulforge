@@ -18,6 +18,7 @@ Informed by the Haystack AsyncPipeline insight (`research/2026-05-28-haystack.md
 | Errors surface, never substitute | Errors are collected as typed `SpecialistResult` with `status: "error"` |
 | abort_on_error is the default | Matches the soul's `abort_on_error: true` policy |
 | Dispatch order is preserved | `dispatched` array, `succeeded`/`failed` keyed by dispatch order |
+| Context hygiene enforced before dispatch | `validateContextIsolation` rejects raw transcript/history keys before any specialist runs |
 | Duplicate names are rejected at validation time | `validateTasks` throws before any dispatch |
 
 ## Contract
@@ -26,11 +27,13 @@ Informed by the Haystack AsyncPipeline insight (`research/2026-05-28-haystack.md
 | --- | --- | --- | --- | --- |
 | `runFanout` | tasks array, options | `FanoutResult` | None (specialists own their side effects) | Deterministic given same specialists and briefings |
 | `validateTasks` | tasks array | void or throws | None | Always deterministic |
+| `validateContextIsolation` | tasks array, forbidden-key options | pass/fail report with issue paths | None | Deterministic raw-history leak audit before dispatch |
+| `assertContextIsolation` | tasks array, forbidden-key options | void or throws | None | Fail-closed guard for context-isolated specialists |
 
 ## API
 
 ```ts
-import { runFanout, validateTasks, type SpecialistTask } from "./tools/fanout-runner/src/index.js";
+import { runFanout, validateContextIsolation, type SpecialistTask } from "./tools/fanout-runner/src/index.js";
 
 const tasks: SpecialistTask[] = [
   {
@@ -50,7 +53,10 @@ const tasks: SpecialistTask[] = [
   },
 ];
 
-const result = await runFanout(tasks, { abort_on_error: true });
+const isolation = validateContextIsolation(tasks, { require_non_empty: true });
+if (!isolation.passed) throw new Error(isolation.issues.map((i) => i.message).join("\n"));
+
+const result = await runFanout(tasks, { abort_on_error: true, enforce_context_isolation: true });
 
 console.log(result.status);          // "completed" | "failed"
 console.log(result.succeeded);       // ["security-reviewer", "test-coverage-scanner"]
@@ -87,6 +93,23 @@ interface FanoutResult<TResult> {
 | --- | --- | --- | --- |
 | `abort_on_error` | boolean | `true` | If true, failure status is set on first specialist error. In-flight specialists are still awaited. |
 | `trace_id` | string | undefined | Optional trace ID for observability correlation. |
+| `enforce_context_isolation` | boolean | `false` | When true, `runFanout` calls `assertContextIsolation(..., { require_non_empty: true })` before dispatch. |
+
+## Context-isolation audit
+
+`validateContextIsolation` turns the minimal-briefing rule into an executable preflight check. It recursively rejects briefing keys that usually mean raw parent context leaked into a specialist: `messages`, `conversation`, `history`, `parent_history`, `raw_history`, `transcript`, `full_transcript`, `full_context`, and `chat_log`. Callers can add project-specific forbidden keys.
+
+```ts
+const report = validateContextIsolation(tasks, {
+  require_non_empty: true,
+  forbidden_keys: ["secret_notes"],
+});
+
+if (!report.passed) {
+  // Do not dispatch. Rewrite briefings into minimal extracted facts first.
+  console.log(report.issues);
+}
+```
 
 ## Run the example
 
@@ -102,7 +125,7 @@ Simulates a 3-specialist code review fan-out (security, test-coverage, dependenc
 npx vitest run tools/fanout-runner/src/fanout-runner.test.ts
 ```
 
-17 tests covering: single specialist success, multi-specialist parallel collection, dispatch order preservation, error capture, abort_on_error behavior, non-Error throws, and validation invariants.
+22 tests covering: single specialist success, multi-specialist parallel collection, dispatch order preservation, context-isolation leak checks, error capture, abort_on_error behavior, non-Error throws, and validation invariants.
 
 ## Files
 

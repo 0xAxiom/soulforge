@@ -10,7 +10,7 @@
  *   tsx tools/fanout-runner/examples/code-review-fanout.ts
  */
 
-import { runFanout, type SpecialistTask } from "../src/index.js";
+import { runFanout, validateContextIsolation, type SpecialistTask } from "../src/index.js";
 
 interface ReviewBriefing {
   repo_path: string;
@@ -78,12 +78,21 @@ const tasks: SpecialistTask<ReviewBriefing, ReviewResult>[] = [
   },
 ];
 
-const fanout = await runFanout(tasks, { abort_on_error: true });
+const isolation = validateContextIsolation(tasks, { require_non_empty: true });
+console.log(`\nContext isolation audit`);
+console.log(`  checked: [${isolation.checked.join(", ")}]`);
+console.log(`  passed: ${String(isolation.passed)}`);
+if (!isolation.passed) {
+  for (const issue of isolation.issues) console.log(`  • ${issue.specialist} ${issue.path}: ${issue.code}`);
+  process.exit(1);
+}
+
+const fanout = await runFanout(tasks, { abort_on_error: true, enforce_context_isolation: true });
 
 console.log(`\nFan-out dispatch plan`);
 console.log(`  specialists: [${fanout.dispatched.join(", ")}]`);
 console.log(`  dispatch: parallel`);
-console.log(`  total_wall_time_ms: ${fanout.total_wall_time_ms}`);
+console.log(`  total_wall_time_ms: ${String(fanout.total_wall_time_ms)}`);
 console.log(`  status: ${fanout.status}`);
 console.log();
 
@@ -91,7 +100,7 @@ for (const name of fanout.dispatched) {
   const r = fanout.results[name];
   if (!r) continue;
   if (r.status === "ok") {
-    console.log(`[${name}] (${r.wall_time_ms}ms) severity=${r.result.severity}`);
+    console.log(`[${name}] (${String(r.wall_time_ms)}ms) severity=${r.result.severity}`);
     for (const f of r.result.findings) console.log(`  • ${f}`);
   } else {
     console.log(`[${name}] ERROR: ${r.error}`);
