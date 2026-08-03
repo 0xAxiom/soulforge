@@ -22,6 +22,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Heartbeats | `src/heartbeat.ts` | Audits expected telemetry streams for fresh, stale, missing, and malformed-event status. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
+| Cost anomaly detector | `src/cost-anomaly.ts` | Flags unusually expensive cost events/buckets against a deterministic baseline and floor. |
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 
@@ -143,6 +144,29 @@ npx tsx observability/examples/burn-rate.ts
 ```
 
 Failure behavior: invalid windows throw synchronously; malformed event timestamps are excluded from the rolling forecast but still count toward total spend so bad clocks do not hide budget usage.
+
+## Cost anomaly detector
+
+Use `detectCostAnomalies` when aggregate spend is acceptable but one tool, trace, session, soul version, or event name may be hiding an unusually expensive call. The reducer computes a deterministic per-event baseline, applies a multiplier plus optional minimum-dollar floor, and preserves aggregate anomaly counts when output is limited.
+
+```ts
+import { detectCostAnomalies, formatCostAnomalies } from "./src/index.js";
+
+const report = detectCostAnomalies(events, {
+  dimension: "tool",
+  thresholdMultiplier: 2,
+  minCostUsd: 0.02
+});
+console.log(formatCostAnomalies(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/cost-anomaly.ts
+```
+
+Failure behavior: invalid thresholds, floors, or limits throw synchronously; non-cost, zero-cost, and malformed cost events are ignored so one bad telemetry record does not create a false spike.
 
 ## Turn cost tracker
 

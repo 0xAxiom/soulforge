@@ -49,6 +49,13 @@ export { BudgetError, BudgetGuard, computeBudgetStatus, loadBudgetStatus } from 
 export type { BudgetHealth, BudgetPolicy, BudgetStatus } from "./budget.js";
 export { forecastBurnRate, formatBurnRate } from "./burn-rate.js";
 export type { BurnRateOptions, BurnRateReport } from "./burn-rate.js";
+export { detectCostAnomalies, formatCostAnomalies } from "./cost-anomaly.js";
+export type {
+  CostAnomalyBucket,
+  CostAnomalyDimension,
+  CostAnomalyOptions,
+  CostAnomalyReport
+} from "./cost-anomaly.js";
 export { auditReceiptCompleteness, formatReceiptCompleteness } from "./receipt-completeness.js";
 export type {
   ReceiptCompletenessIssue,
