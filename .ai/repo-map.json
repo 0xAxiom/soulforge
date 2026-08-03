@@ -76,6 +76,7 @@
       "examples": [
         "tools/approval-gate/",
         "tools/bankr/",
+        "tools/codeact-planner/",
         "tools/endpoint-tool/",
         "tools/evaluator-optimizer/",
         "tools/event-dispatcher/",
