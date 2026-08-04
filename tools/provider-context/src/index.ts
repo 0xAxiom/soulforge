@@ -49,6 +49,30 @@ export interface ProviderContextResult {
   readonly prompt: string;
 }
 
+export interface StaticInstructionBlock {
+  /** Stable snake_case identifier used for deterministic ordering. */
+  readonly name: string;
+  /** Stable instruction text suitable for prompt-cache prefixes. */
+  readonly content: string;
+}
+
+export interface CompiledInstructionContext {
+  /** Full model-facing prompt with static cacheable content before dynamic provider context. */
+  readonly prompt: string;
+  /** Cacheable prefix assembled only from static blocks. */
+  readonly staticPrompt: string;
+  /** Dynamic suffix assembled from provider context for this turn. */
+  readonly dynamicPrompt: string;
+  /** Provider resolution artifact for replay/debug. */
+  readonly providerContext: ProviderContextResult;
+}
+
+export interface CompileInstructionContextOptions extends BuildProviderContextOptions {
+  readonly staticInstructions?: readonly StaticInstructionBlock[];
+  readonly staticHeading?: string;
+  readonly dynamicHeading?: string;
+}
+
 export interface BuildProviderContextOptions {
   readonly providers: readonly ContextProvider[];
   readonly request?: Readonly<Record<string, unknown>>;
@@ -56,6 +80,34 @@ export interface BuildProviderContextOptions {
   readonly now?: Date;
   /** Default true. When true, a failed provider marks ok=false but other providers still resolve. */
   readonly failClosed?: boolean;
+}
+
+/**
+ * Compile stable soul/instruction text before dynamic Provider context.
+ *
+ * This keeps cacheable identity/policy separate from per-turn runtime facts, mirroring
+ * the static-instructions-before-dynamic-instructions pattern from PydanticAI.
+ */
+export async function compileInstructionContext(
+  options: CompileInstructionContextOptions,
+): Promise<CompiledInstructionContext> {
+  const providerContext = await buildProviderContext(options);
+  const staticPrompt = formatStaticInstructions(
+    options.staticInstructions ?? [],
+    options.staticHeading ?? "Static instructions (stable, cacheable):",
+  );
+  const dynamicPrompt = formatDynamicInstructions(
+    providerContext.prompt,
+    options.dynamicHeading ?? "Dynamic instructions (current turn, do not persist):",
+  );
+  const prompt = [staticPrompt, dynamicPrompt].filter((block) => block.trim().length > 0).join("\n\n");
+
+  return {
+    prompt,
+    staticPrompt,
+    dynamicPrompt,
+    providerContext,
+  };
 }
 
 /** Resolve a provider list into a stable context artifact and prompt block. */
@@ -139,7 +191,7 @@ export function formatProviderContext(
   for (const item of [...context].sort((a, b) => a.name.localeCompare(b.name))) {
     lines.push(`- ${item.name}: ${serializeProviderValue(item.value)}`);
     if (item.description) lines.push(`  purpose: ${item.description}`);
-    if (item.ttlMs !== undefined) lines.push(`  ttl_ms: ${item.ttlMs}`);
+    if (item.ttlMs !== undefined) lines.push(`  ttl_ms: ${String(item.ttlMs)}`);
   }
 
   if (issues.length > 0) {
@@ -170,6 +222,34 @@ export function requestFieldProvider<TValue extends ProviderValue>(
     requires: [requestKey],
     resolve: ({ request }) => request[requestKey] as TValue,
   };
+}
+
+export function formatStaticInstructions(
+  instructions: readonly StaticInstructionBlock[],
+  heading = "Static instructions (stable, cacheable):",
+): string {
+  const lines = [heading];
+  const sorted = [...instructions]
+    .filter((item) => item.name.trim().length > 0 && item.content.trim().length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  if (sorted.length === 0) lines.push("  (none)");
+  for (const item of sorted) {
+    lines.push(`- ${item.name}:`);
+    lines.push(indentBlock(item.content.trim(), "  "));
+  }
+  return lines.join("\n");
+}
+
+export function formatDynamicInstructions(providerPrompt: string, heading = "Dynamic instructions (current turn, do not persist):"): string {
+  return [heading, indentBlock(providerPrompt.trim(), "  ")].join("\n");
+}
+
+function indentBlock(value: string, prefix: string): string {
+  return value
+    .split("\n")
+    .map((line) => `${prefix}${line}`)
+    .join("\n");
 }
 
 function isProviderValue(value: unknown): value is ProviderValue {

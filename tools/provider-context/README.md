@@ -11,12 +11,16 @@ This implements the Provider primitive from `research/2026-05-26-elizaos.md`.
 | Operation | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
 | `buildProviderContext` | provider list, request object, optional memory object, optional timestamp | `ProviderContextResult` with typed context, issues, and a prompt block | None | Deterministic when providers and `now` are deterministic |
+| `compileInstructionContext` | stable instruction blocks plus provider options | cache-friendly full prompt split into `staticPrompt` and `dynamicPrompt`, plus provider receipt | None | Static blocks sort by name; dynamic block replays from provider artifact |
+
+`compileInstructionContext` implements the PydanticAI-style split from `research/2026-05-20-pydantic-ai.md`: stable soul identity/policy is rendered first for prompt-cache friendliness, while current-turn Provider values are appended as dynamic instructions that callers should not persist into history.
 
 ## API
 
 ```ts
 import {
   buildProviderContext,
+  compileInstructionContext,
   currentTimeProvider,
   requestFieldProvider,
   type ContextProvider,
@@ -32,17 +36,22 @@ const flags: ContextProvider<Record<string, unknown>> = {
   }),
 };
 
-const result = await buildProviderContext({
+const providerOnly = await buildProviderContext({
   request: { platform: "telegram", relationship: "operator" },
-  providers: [
-    currentTimeProvider(),
-    requestFieldProvider("relationship", "relationship"),
-    flags,
-  ],
+  providers: [currentTimeProvider(), requestFieldProvider("relationship", "relationship"), flags],
 });
 
-if (result.ok) {
-  callModel({ system: result.prompt, ...turn });
+const compiled = await compileInstructionContext({
+  request: { platform: "telegram", relationship: "operator" },
+  staticInstructions: [
+    { name: "identity", content: "You are a Base-native research agent." },
+    { name: "voice", content: "Be direct and receipt-oriented." },
+  ],
+  providers: [currentTimeProvider(), requestFieldProvider("relationship", "relationship"), flags],
+});
+
+if (providerOnly.ok) {
+  callModel({ system: compiled.prompt, ...turn });
 }
 ```
 
