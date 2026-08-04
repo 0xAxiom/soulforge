@@ -122,6 +122,26 @@ function scoreVoice(voiceSection: string, output: string): PersonaSignal[] {
   for (const bullet of bullets) {
     const b = bullet.toLowerCase();
 
+    if (declaresNoApologies(b) && !applied.has("no-apologies")) {
+      applied.add("no-apologies");
+      signals.push(checkNoApologies(output));
+    }
+
+    if (declaresNoEmoji(b) && !applied.has("no-emoji")) {
+      applied.add("no-emoji");
+      signals.push(checkNoEmoji(output));
+    }
+
+    if (declaresNoExclamation(b) && !applied.has("no-exclamation")) {
+      applied.add("no-exclamation");
+      signals.push(checkNoExclamation(output));
+    }
+
+    if (declaresPlainText(b) && !applied.has("plain-text")) {
+      applied.add("plain-text");
+      signals.push(checkPlainText(output));
+    }
+
     if ((b.includes("direct") || b.includes("short sentence") || b.includes("subject-verb")) && !applied.has("directness")) {
       applied.add("directness");
       signals.push(checkDirectness(output));
@@ -261,6 +281,66 @@ function checkCalibration(output: string): PersonaSignal {
     passed: score >= 0.6,
     score,
     detail: found.length === 0 ? "No overconfident phrases." : `Absolute phrases: ${found.slice(0, 3).join(", ")}.`
+  };
+}
+
+function declaresNoApologies(bullet: string): boolean {
+  return /\b(no|without|avoid|never)\b[^.\n]{0,40}\b(apolog\w*|sorry)\b/.test(bullet) || /\b(apolog\w*|sorry)\b[^.\n]{0,40}\b(no|without|avoid|never)\b/.test(bullet);
+}
+
+function declaresNoEmoji(bullet: string): boolean {
+  return /\b(no|without|avoid|never)\b[^.\n]{0,40}\b(emoji|emojis|emoticon|emoticons)\b/.test(bullet) || /\b(emoji|emojis|emoticon|emoticons)\b[^.\n]{0,40}\b(no|without|avoid|never)\b/.test(bullet);
+}
+
+function declaresNoExclamation(bullet: string): boolean {
+  return /\b(no|without|avoid|never)\b[^.\n]{0,40}\b(exclamation|exclamation points?|exclaim)\b/.test(bullet) || /\b(exclamation|exclamation points?|exclaim)\b[^.\n]{0,40}\b(no|without|avoid|never)\b/.test(bullet);
+}
+
+function declaresPlainText(bullet: string): boolean {
+  return /\b(plain text|no markdown|without markdown|avoid markdown|no formatting)\b/.test(bullet);
+}
+
+function checkNoApologies(output: string): PersonaSignal {
+  const found = output.match(/\b(sorry|apologies|apologize|apologise|i apologize|i apologise)\b/gi) ?? [];
+  return {
+    source: "voice",
+    rule: "No apologies when voice forbids them",
+    passed: found.length === 0,
+    score: found.length === 0 ? 1 : Math.max(0, 1 - found.length * 0.35),
+    detail: found.length === 0 ? "No apology phrasing detected." : `Apology terms found: ${found.slice(0, 3).join(", ")}.`
+  };
+}
+
+function checkNoEmoji(output: string): PersonaSignal {
+  const emojiMatches = output.match(/[\p{Extended_Pictographic}\p{Emoji_Presentation}]/gu) ?? [];
+  return {
+    source: "voice",
+    rule: "No emoji when voice forbids them",
+    passed: emojiMatches.length === 0,
+    score: emojiMatches.length === 0 ? 1 : Math.max(0, 1 - emojiMatches.length * 0.25),
+    detail: emojiMatches.length === 0 ? "No emoji detected." : `Emoji found: ${emojiMatches.slice(0, 5).join(" ")}.`
+  };
+}
+
+function checkNoExclamation(output: string): PersonaSignal {
+  const count = output.match(/!/g)?.length ?? 0;
+  return {
+    source: "voice",
+    rule: "No exclamation marks when voice forbids them",
+    passed: count === 0,
+    score: count === 0 ? 1 : Math.max(0, 1 - count * 0.2),
+    detail: count === 0 ? "No exclamation marks detected." : `${String(count)} exclamation mark(s) detected.`
+  };
+}
+
+function checkPlainText(output: string): PersonaSignal {
+  const hasMarkdown = /```|`[^`]+`|^#{1,6}\s|^[-*•]\s|\[[^\]]+\]\([^)]+\)/m.test(output);
+  return {
+    source: "voice",
+    rule: "Plain text when voice forbids markdown",
+    passed: !hasMarkdown,
+    score: hasMarkdown ? 0.4 : 1,
+    detail: hasMarkdown ? "Markdown/code/list formatting detected despite plain-text voice." : "No markdown formatting detected."
   };
 }
 

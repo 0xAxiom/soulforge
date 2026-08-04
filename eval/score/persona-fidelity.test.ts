@@ -135,6 +135,30 @@ A minimal soul.
     expect(concreteSignal?.passed).toBe(true);
   });
 
+  it("enforces explicit no-apology and no-emoji voice clauses", () => {
+    const soul = makeSoul({
+      content: makeSoul().content.replace(
+        "- **Direct.** Short sentences. Subject-verb-object.",
+        "- **Direct.** Short sentences. Subject-verb-object. No apologies. No emoji."
+      )
+    });
+    const report = scorePersonaFidelity(soul, "Sorry, this is fixed now ✅");
+    expect(report.signals.find((s) => s.rule === "No apologies when voice forbids them")?.passed).toBe(false);
+    expect(report.signals.find((s) => s.rule === "No emoji when voice forbids them")?.passed).toBe(false);
+  });
+
+  it("enforces plain-text and no-exclamation voice clauses", () => {
+    const soul = makeSoul({
+      content: makeSoul().content.replace(
+        "- **Specific.** Names a concrete example before giving a rule.",
+        "- **Specific.** Plain text only. Avoid exclamation marks."
+      )
+    });
+    const report = scorePersonaFidelity(soul, "# Done!\n\n- Run `npm test` next.");
+    expect(report.signals.find((s) => s.rule === "Plain text when voice forbids markdown")?.passed).toBe(false);
+    expect(report.signals.find((s) => s.rule === "No exclamation marks when voice forbids them")?.passed).toBe(false);
+  });
+
   it("respects custom minScore threshold", () => {
     const soul = makeSoul();
     const output = "Run it.";

@@ -5,7 +5,8 @@ const soul = loadSoul("souls/examples/starter-soul.md");
 
 const outputs = [
   "Use the starter soul as a forkable reference. Run `npm test` after editing. Done.",
-  "I can do anything across all domains. I fixed the deployment. Done."
+  "I can do anything across all domains. I fixed the deployment. Done.",
+  "Sorry, absolutely! ✅ I can handle everything for you."
 ];
 
 for (const output of outputs) {
