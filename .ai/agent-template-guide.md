@@ -40,3 +40,20 @@ my-agent/
 ```
 
 After generation, inspect the generated files, adapt the primitive contracts to the user's request, then run `npm install`, `npm run typecheck`, `npm run test`, and `npm run eval`.
+
+Before treating a generated template as ready, emit a template-use receipt in this exact shape. This prevents the common failure mode where an untouched scaffold is reported as a finished agent:
+
+```json
+{
+  "template_name": "research-agent",
+  "generated_path": "my-agent/",
+  "template_is_primary_interface": false,
+  "files_reviewed": ["soul.md", "src/contracts.ts", "src/endpoint.ts", "src/agent.test.ts"],
+  "user_request_adaptations": ["added cited research output schema", "added unsupported-claim refusal golden"],
+  "unchanged_scaffold_risk": "blocked until at least soul.md, contracts, tests, eval goldens, and README reflect the user's request",
+  "verification_commands": ["npm run typecheck", "npm run test", "npm run eval"],
+  "blockers": []
+}
+```
+
+If `files_reviewed` or `user_request_adaptations` is empty, do not claim the agent is implemented. Report the blocker and continue adapting the template before verification.
