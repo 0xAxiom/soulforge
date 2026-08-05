@@ -25,7 +25,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Promotion Planner | `src/promotion.ts` | Deterministically maps explicit tier-promotion signals into replayable memory actions before callers mutate storage. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history; `lineage()` returns available parent→child ancestry across compression or fork boundaries. |
 | Memory Blocks | `src/memory-blocks.ts` | Parse soul `memory_blocks` frontmatter, validate runtime snapshots against required/char-limit/tier declarations, and render deterministic prompt blocks. |
-| State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter and validate runtime state snapshots before persistence/resume. |
+| State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter, validate runtime state snapshots before persistence/resume, and fail closed on invalid state-write patches before shared-state mutation. |
 | Procedural Memory | `src/procedural.ts` | Parse skill-shaped procedure documents into structured memory records and deterministic prompt blocks. |
 | Telemetry | `src/telemetry.ts` | JSONL memory events with trace/session/turn correlation. |
 
@@ -51,7 +51,7 @@ npx tsx memory/examples/session-lineage.ts
 npx tsx memory/examples/memory-blocks.ts
 ```
 
-The state-schema example parses a soul frontmatter contract and prints a validation receipt for a runtime state snapshot. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
+The state-schema example parses a soul frontmatter contract, prints a validation receipt for a runtime state snapshot, and validates a proposed state-write patch before a shared session mutation. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -70,6 +70,7 @@ import {
   executeSelfEditMemoryTool,
   LongTermMemoryStore,
   parseSoulMemoryBlocks,
+  parseSoulStateSchema,
   parseProceduralMemoryDocument,
   planMemoryPromotion,
   ReflectionPipeline,
@@ -78,7 +79,8 @@ import {
   ShortTermMemory,
   SqliteRecallStore,
   validateMemoryBlockSnapshot,
-  validateSoulStateSnapshot
+  validateSoulStateSnapshot,
+  validateStateWritePatch
 } from "./memory/src/index.js";
 
 const shortTerm = new ShortTermMemory<string>();
@@ -181,6 +183,15 @@ const stateReport = validateSoulStateSnapshot(
 );
 if (stateReport?.ok === false) {
   throw new Error(`Invalid state snapshot: ${stateReport.issues[0]?.message}`);
+}
+const stateSchema = parseSoulStateSchema(`---\nstate_schema:\n  draft: string\n  retry_count: number\n---\n`);
+if (stateSchema) {
+  const patchReport = validateStateWritePatch(
+    stateSchema,
+    { set: { retry_count: 1 }, deleteKeys: ["draft"] },
+    { allowUnknownKeys: false }
+  );
+  console.log(patchReport.issues[0]?.code); // delete_required_key
 }
 
 const procedure = parseProceduralMemoryDocument(`# Debug Runbook\n\n## Problem\nA repeatable fix needs replayable steps.\n\n## Steps\n1. Reproduce the failure.\n2. Patch the smallest boundary.\n\n## Verification\n- npm run test -- memory\n`);

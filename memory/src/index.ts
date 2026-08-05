@@ -45,7 +45,7 @@ export type {
   SelfEditMemoryReceipt,
   SelfEditMemoryToolOptions
 } from "./self-edit.js";
-export { parseSoulStateSchema, validateSoulStateSnapshot, validateStateSnapshot } from "./state-schema.js";
+export { parseSoulStateSchema, validateSoulStateSnapshot, validateStateSnapshot, validateStateWritePatch } from "./state-schema.js";
 export type {
   StateSchemaDeclaration,
   StateSchemaField,
@@ -54,7 +54,8 @@ export type {
   StateSchemaValidationOptions,
   StateSchemaValidationReport,
   StateSnapshot,
-  StateValue
+  StateValue,
+  StateWritePatch
 } from "./state-schema.js";
 export { parseProceduralMemoryDocument, renderProceduralMemoryPrompt } from "./procedural.js";
 export type {

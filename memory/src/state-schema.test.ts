@@ -3,6 +3,7 @@ import {
   parseSoulStateSchema,
   validateSoulStateSnapshot,
   validateStateSnapshot,
+  validateStateWritePatch,
   type StateSchemaDeclaration
 } from "./state-schema.js";
 
@@ -137,6 +138,41 @@ describe("validateStateSnapshot", () => {
 
     expect(report.ok).toBe(false);
     expect(report.issues[0]?.code).toBe("unsupported_type");
+  });
+
+  it("validates state write patches before session mutation", () => {
+    const report = validateStateWritePatch(schema, {
+      set: {
+        research_findings: ["typed state patches are checked before write"],
+        retry_count: 2
+      },
+      deleteKeys: ["fact_check_report"]
+    });
+
+    expect(report.ok).toBe(true);
+    expect(report.checked_key_count).toBe(3);
+  });
+
+  it("fails closed for invalid patch values, required deletes, and unknown keys", () => {
+    const report = validateStateWritePatch(
+      schema,
+      {
+        set: {
+          retry_count: "two",
+          hidden_runtime_state: true
+        },
+        deleteKeys: ["draft", "untracked"]
+      },
+      { allowUnknownKeys: false }
+    );
+
+    expect(report.ok).toBe(false);
+    expect(report.issues.map((issue) => [issue.code, issue.key])).toEqual([
+      ["invalid_type", "retry_count"],
+      ["unknown_key", "hidden_runtime_state"],
+      ["delete_required_key", "draft"],
+      ["unknown_key", "untracked"]
+    ]);
   });
 });
 

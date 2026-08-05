@@ -25,6 +25,7 @@ export type StateSchemaIssueCode =
   | "missing_required_key"
   | "invalid_type"
   | "unknown_key"
+  | "delete_required_key"
   | "unsupported_type";
 
 export interface StateSchemaIssue {
@@ -41,6 +42,11 @@ export interface StateSchemaValidationOptions {
    * Default: true, because state snapshots often include harness metadata.
    */
   readonly allowUnknownKeys?: boolean;
+}
+
+export interface StateWritePatch {
+  readonly set?: StateSnapshot;
+  readonly deleteKeys?: readonly string[];
 }
 
 export interface StateSchemaValidationReport {
@@ -157,6 +163,94 @@ export function validateStateSnapshot(
   return {
     ok: issues.length === 0,
     checked_key_count: schema.fields.length,
+    issue_count: issues.length,
+    issues
+  };
+}
+
+/**
+ * Validate a state-write patch before it mutates a session snapshot.
+ *
+ * Haystack-style state contracts are most useful before execution: specialists
+ * can prove their `set` values match declared types and that they are not
+ * deleting required handoff keys before `SessionStore.writeState()` persists the
+ * patch.
+ */
+export function validateStateWritePatch(
+  schema: StateSchemaDeclaration,
+  patch: StateWritePatch,
+  options: StateSchemaValidationOptions = {}
+): StateSchemaValidationReport {
+  const { allowUnknownKeys = true } = options;
+  const issues: StateSchemaIssue[] = [];
+  const fieldByKey = new Map(schema.fields.map((field) => [field.key, field]));
+  const checkedKeys = new Set<string>();
+
+  for (const [key, value] of Object.entries(patch.set ?? {})) {
+    checkedKeys.add(key);
+    const field = fieldByKey.get(key);
+    if (field === undefined) {
+      if (!allowUnknownKeys) {
+        issues.push({
+          code: "unknown_key",
+          key,
+          message: `State key '${key}' is not declared in state_schema.`
+        });
+      }
+      continue;
+    }
+
+    const result = matchesType(value, field.type);
+    if (!result.supported) {
+      issues.push({
+        code: "unsupported_type",
+        key,
+        expected: field.type,
+        actual: describeValue(value),
+        message: `Unsupported state_schema type '${field.type}' for key '${key}'.`
+      });
+      continue;
+    }
+
+    if (!result.ok) {
+      issues.push({
+        code: "invalid_type",
+        key,
+        expected: field.type,
+        actual: describeValue(value),
+        message: `State key '${key}' expected ${field.type}, received ${describeValue(value)}.`
+      });
+    }
+  }
+
+  for (const key of patch.deleteKeys ?? []) {
+    checkedKeys.add(key);
+    const field = fieldByKey.get(key);
+    if (field === undefined) {
+      if (!allowUnknownKeys) {
+        issues.push({
+          code: "unknown_key",
+          key,
+          message: `State key '${key}' is not declared in state_schema.`
+        });
+      }
+      continue;
+    }
+
+    if (!field.optional) {
+      issues.push({
+        code: "delete_required_key",
+        key,
+        expected: field.type,
+        actual: "deleted",
+        message: `Cannot delete required state key '${key}' (${field.type}).`
+      });
+    }
+  }
+
+  return {
+    ok: issues.length === 0,
+    checked_key_count: checkedKeys.size,
     issue_count: issues.length,
     issues
   };

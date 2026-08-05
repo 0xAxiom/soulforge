@@ -1,4 +1,4 @@
-import { validateSoulStateSnapshot } from "../src/state-schema.js";
+import { parseSoulStateSchema, validateSoulStateSnapshot, validateStateWritePatch } from "../src/state-schema.js";
 
 const soul = `---
 name: deterministic-research-agent
@@ -23,5 +23,19 @@ const state = {
 };
 
 const report = validateSoulStateSnapshot(soul, state, { allowUnknownKeys: false });
+const schema = parseSoulStateSchema(soul);
+const patchReport = schema
+  ? validateStateWritePatch(
+      schema,
+      {
+        set: {
+          draft: "Typed state patches should be checked before SessionStore.writeState().",
+          retry_count: 1
+        },
+        deleteKeys: ["fact_check_report"]
+      },
+      { allowUnknownKeys: false }
+    )
+  : null;
 
-console.log(JSON.stringify(report, null, 2));
+console.log(JSON.stringify({ snapshot: report, patch: patchReport }, null, 2));
