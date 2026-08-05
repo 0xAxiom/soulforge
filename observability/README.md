@@ -25,6 +25,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Cost anomaly detector | `src/cost-anomaly.ts` | Flags unusually expensive cost events/buckets against a deterministic baseline and floor. |
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
+| Session health | `src/session-health.ts` | Summarizes per-session failures, p95 latency, SLO violations, and spend into an operator health score. |
 
 ## Event contract
 
@@ -210,6 +211,29 @@ npx tsx observability/examples/receipt-completeness.ts
 ```
 
 Failure behavior: invalid thresholds throw synchronously; malformed receipt fields are reported as structured issues while still separately measuring whether each action had any matching receipt.
+
+## Session health
+
+Use `buildSessionHealthReport` when individual cost/error/latency dashboards are too granular and operators need the worst sessions first:
+
+```ts
+import { buildSessionHealthReport, formatSessionHealth } from "./src/index.js";
+
+const report = buildSessionHealthReport(events, {
+  latencySloMs: 1_000,
+  budgetUsd: 0.015,
+  limit: 5
+});
+console.log(formatSessionHealth(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/session-health.ts
+```
+
+Failure behavior: invalid SLO, budget, or limit values throw synchronously; missing session IDs are grouped under `unknown-session`; malformed or negative costs/latencies are ignored instead of manufacturing health penalties.
 
 ## Trace timeline
 

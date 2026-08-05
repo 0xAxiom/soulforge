@@ -96,3 +96,10 @@ export type {
   HeartbeatReport,
   HeartbeatStatus
 } from "./heartbeat.js";
+export { buildSessionHealthReport, formatSessionHealth } from "./session-health.js";
+export type {
+  SessionHealthBucket,
+  SessionHealthOptions,
+  SessionHealthReport,
+  SessionHealthStatus
+} from "./session-health.js";
