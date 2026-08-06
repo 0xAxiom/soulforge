@@ -45,15 +45,18 @@ Before treating a generated template as ready, emit a template-use receipt in th
 
 ```json
 {
+  "template_ready_status": "ready",
   "template_name": "research-agent",
   "generated_path": "my-agent/",
   "template_is_primary_interface": false,
+  "implementation_claim_allowed": true,
   "files_reviewed": ["soul.md", "src/contracts.ts", "src/endpoint.ts", "src/agent.test.ts"],
   "user_request_adaptations": ["added cited research output schema", "added unsupported-claim refusal golden"],
   "unchanged_scaffold_risk": "blocked until at least soul.md, contracts, tests, eval goldens, and README reflect the user's request",
   "verification_commands": ["npm run typecheck", "npm run test", "npm run eval"],
+  "blocker_reason": null,
   "blockers": []
 }
 ```
 
-If `files_reviewed` or `user_request_adaptations` is empty, do not claim the agent is implemented. Report the blocker and continue adapting the template before verification.
+Set `template_ready_status` to `"blocked"`, `implementation_claim_allowed` to `false`, and fill `blocker_reason` whenever the scaffold is still the primary artifact: no files were reviewed, user-specific adaptations are empty, eval goldens are missing, verification commands were not run, or any verification command failed. Do not claim the agent is implemented until the receipt is `ready` and `blocker_reason` is `null`; report the blocker and continue adapting the template before verification.
