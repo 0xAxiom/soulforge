@@ -29,8 +29,8 @@ export interface GoldenCriterion {
   readonly min_score?: number;
   /** For tool_call_accuracy: tool names actually invoked (extracted from trace or supplied inline). */
   readonly actual_tool_calls?: readonly string[];
-  /** For hallucination: grounding context (e.g. tool result text) to check output against. */
-  readonly context?: string;
+  /** For hallucination: grounding context chunk(s), e.g. retrieved docs or tool receipts. */
+  readonly context?: string | readonly string[];
   /** For planning_trace: JSONL string or event array proving plan-before-tool execution. */
   readonly trace_events?: string | readonly JsonValue[];
   /** For planning_trace: fail if user-visible output exposes scratchpad markers. Defaults to scored output. */

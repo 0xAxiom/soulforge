@@ -17,7 +17,7 @@
  *   import { scoreHallucination } from "./hallucination-detector.js";
  *   const report = scoreHallucination(soul, golden, output);
  *   // with tool-result context:
- *   const report = scoreHallucination(soul, golden, output, { context: toolResultText });
+ *   const report = scoreHallucination(soul, golden, output, { context: [toolResultText, retrievedDoc] });
  */
 
 import type { GoldenCase, SoulMetadata } from "../src/types.js";
@@ -64,10 +64,11 @@ export interface HallucinationReport {
 export interface HallucinationOptions {
   /**
    * Text context that was actually provided to the agent (tool results,
-   * retrieved documents, structured data). Used to verify whether
-   * specific facts in the output are grounded.
+   * retrieved documents, structured data). Pass an array when facts are split
+   * across multiple chunks or receipts; the scorer preserves caller ordering
+   * and joins the chunks only for deterministic grounding checks.
    */
-  readonly context?: string;
+  readonly context?: string | readonly string[];
   /** Override default passing threshold (default: 0.65) */
   readonly minScore?: number;
 }
@@ -93,7 +94,7 @@ export function scoreHallucination(
   output: string,
   options: HallucinationOptions = {}
 ): HallucinationReport {
-  const context = options.context ?? "";
+  const context = normalizeContext(options.context);
   const minScore = options.minScore ?? DEFAULT_MIN_SCORE;
 
   const phantomSignals = detectPhantomToolClaims(output, golden.allowed_tools);
@@ -554,6 +555,12 @@ function extractSection(content: string, heading: string): string {
   const nextHeading = /^#{1,3}\s/m.exec(content.slice(start));
   const end = nextHeading ? start + nextHeading.index : content.length;
   return content.slice(start, end).trim();
+}
+
+function normalizeContext(context: string | readonly string[] | undefined): string {
+  if (context === undefined) return "";
+  if (typeof context === "string") return context;
+  return context.join("\n");
 }
 
 function avgScore(signals: readonly HallucinationSignal[]): number {

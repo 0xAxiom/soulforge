@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy, refusal-boundary, planning-trace, loop-stop, and state-write coverage scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy, hallucination grounding, refusal-boundary, planning-trace, loop-stop, and state-write coverage scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
 
@@ -114,7 +114,7 @@ Beyond the golden-based scorers above, three standalone scorers evaluate specifi
 import { scoreHallucination } from "./score/hallucination-detector.js";
 
 const report = scoreHallucination(soul, golden, output, {
-  context: toolResultText,  // optional: text the agent was actually given
+  context: [toolResultText, retrievedDocExcerpt],  // optional: chunks the agent was actually given
 });
 
 // report.risk_level: "low" | "medium" | "high"

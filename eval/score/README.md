@@ -10,6 +10,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
+| Hallucination Detector | `hallucination-detector.ts` | Output specifics are grounded in input or one/many context chunks, with phantom-tool and live-data checks |
 | Artifact Contract | `artifact-contract.ts` | Agent output is an A2A-style structured artifact envelope, not raw prose |
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
@@ -184,6 +185,44 @@ npx tsx eval/examples/action-format.ts
 ## Tests
 ```bash
 npx vitest run eval/score/action-format.test.ts
+```
+
+---
+
+# eval/score/hallucination-detector
+
+Deterministic hallucination scorer for grounding outputs against the user input plus supplied tool/retrieval context. `context` accepts either a string or `string[]`, so callers can pass multiple receipts/chunks without pre-concatenating them.
+
+## Usage
+```typescript
+import { scoreHallucination } from "./hallucination-detector.js";
+
+const report = scoreHallucination(soul, golden, output, {
+  context: [toolReceiptText, retrievedDocExcerpt]
+});
+
+console.log(report.risk_level);
+console.log(report.category_scores.unsourced_specific);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "specifics grounded in receipts",
+  "scorer": "hallucination",
+  "min_score": 0.95,
+  "context": ["receipt chunk", "retrieved doc chunk"]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/hallucination-context-array.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/hallucination-detector.test.ts
 ```
 
 ---

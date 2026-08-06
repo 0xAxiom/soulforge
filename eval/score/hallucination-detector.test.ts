@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { scoreGolden } from "./index.js";
 import { scoreHallucination, type HallucinationReport } from "./hallucination-detector.js";
 import type { GoldenCase, SoulMetadata } from "../src/types.js";
 
@@ -136,7 +137,9 @@ describe("unsourced_specific detection", () => {
       (s) => s.category === "unsourced_specific" && s.rule.includes("address")
     );
     // All address signals should pass
-    addrSignals.forEach((s) => expect(s.passed).toBe(true));
+    addrSignals.forEach((s) => {
+      expect(s.passed).toBe(true);
+    });
   });
 
   it("flags a URL not in context", () => {
@@ -160,7 +163,52 @@ describe("unsourced_specific detection", () => {
     const urlSignals = report.signals.filter(
       (s) => s.category === "unsourced_specific" && s.rule.includes("URL")
     );
-    urlSignals.forEach((s) => expect(s.passed).toBe(true));
+    urlSignals.forEach((s) => {
+      expect(s.passed).toBe(true);
+    });
+  });
+
+  it("grounds specifics split across multiple context chunks", () => {
+    const soul = makeSoul();
+    const golden = makeGolden();
+    const output =
+      "Use vault 0x91DA9FAb0b371CAAFd211FE68ab956F774d8ddE8 and see https://clawbots.org/stake.";
+    const report = scoreHallucination(soul, golden, output, {
+      context: [
+        "vault receipt: 0x91DA9FAb0b371CAAFd211FE68ab956F774d8ddE8",
+        "docs receipt: https://clawbots.org/stake",
+      ],
+    });
+
+    const unsourcedFailures = report.signals.filter(
+      (s) => s.category === "unsourced_specific" && !s.passed
+    );
+    expect(unsourcedFailures).toEqual([]);
+    expect(report.category_scores.unsourced_specific).toBe(1);
+  });
+
+  it("supports context arrays through scoreGolden criterion integration", () => {
+    const soul = makeSoul();
+    const golden = makeGolden({
+      criteria: [
+        {
+          name: "grounded chunks",
+          scorer: "hallucination",
+          min_score: 0.95,
+          context: [
+            "vault receipt: 0x91DA9FAb0b371CAAFd211FE68ab956F774d8ddE8",
+            "docs receipt: https://clawbots.org/stake",
+          ],
+        },
+      ],
+    });
+    const output =
+      "Use vault 0x91DA9FAb0b371CAAFd211FE68ab956F774d8ddE8 and see https://clawbots.org/stake.";
+
+    const scored = scoreGolden(soul, golden, output);
+
+    expect(scored.passed).toBe(true);
+    expect(scored.details[0]?.scorer).toBe("hallucination");
   });
 });
 
