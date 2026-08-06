@@ -103,3 +103,12 @@ export type {
   SessionHealthReport,
   SessionHealthStatus
 } from "./session-health.js";
+export { auditToolCoverage, formatToolCoverage } from "./tool-coverage.js";
+export type {
+  ExpectedTool,
+  ToolCoverageBucket,
+  ToolCoverageOptions,
+  ToolCoverageReport,
+  ToolCoverageStatus,
+  UnexpectedToolCall
+} from "./tool-coverage.js";

@@ -26,6 +26,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 | Session health | `src/session-health.ts` | Summarizes per-session failures, p95 latency, SLO violations, and spend into an operator health score. |
+| Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
 
 ## Event contract
 
@@ -234,6 +235,28 @@ npx tsx observability/examples/session-health.ts
 ```
 
 Failure behavior: invalid SLO, budget, or limit values throw synchronously; missing session IDs are grouped under `unknown-session`; malformed or negative costs/latencies are ignored instead of manufacturing health penalties.
+
+## Tool coverage
+
+Use `auditToolCoverage` when a replay claims an agent executed its required capabilities but raw JSONL needs a deterministic verdict. It compares expected tools against `tool_call` telemetry, separates missing tools from observed failed calls, and surfaces unexpected tools without hiding expected coverage counts.
+
+```ts
+import { auditToolCoverage, formatToolCoverage } from "./src/index.js";
+
+const report = auditToolCoverage(events, [
+  "wallet-profiler",
+  { tool: "registry-scanner", minCalls: 1 }
+]);
+console.log(formatToolCoverage(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/tool-coverage.ts
+```
+
+Failure behavior: duplicate or blank expected tool names, invalid `minCalls`, and invalid limits throw synchronously; missing `tool` values fall back to the event `name`, and unexpected calls are reported separately instead of being treated as coverage.
 
 ## Trace timeline
 
