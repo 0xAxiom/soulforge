@@ -24,6 +24,26 @@ describe("normie-persona", () => {
     expect(result.profile.crew_brief.backstory).toContain("Voice: Direct.");
     expect(result.profile.crew_brief.backstory).toContain("Values: Truth before reassurance.");
     expect(result.profile.crew_brief.backstory).toContain("NFT traits: Mood=Chaotic, Energy=88");
+    expect(result.profile.persona_tags).toContain("name:starter");
+    expect(result.profile.persona_tags).toContain("trait:mood=chaotic");
+    expect(result.profile.persona_prompt).toContain("Routing tags: name:starter");
+  });
+
+  it("normalizes and deduplicates persona tags for routing", () => {
+    const result = buildPersona({
+      soulPath: resolve(REPO_ROOT, "souls/examples/starter-soul.md"),
+      traits: [
+        { trait_type: "Mood", value: "Neutral Good" },
+        { trait_type: "Mood", value: "Neutral   Good" },
+        { trait_type: "Trait & Role", value: "Builder/Reviewer" },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error);
+
+    expect(result.profile.persona_tags.filter((tag) => tag === "trait:mood=neutral-good")).toHaveLength(1);
+    expect(result.profile.persona_tags).toContain("trait:trait-and-role=builder-reviewer");
   });
 
   it("fails closed when required frontmatter is missing", () => {

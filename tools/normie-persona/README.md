@@ -1,6 +1,6 @@
 # tools/normie-persona
 
-Generates an agent-digestible `PersonaProfile` from a SoulForge soul markdown file and an optional list of NFT traits. The key output is `persona_prompt` — a compact, ready-to-use system-prompt block that encodes the soul's identity, voice, values, scope, and refusals in under ~400 tokens. It also emits a CrewAI-compatible `crew_brief` (`role`, `goal`, `backstory`) for adapters that expect compressed agent identity fields.
+Generates an agent-digestible `PersonaProfile` from a SoulForge soul markdown file and an optional list of NFT traits. The key output is `persona_prompt` — a compact, ready-to-use system-prompt block that encodes the soul's identity, voice, values, scope, refusals, and stable routing tags in under ~400 tokens. It also emits a CrewAI-compatible `crew_brief` (`role`, `goal`, `backstory`) for adapters that expect compressed agent identity fields.
 
 No model calls. No API keys. Deterministic given the same soul + traits.
 
@@ -8,7 +8,7 @@ No model calls. No API keys. Deterministic given the same soul + traits.
 
 Agents that impersonate a Normie NFT, a soul-defined specialist, or any character need to translate a soul markdown file into a form they can act on in every turn. This module does that translation once, at startup, and returns a typed object every part of the system can use without re-parsing the soul.
 
-NFT traits (mood, faction, alignment, energy) from ERC-721 metadata are accepted as optional overlays that appear in the `persona_prompt` and the returned `traits` array.
+NFT traits (mood, faction, alignment, energy) from ERC-721 metadata are accepted as optional overlays that appear in the `persona_prompt`, the returned `traits` array, and normalized `persona_tags` for routers or memory indexes.
 
 ## Contract
 
@@ -48,6 +48,7 @@ if (result.ok) {
   console.log(profile.values);           // bullet strings from # Values
   console.log(profile.identity_summary); // first paragraph of # Identity
   console.log(profile.traits);           // NftTrait[] passed in
+  console.log(profile.persona_tags);     // stable lower-kebab routing tags
   console.log(profile.crew_brief.role);  // CrewAI-style compressed identity
 } else {
   console.error(result.error);
@@ -68,6 +69,7 @@ if (result.ok) {
 | `voice.preamble_banned` | `string[]` | Sycophantic openers the soul forbids |
 | `values` | `string[]` | Bullets from `# Values` section |
 | `traits` | `NftTrait[]` | Caller-supplied NFT traits |
+| `persona_tags` | `string[]` | Normalized `name:`, `scope:`, `voice:`, `value:`, `refuses:`, and `trait:` tags |
 | `crew_brief.role` | `string` | `name` + first `scope` item |
 | `crew_brief.goal` | `string` | Concatenated `scope` items, or a fail-closed default |
 | `crew_brief.backstory` | `string` | `# Identity`, `# Voice`, `# Values`, `refuses`, and traits compressed into one audit-friendly paragraph |
@@ -100,7 +102,11 @@ Trait overrides from NFT metadata:
   • Mood: Chaotic
   • Faction: Builder
   ...
+
+Routing tags: name:starter, scope:demonstrate-the-minimum-viable-soul, trait:mood=chaotic
 ```
+
+Tags are lower-kebab, deduplicated, and bounded to stable prefixes so downstream routers can match persona capabilities without scraping prose.
 
 ## Demo
 

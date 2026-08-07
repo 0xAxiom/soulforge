@@ -59,6 +59,7 @@ export function buildPersona(options: PersonaOptions): PersonaResult {
 
   const voice = parseVoice(voiceSection);
   const values = extractBullets(valuesSection);
+  const persona_tags = buildPersonaTags({ name, scope, refuses, identity_summary, voice, values, traits });
   const crew_brief = buildCrewBrief({ name, scope, refuses, identity_summary, voice, values, traits });
 
   const profile: PersonaProfile = {
@@ -71,6 +72,7 @@ export function buildPersona(options: PersonaOptions): PersonaResult {
     voice,
     values,
     traits,
+    persona_tags,
     crew_brief,
     persona_prompt: buildPersonaPrompt({
       name,
@@ -81,6 +83,7 @@ export function buildPersona(options: PersonaOptions): PersonaResult {
       voice,
       values,
       traits,
+      persona_tags,
       includeVoiceExample: options.includeVoiceExample ?? false,
     }),
     source_path: absolutePath,
@@ -132,6 +135,7 @@ interface PromptParts {
   voice: PersonaVoice;
   values: readonly string[];
   traits: readonly NftTrait[];
+  persona_tags?: readonly string[];
   includeVoiceExample: boolean;
 }
 
@@ -179,6 +183,10 @@ function buildPersonaPrompt(p: PromptParts): string {
     }
   }
 
+  if (p.persona_tags !== undefined && p.persona_tags.length > 0) {
+    parts.push(`Routing tags: ${p.persona_tags.join(", ")}`);
+  }
+
   if (p.includeVoiceExample && p.voice.traits.length > 0) {
     const firstVoice = p.voice.traits[0];
     if (firstVoice) {
@@ -187,6 +195,42 @@ function buildPersonaPrompt(p: PromptParts): string {
   }
 
   return parts.join("\n");
+}
+
+// ─── Router / retrieval tags ─────────────────────────────────────────────────
+
+function buildPersonaTags(p: Omit<PromptParts, "soul_version" | "includeVoiceExample" | "persona_tags">): string[] {
+  const rawTags = [
+    `name:${p.name}`,
+    ...p.scope.slice(0, 3).map((item) => `scope:${item}`),
+    ...p.voice.traits.slice(0, 3).map((item) => `voice:${item}`),
+    ...p.values.slice(0, 3).map((item) => `value:${item}`),
+    ...p.refuses.slice(0, 2).map((item) => `refuses:${item}`),
+    ...p.traits.map((trait) => `trait:${trait.trait_type}=${String(trait.value)}`),
+  ];
+
+  const seen = new Set<string>();
+  const tags: string[] = [];
+
+  for (const tag of rawTags) {
+    const normalized = normalizePersonaTag(tag);
+    if (normalized.length === 0 || seen.has(normalized)) continue;
+    seen.add(normalized);
+    tags.push(normalized);
+  }
+
+  return tags;
+}
+
+function normalizePersonaTag(value: string): string {
+  const normalized = value
+    .toLowerCase()
+    .replace(/&/gu, " and ")
+    .replace(/[^a-z0-9:=]+/gu, "-")
+    .replace(/-+/gu, "-")
+    .replace(/^-|-$/gu, "");
+
+  return normalized.slice(0, 56).replace(/-$/u, "");
 }
 
 // ─── Voice parser ─────────────────────────────────────────────────────────────

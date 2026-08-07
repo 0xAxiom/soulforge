@@ -39,6 +39,7 @@ console.log("refuses items:", profile.refuses.length);
 console.log("voice traits:", profile.voice.traits.length);
 console.log("values:", profile.values.length);
 console.log("nft traits:", profile.traits.length);
+console.log("persona tags:", profile.persona_tags.join(", "));
 console.log("identity_summary:", profile.identity_summary.slice(0, 80), "...");
 console.log("");
 console.log("=== crew_brief (CrewAI-compatible role / goal / backstory) ===");

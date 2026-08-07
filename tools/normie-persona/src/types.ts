@@ -51,6 +51,8 @@ export interface PersonaProfile {
   readonly values: readonly string[];
   /** NFT traits passed in at call time (empty array if none supplied). */
   readonly traits: readonly NftTrait[];
+  /** Stable, lower-kebab tags for routers and retrieval indexes. */
+  readonly persona_tags: readonly string[];
   /** CrewAI-style role/goal/backstory adapter for systems that expect that triad. */
   readonly crew_brief: PersonaCrewBrief;
   /**
