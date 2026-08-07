@@ -10,6 +10,30 @@ tools/<tool-name>/
 └── examples/
 ```
 
+Before editing or creating a tool, emit a tool-authoring receipt in this exact shape so another agent can branch on side-effect safety instead of reading prose:
+
+```json
+{
+  "tool_authoring_status": "ready",
+  "tool_name": "registry-scanner",
+  "target_path": "tools/registry-scanner/",
+  "inputs_schema": "Zod schema in src/index.ts",
+  "outputs_schema": "schema-validated object with stable fields",
+  "side_effects": [],
+  "side_effects_allowed": false,
+  "dry_run_default": true,
+  "network_calls": ["manifest fetch over HTTPS"],
+  "credentials_required": [],
+  "observability_events": ["latency", "error"],
+  "receipt_fields": ["tool", "input_hash", "status", "timestamp"],
+  "mock_test_command": "npm run test -- tools/registry-scanner",
+  "live_test_command": null,
+  "blocker_reason": null
+}
+```
+
+Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, or has no mocked test path. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, and receipt persistence are named in the receipt.
+
 Contracts:
 
 - Inputs: Zod schemas or strict TypeScript interfaces.
