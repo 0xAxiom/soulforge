@@ -327,6 +327,24 @@ Do **not** expect `localhost:PORT` to answer unless a future HTTP transport is a
 
 ---
 
+## Connection Liveness
+
+MCP liveness is a protocol check, not a port check. For the checked-in stdio server, the consumer smoke path is: start the server through an MCP client, complete `initialize`, then call the SDK client's `ping()` method. A successful ping proves the JSON-RPC transport is alive and request/response routing works; it does not prove any SoulForge tool, resource, or eval handler is healthy.
+
+Use this claim boundary:
+
+| Probe | Proves | Does not prove |
+|---|---|---|
+| `client.ping()` after `initialize` | connection liveness and request routing | tool availability, resource freshness, eval correctness, or payment/auth behavior |
+| `tools/list` plus one read-only call such as `soul_state` | handler registration and one handler path | long-running handler progress or cancellation semantics |
+| `resources/list` plus one `resources/read` | resource registry and read path | memory freshness or full filesystem coverage |
+
+Do not document `curl localhost:<port>` as a liveness check for this server while `StdioServerTransport` is the only checked-in transport. If an HTTP bridge is added later, keep `ping()` as the protocol-level liveness probe and add separate auth, Origin, session, and protected-resource metadata checks for that bridge.
+
+Long-running handlers should expose progress and cancellation only after the implementation has request-scoped abort wiring and a verified client smoke. Until then, state the absence explicitly instead of implying that a non-exited process is alive or cancellable.
+
+---
+
 ## Reference Implementation
 
 ```
