@@ -33,6 +33,13 @@ export type {
   LatencyDashboardOptions,
   LatencyDashboardReport
 } from "./latency-dashboard.js";
+export { detectLatencyRegressions, formatLatencyRegressions } from "./latency-regression.js";
+export type {
+  LatencyRegressionBucket,
+  LatencyRegressionDimension,
+  LatencyRegressionOptions,
+  LatencyRegressionReport
+} from "./latency-regression.js";
 export { ErrorRecorder, groupErrors } from "./errors.js";
 export type { ErrorGroup, ErrorInput } from "./errors.js";
 export { buildErrorDashboard, formatErrorDashboard } from "./error-dashboard.js";

@@ -11,6 +11,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Cost attribution | `src/cost-attribution.ts` | Groups cost events by name, tool, soul version, session, or trace to find spend drivers. |
 | Latency | `src/latency.ts` | Records latency events and computes percentiles. |
 | Latency dashboard | `src/latency-dashboard.ts` | Groups latency by tool, soul, session, trace, or event name with p50/p95/p99, failures, and SLO violations. |
+| Latency regression | `src/latency-regression.ts` | Compares a recent latency window against a prior baseline and flags p95 regressions by standard operator dimensions. |
 | Errors | `src/errors.ts` | Groups failures by tool, soul version, upstream, and class. |
 | Error dashboard | `src/error-dashboard.ts` | Computes failure rates by tool, soul, session, trace, or event name with top error classes. |
 | Report | `src/report.ts` | Combines cost + latency + errors into a `SessionReport`. |
@@ -102,6 +103,30 @@ npx tsx observability/examples/latency-dashboard.ts
 ```
 
 Failure behavior: invalid limits or negative SLO thresholds throw synchronously; malformed latency events are skipped so one bad upstream event does not break reporting.
+
+## Latency regression
+
+Use `detectLatencyRegressions` when the latency dashboard tells you a surface is slow but you need to know whether it got worse in the last window compared with a prior baseline:
+```ts
+import { detectLatencyRegressions, formatLatencyRegressions } from "./src/index.js";
+
+const report = detectLatencyRegressions(events, {
+  dimension: "tool",
+  recentWindowMs: 60 * 60 * 1000,
+  baselineWindowMs: 6 * 60 * 60 * 1000,
+  thresholdRatio: 2,
+  minDeltaMs: 100
+});
+console.log(formatLatencyRegressions(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/latency-regression.ts
+```
+
+Failure behavior: invalid windows, thresholds, sample counts, or limits throw synchronously; malformed timestamps are counted and excluded from window comparison so bad clocks do not create fake regressions.
 
 ## Error dashboard
 
