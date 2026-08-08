@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   filterByNetwork,
@@ -12,6 +15,9 @@ const tools = [
   { name: "robinhood-testnet-wallet", networks: ["robinhood-testnet"] },
   { name: "rh-caip-tool", networks: ["eip155:46630"] },
 ] as const;
+
+const moduleDir = dirname(fileURLToPath(import.meta.url));
+const readme = readFileSync(resolve(moduleDir, "../README.md"), "utf8");
 
 describe("Robinhood Chain network support", () => {
   it("normalizes Robinhood Chain Testnet aliases to the canonical network id", () => {
@@ -70,5 +76,13 @@ describe("AgentKit provider adapter", () => {
 
     expect(result.available).toEqual([]);
     expect(result.pruned.map((candidate) => candidate.name)).toEqual(["base-wallet", "ethereum-wallet"]);
+  });
+
+  it("documents that getMcpTools only sees the already-pruned provider set", () => {
+    expect(readme).toContain("before `getMcpTools(agentKit)`");
+    expect(readme).toContain("tools/list` only sees the already-pruned provider set");
+    expect(readme.indexOf("filterByNetwork(networkScopedProviders, \"eip155:8453\")")).toBeLessThan(
+      readme.lastIndexOf("getMcpTools(agentKit)")
+    );
   });
 });

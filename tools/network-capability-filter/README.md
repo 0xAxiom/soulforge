@@ -104,6 +104,25 @@ const baseTools = filterByNetwork(providers, "8453").available;
 
 The adapter probes known SoulForge network ids plus CAIP-2 and decimal chain-id aliases by default. Providers that support none of the probed networks get `networks: []`, so `CapabilityFilter.validate()` and `filterByNetwork()` keep them out of model and MCP listings with an explicit pruning reason.
 
+### MCP export boundary
+
+When wrapping Coinbase AgentKit MCP exports, apply the static filter **before** the MCP server publishes `tools/list`. Do not call `getMcpTools(agentKit)` over the full provider set and hope clients infer network support later.
+
+```typescript
+import { getMcpTools } from "@coinbase/agentkit-model-context-protocol";
+import { filterByNetwork, fromAgentKitProviders } from "./tools/network-capability-filter/src/index.js";
+
+const networkScopedProviders = fromAgentKitProviders(agentKitProviders, {
+  candidateNetworks: ["base", "base-sepolia"],
+});
+const baseProviders = filterByNetwork(networkScopedProviders, "eip155:8453").available;
+const agentKit = createAgentKit({ actionProviders: baseProviders });
+
+export const { tools, resources, prompts } = getMcpTools(agentKit);
+```
+
+The invariant is order, not package choice: provider allowlists and network pruning happen before `getMcpTools(agentKit)`, and `tools/list` only sees the already-pruned provider set. If an AgentKit export seam does not preserve enough metadata to prune safely, filter providers before constructing AgentKit rather than after publication.
+
 ## NetworkScopedTool type
 
 Any object with `name` and `networks` satisfies the interface:
