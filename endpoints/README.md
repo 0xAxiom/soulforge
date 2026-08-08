@@ -29,6 +29,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Idempotency boundary | `src/idempotency.ts` | Reserves first execution, rejects in-flight/conflicting duplicates, and replays committed responses for side-effecting endpoint routes. |
 | Rate-limit boundary | `src/rate-limit.ts` | Fixed-window per-route/per-subject admission control with 429-shaped failures, `RateLimit-*` headers, and safe receipts. |
 | Endpoint-as-tool adapter | `src/endpoint-tool.ts` | Wraps a validated endpoint route as a callable tool contract and typed invocation artifact without executing business logic. |
+| Agentic loop boundary | `src/agentic-loop.ts` | Runs request → structured tool calls → tool execution → resume loops with max-iteration receipts and fail-closed validation. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
 | MCP eval scorer discovery | `examples/soulforge-mcp-server/handlers/eval-scorer-index.ts` | Derives `soulforge://eval/scorers` metadata and per-scorer documentation bundles from `eval/score`. |
@@ -167,6 +168,28 @@ npx tsx endpoints/examples/endpoint-as-tool.ts
 ```
 
 Failure behavior: invalid route/manifests fail through Zod parsing; invalid tool input returns structured issue codes before route invocation material is built.
+
+## Agentic Loop Boundary
+
+Some endpoints need the Mirascope-style `resume()` shape: request → model emits tool calls → endpoint executes tools → model resumes to structured output. `runAgenticEndpointLoop()` keeps that loop explicit without importing a framework runtime. It validates every handler response before tool execution, checks each tool result answers the planned call id/name, caps iterations, and returns a replayable receipt with request/output hashes.
+
+```ts
+import { runAgenticEndpointLoop } from "./endpoints/src/index.js";
+
+const result = await runAgenticEndpointLoop(requestJson, agentHandler, executeTool, {
+  traceId: "trace-123",
+  maxIterations: 5,
+});
+if (!result.ok) return Response.json({ error: result.status }, { status: 500 });
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/agentic-loop.test.ts
+npx tsx endpoints/examples/agentic-loop.ts
+```
+
+Failure behavior: malformed tool-call responses stop before execution, mismatched tool receipts fail as `tool_error`, and exhausted loops return `max_iterations` instead of spinning.
 
 ## MCP HTTP Auth Boundary
 

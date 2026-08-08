@@ -197,3 +197,19 @@ export type {
   EndpointToolInvocationInput,
   EndpointToolInvocationResult,
 } from "./endpoint-tool.js";
+
+export { runAgenticEndpointLoop } from "./agentic-loop.js";
+export type {
+  AgenticLoopContext,
+  AgenticLoopFinalResponse,
+  AgenticLoopHandler,
+  AgenticLoopOptions,
+  AgenticLoopReceipt,
+  AgenticLoopResponse,
+  AgenticLoopResult,
+  AgenticLoopStatus,
+  AgenticLoopToolResponse,
+  AgenticToolCall,
+  AgenticToolExecutor,
+  AgenticToolResult,
+} from "./agentic-loop.js";
