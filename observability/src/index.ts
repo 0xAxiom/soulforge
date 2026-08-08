@@ -119,3 +119,13 @@ export type {
   ToolCoverageStatus,
   UnexpectedToolCall
 } from "./tool-coverage.js";
+export { auditTelemetryCoverage, formatTelemetryCoverage } from "./telemetry-coverage.js";
+export type {
+  ExpectedTelemetryKind,
+  TelemetryCoverageBucket,
+  TelemetryCoverageDimension,
+  TelemetryCoverageOptions,
+  TelemetryCoverageReport,
+  TelemetryCoverageStatus,
+  TelemetryKindCoverage
+} from "./telemetry-coverage.js";

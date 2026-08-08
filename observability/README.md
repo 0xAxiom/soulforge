@@ -28,6 +28,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 | Session health | `src/session-health.ts` | Summarizes per-session failures, p95 latency, SLO violations, and spend into an operator health score. |
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
+| Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
 
 ## Event contract
 
@@ -282,6 +283,29 @@ npx tsx observability/examples/tool-coverage.ts
 ```
 
 Failure behavior: duplicate or blank expected tool names, invalid `minCalls`, and invalid limits throw synchronously; missing `tool` values fall back to the event `name`, and unexpected calls are reported separately instead of being treated as coverage.
+
+## Telemetry coverage
+
+Use `auditTelemetryCoverage` when a run has trace IDs but may be missing whole classes of instrumentation. It groups by `trace_id` or `session_id` and checks required event kinds such as `tool_call`, `latency`, `cost`, or `receipt` so replay does not mistake partial telemetry for a complete run.
+
+```ts
+import { auditTelemetryCoverage, formatTelemetryCoverage } from "./src/index.js";
+
+const report = auditTelemetryCoverage(events, [
+  "tool_call",
+  "latency",
+  { kind: "receipt", description: "side effects have replay artifacts" }
+]);
+console.log(formatTelemetryCoverage(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/telemetry-coverage.ts
+```
+
+Failure behavior: duplicate expected kinds, empty expectations, invalid `minEvents`, and invalid limits throw synchronously; missing session or trace IDs are grouped into stable `unknown-*` buckets instead of disappearing.
 
 ## Trace timeline
 
