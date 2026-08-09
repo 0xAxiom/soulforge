@@ -129,3 +129,10 @@ export type {
   TelemetryCoverageStatus,
   TelemetryKindCoverage
 } from "./telemetry-coverage.js";
+export { buildThroughputDashboard, formatThroughputDashboard } from "./throughput-dashboard.js";
+export type {
+  ThroughputBucket,
+  ThroughputDashboardOptions,
+  ThroughputDashboardReport,
+  ThroughputDimension
+} from "./throughput-dashboard.js";

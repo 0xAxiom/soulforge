@@ -29,6 +29,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Session health | `src/session-health.ts` | Summarizes per-session failures, p95 latency, SLO violations, and spend into an operator health score. |
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
+| Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
 
 ## Event contract
 
@@ -306,6 +307,29 @@ npx tsx observability/examples/telemetry-coverage.ts
 ```
 
 Failure behavior: duplicate expected kinds, empty expectations, invalid `minEvents`, and invalid limits throw synchronously; missing session or trace IDs are grouped into stable `unknown-*` buckets instead of disappearing.
+
+## Throughput dashboard
+
+Use `buildThroughputDashboard` when a JSONL batch has complete event kinds but operators still need to see volume and failure-rate pressure by tool, soul, session, trace, or event name.
+
+```ts
+import { buildThroughputDashboard, formatThroughputDashboard } from "./src/index.js";
+
+const report = buildThroughputDashboard(events, {
+  dimension: "tool",
+  windowMs: 60 * 60 * 1000,
+  limit: 5
+});
+console.log(formatThroughputDashboard(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/throughput-dashboard.ts
+```
+
+Failure behavior: invalid clocks, windows, or limits throw synchronously; malformed timestamps are counted and excluded from the window so bad clocks do not fabricate throughput.
 
 ## Trace timeline
 
