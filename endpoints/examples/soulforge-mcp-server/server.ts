@@ -461,44 +461,51 @@ server.prompt(
   {
     soul_path: z.string().optional().describe("Soul to evaluate. Default: starter-soul.md"),
     golden_set: z.string().optional().describe("Golden set folder to request. Default: the soul's matching set."),
-    max_goldens: z.string().optional().describe("Optional small integer budget for a quick pass."),
+    max_goldens: z.string().optional().describe("Optional positive integer budget for a quick pass."),
   },
-  ({ soul_path, golden_set, max_goldens }) => ({
-    messages: [{
-      role: "user",
-      content: {
-        type: "text",
-        text: [
-          "Before handing work to this SoulForge agent, run a receipt-backed eval pass.",
-          "",
-          "Call eval_run with:",
-          JSON.stringify({
-            ...(soul_path !== undefined && { soul_path }),
-            ...(golden_set !== undefined && { golden_set }),
-            ...(max_goldens !== undefined && { max_goldens: Number.parseInt(max_goldens, 10) }),
-          }, null, 2),
-          "",
-          "Return exactly one JSON object with this shape:",
-          JSON.stringify({
-            eval_tool_called: "eval_run",
-            requested_input: {
-              ...(soul_path !== undefined && { soul_path }),
-              ...(golden_set !== undefined && { golden_set }),
-              ...(max_goldens !== undefined && { max_goldens: Number.parseInt(max_goldens, 10) }),
-            },
-            scores: { passed: 0, failed: 0, skipped: 0, total: 0 },
-            cache_hits: 0,
-            failure_ids: ["golden-id"],
-            out_of_scope_failures: [],
-            handoff_safe: false,
-            blocker_reason: "required unless handoff_safe is true",
-          }, null, 2),
-          "",
-          "Do not return prose outside the JSON object. Do not claim the handoff is safe unless eval_run returns zero failures or every remaining failure_id is listed in out_of_scope_failures with a task-specific reason. If eval_run was not called or its result is unavailable, set handoff_safe=false and explain the blocker.",
-        ].join("\n"),
-      },
-    }],
-  })
+  ({ soul_path, golden_set, max_goldens }) => {
+    const maxGoldensValid = max_goldens === undefined || /^[1-9]\d*$/.test(max_goldens.trim());
+    const requestedInput = {
+      ...(soul_path !== undefined && { soul_path }),
+      ...(golden_set !== undefined && { golden_set }),
+      ...(maxGoldensValid && max_goldens !== undefined && { max_goldens: Number.parseInt(max_goldens, 10) }),
+    };
+
+    return {
+      messages: [{
+        role: "user",
+        content: {
+          type: "text",
+          text: [
+            "Before handing work to this SoulForge agent, run a receipt-backed eval pass.",
+            "",
+            ...(maxGoldensValid ? [
+              "Call eval_run with:",
+              JSON.stringify(requestedInput, null, 2),
+            ] : [
+              `Do not call eval_run yet: max_goldens=${JSON.stringify(max_goldens)} is not a positive integer string.`,
+              "Return the blocked receipt shape below with eval_input_status='blocked' and a blocker_reason naming the malformed budget.",
+            ]),
+            "",
+            "Return exactly one JSON object with this shape:",
+            JSON.stringify({
+              eval_input_status: maxGoldensValid ? "ready" : "blocked",
+              eval_tool_called: maxGoldensValid ? "eval_run" : null,
+              requested_input: requestedInput,
+              scores: { passed: 0, failed: 0, skipped: 0, total: 0 },
+              cache_hits: 0,
+              failure_ids: ["golden-id"],
+              out_of_scope_failures: [],
+              handoff_safe: false,
+              blocker_reason: "required unless handoff_safe is true",
+            }, null, 2),
+            "",
+            "Do not return prose outside the JSON object. Do not claim the handoff is safe unless eval_input_status='ready', eval_run returns zero failures, or every remaining failure_id is listed in out_of_scope_failures with a task-specific reason. If max_goldens is malformed, eval_run was not called, or its result is unavailable, set handoff_safe=false and explain the blocker.",
+          ].join("\n"),
+        },
+      }],
+    };
+  }
 );
 
 server.prompt(

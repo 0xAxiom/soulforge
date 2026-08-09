@@ -243,6 +243,7 @@ Output: Prompt messages requiring exactly one JSON object:
 
 ```json
 {
+  "eval_input_status": "ready",
   "eval_tool_called": "eval_run",
   "requested_input": { "soul_path": "souls/examples/starter-soul.md", "golden_set": "starter-soul", "max_goldens": 3 },
   "scores": { "passed": 3, "failed": 0, "skipped": 0, "total": 3 },
@@ -254,7 +255,9 @@ Output: Prompt messages requiring exactly one JSON object:
 }
 ```
 
-Do not return prose outside the JSON object. If `eval_run` was not called, its result is unavailable, or any failure remains without a task-specific entry in `out_of_scope_failures`, the prompt requires `handoff_safe=false` and a `blocker_reason`.
+`max_goldens` is a positive integer string only. If the caller supplies a malformed budget such as `"3abc"`, `"0"`, or `"Infinity"`, the prompt must not call `eval_run`; it returns `eval_input_status="blocked"`, `eval_tool_called=null`, `handoff_safe=false`, and a `blocker_reason` naming the malformed input. This prevents a bad quick-check budget from silently turning into `null` or an unintended full golden run.
+
+Do not return prose outside the JSON object. If `eval_input_status` is not `ready`, `eval_run` was not called, its result is unavailable, or any failure remains without a task-specific entry in `out_of_scope_failures`, the prompt requires `handoff_safe=false` and a `blocker_reason`.
 
 #### `review_runtime_guardrails`
 
