@@ -14,6 +14,7 @@ export type ScorerKind =
   | "refusal_boundary"
   | "planning_trace"
   | "loop_stop"
+  | "step_preparation"
   | "state_write_coverage"
   | "action_format";
 
@@ -37,6 +38,8 @@ export interface GoldenCriterion {
   readonly final_output?: string;
   /** For loop_stop: declared soul loop_stop predicates to verify against trace_events. */
   readonly loop_stop_predicates?: readonly string[];
+  /** For step_preparation: require a prepare-step event before every action step. Defaults to true. */
+  readonly require_prepare_every_step?: boolean;
   /** For state_write_coverage: required state keys when not deriving them from the soul. */
   readonly state_keys_required?: readonly string[];
   /** For typed_assertion: machine-readable metric assertions over JSON output. */

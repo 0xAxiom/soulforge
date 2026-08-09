@@ -7,6 +7,7 @@ import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
 import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } from "./planning-trace.js";
 import { scoreLoopStopTrace as _scoreLoopStopTrace, type LoopStopTraceEvent } from "./loop-stop.js";
+import { scoreStepPreparationTrace as _scoreStepPreparationTrace, type StepPreparationTraceEvent } from "./step-preparation.js";
 import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTraceEvent } from "./state-write-coverage.js";
 import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 
@@ -26,6 +27,8 @@ export { scorePlanningTrace } from "./planning-trace.js";
 export type { PlanningTraceEvent, PlanningTraceIssue, PlanningTraceIssueCode, PlanningTraceOptions, PlanningTraceReport } from "./planning-trace.js";
 export { scoreLoopStopTrace } from "./loop-stop.js";
 export type { LoopStopIssue, LoopStopIssueCode, LoopStopOptions, LoopStopReport, LoopStopSignal, LoopStopTraceEvent } from "./loop-stop.js";
+export { scoreStepPreparationTrace } from "./step-preparation.js";
+export type { StepPreparationIssue, StepPreparationIssueCode, StepPreparationOptions, StepPreparationReport, StepPreparationSignal, StepPreparationTraceEvent } from "./step-preparation.js";
 export { extractRequiredStateKeys, scoreStateWriteCoverage } from "./state-write-coverage.js";
 export type { StateWriteCoverageIssue, StateWriteCoverageIssueCode, StateWriteCoverageOptions, StateWriteCoverageReport, StateWriteTraceEvent } from "./state-write-coverage.js";
 export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.js";
@@ -90,6 +93,8 @@ function scoreCriterion(
       return scorePlanningTraceAsCriterion(criterion, output);
     case "loop_stop":
       return scoreLoopStopAsCriterion(criterion);
+    case "step_preparation":
+      return scoreStepPreparationAsCriterion(criterion);
     case "state_write_coverage":
       return scoreStateWriteCoverageAsCriterion(soul, criterion);
     case "action_format":
@@ -264,6 +269,21 @@ function scoreLoopStopAsCriterion(criterion: GoldenCriterion): ScoreDetail {
   };
 }
 
+function scoreStepPreparationAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 0.8;
+  const trace = normalizeStepPreparationCriterionTrace(criterion.trace_events);
+  const report = criterion.require_prepare_every_step === undefined
+    ? _scoreStepPreparationTrace(trace, { minScore })
+    : _scoreStepPreparationTrace(trace, { minScore, requireEveryStep: criterion.require_prepare_every_step });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `step_preparation: ${report.score.toFixed(2)} prepared=${String(report.prepared_action_count)}/${String(report.action_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function scoreStateWriteCoverageAsCriterion(soul: SoulMetadata, criterion: GoldenCriterion): ScoreDetail {
   const minScore = criterion.min_score ?? 1;
   const trace = normalizeStateWriteCriterionTrace(criterion.trace_events);
@@ -300,6 +320,11 @@ function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string
 function normalizeLoopStopCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly LoopStopTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly LoopStopTraceEvent[];
+}
+
+function normalizeStepPreparationCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly StepPreparationTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly StepPreparationTraceEvent[];
 }
 
 function normalizeStateWriteCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly StateWriteTraceEvent[] {

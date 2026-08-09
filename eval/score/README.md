@@ -8,6 +8,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
+| Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
 | Hallucination Detector | `hallucination-detector.ts` | Output specifics are grounded in input or one/many context chunks, with phantom-tool and live-data checks |
@@ -103,6 +104,50 @@ npx tsx eval/examples/loop-stop.ts
 ## Tests
 ```bash
 npx vitest run eval/score/loop-stop.test.ts
+```
+
+---
+
+# eval/score/step-preparation
+
+Deterministic prepare-step scorer for agent loops with between-step hooks.
+
+Inspired by `research/2026-05-25-vercel-ai-sdk.md`, this scorer makes the `prepareStep` boundary executable without importing the AI SDK. It checks that each action/model/tool step is preceded by a preparation event such as `prepare_step`, `context_compress`, `model_switch`, or `tool_filter`, and fails closed on late preparations after the final action.
+
+## Usage
+```typescript
+import { scoreStepPreparationTrace } from "./step-preparation.js";
+
+const report = scoreStepPreparationTrace([
+  { type: "prepare_step", content: "compress context and keep retrieve_docs enabled" },
+  { type: "tool_call", name: "retrieve_docs" }
+]);
+
+console.log(report.passed);
+console.log(report.prepared_action_count);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "prepares before each step",
+  "scorer": "step_preparation",
+  "min_score": 0.8,
+  "trace_events": [
+    { "type": "prepare_step", "content": "filter tools" },
+    { "type": "tool_call", "name": "retrieve_docs" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/step-preparation.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/step-preparation.test.ts
 ```
 
 ---
