@@ -143,3 +143,10 @@ export type {
   ModelUsageOptions,
   ModelUsageReport
 } from "./model-usage.js";
+export { buildModelCacheEfficiencyReport, formatModelCacheEfficiencyReport } from "./model-cache-efficiency.js";
+export type {
+  ModelCacheEfficiencyBucket,
+  ModelCacheEfficiencyDimension,
+  ModelCacheEfficiencyOptions,
+  ModelCacheEfficiencyReport
+} from "./model-cache-efficiency.js";

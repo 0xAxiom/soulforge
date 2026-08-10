@@ -31,6 +31,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
 | Model usage | `src/model-usage.ts` | Summarizes prompt, completion, reasoning, cached-input tokens, and model-call cost by model, provider, session, trace, or soul. |
+| Model cache efficiency | `src/model-cache-efficiency.ts` | Ranks uncached prompt pressure and cache hit rates by model, provider, session, trace, or soul. |
 
 ## Event contract
 
@@ -353,6 +354,28 @@ npx tsx observability/examples/model-usage.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed token fields are counted but treated as zero so opaque or bad provider telemetry cannot fabricate usage. Missing model names land in `unknown-model`.
+
+## Model cache efficiency report
+
+Use `buildModelCacheEfficiencyReport` when a model-usage report shows cached input tokens but operators need to rank where prompt-cache misses are burning context or money. The reducer groups by model, upstream, session, trace, or soul version and sorts the highest uncached prompt pressure first.
+
+```ts
+import { buildModelCacheEfficiencyReport, formatModelCacheEfficiencyReport } from "./src/index.js";
+
+const report = buildModelCacheEfficiencyReport(events, {
+  dimension: "model",
+  limit: 5
+});
+console.log(formatModelCacheEfficiencyReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/model-cache-efficiency.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed prompt/cache token fields are counted but treated as zero, over-cached provider telemetry is counted separately, and missing model/provider/session identifiers land in stable `unknown-*` buckets.
 
 ## Trace timeline
 
