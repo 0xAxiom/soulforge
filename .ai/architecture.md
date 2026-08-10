@@ -7,7 +7,7 @@ Implementation primitives:
 - `endpoints/`: outward API surfaces and examples.
 - `memory/`: local short-term, long-term, recall, and reflection primitives.
 - `eval/`: JSONL traces, goldens, scoring, diff, and cache.
-- `observability/`: local JSONL cost, latency, error, tool, and receipt events.
+- `observability/`: local JSONL cost, latency, error, model usage, tool, and receipt events.
 
 Repo meta-layers:
 

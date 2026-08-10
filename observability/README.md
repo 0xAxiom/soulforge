@@ -30,6 +30,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
+| Model usage | `src/model-usage.ts` | Summarizes prompt, completion, reasoning, cached-input tokens, and model-call cost by model, provider, session, trace, or soul. |
 
 ## Event contract
 
@@ -330,6 +331,28 @@ npx tsx observability/examples/throughput-dashboard.ts
 ```
 
 Failure behavior: invalid clocks, windows, or limits throw synchronously; malformed timestamps are counted and excluded from the window so bad clocks do not fabricate throughput.
+
+## Model usage report
+
+Use `buildModelUsageReport` when cost telemetry exists but operators need the token mix behind the bill: prompt, completion, reasoning, and cached-input tokens grouped by model, upstream, session, trace, or soul version.
+
+```ts
+import { buildModelUsageReport, formatModelUsageReport } from "./src/index.js";
+
+const report = buildModelUsageReport(events, {
+  dimension: "model",
+  limit: 5
+});
+console.log(formatModelUsageReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/model-usage.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed token fields are counted but treated as zero so opaque or bad provider telemetry cannot fabricate usage. Missing model names land in `unknown-model`.
 
 ## Trace timeline
 

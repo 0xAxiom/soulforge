@@ -136,3 +136,10 @@ export type {
   ThroughputDashboardReport,
   ThroughputDimension
 } from "./throughput-dashboard.js";
+export { buildModelUsageReport, formatModelUsageReport } from "./model-usage.js";
+export type {
+  ModelUsageBucket,
+  ModelUsageDimension,
+  ModelUsageOptions,
+  ModelUsageReport
+} from "./model-usage.js";

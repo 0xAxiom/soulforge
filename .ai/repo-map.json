@@ -182,7 +182,7 @@
     },
     "observability": {
       "path": "observability/",
-      "purpose": "Local JSONL cost, latency, error, tool, and receipt telemetry",
+      "purpose": "Local JSONL cost, latency, error, model usage, tool, and receipt telemetry",
       "required_files": [
         "README.md",
         "src/index.ts"
