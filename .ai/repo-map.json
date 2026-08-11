@@ -191,7 +191,8 @@
         "npm run test -- observability"
       ],
       "outputs": [
-        "~/.soulforge/obs/YYYY-MM-DD.jsonl"
+        "~/.soulforge/obs/YYYY-MM-DD.jsonl",
+        "model usage and output efficiency reports"
       ]
     }
   },

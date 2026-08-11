@@ -41,4 +41,4 @@ Default local path:
 ~/.soulforge/obs/YYYY-MM-DD.jsonl
 ```
 
-Use `observability/src/` primitives for cost ledgers, latency histograms, model usage, error grouping, and JSONL sinks.
+Use `observability/src/` primitives for cost ledgers, latency histograms, model usage, output efficiency, error grouping, and JSONL sinks.

@@ -33,6 +33,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Model usage | `src/model-usage.ts` | Summarizes prompt, completion, reasoning, cached-input tokens, and model-call cost by model, provider, session, trace, or soul. |
 | Model cache efficiency | `src/model-cache-efficiency.ts` | Ranks uncached prompt pressure and cache hit rates by model, provider, session, trace, or soul. |
 | Token pressure | `src/token-pressure.ts` | Flags model calls nearing context-window limits from prompt and reserved-output telemetry. |
+| Output efficiency | `src/output-efficiency.ts` | Ranks paid model calls by cost per output token and catches zero-output spend. |
 
 ## Event contract
 
@@ -400,6 +401,28 @@ npx tsx observability/examples/token-pressure.ts
 ```
 
 Failure behavior: invalid limits, warning ratios, or default context windows throw synchronously; malformed token/window fields are counted but treated as zero, and missing model/provider/session identifiers land in stable `unknown-*` buckets.
+
+## Output efficiency report
+
+Use `buildOutputEfficiencyReport` when the model-usage report says tokens were spent but operators need to know which model, provider, session, trace, or soul is returning the least output for the bill. The reducer counts completion + reasoning tokens, ranks zero-output paid calls first, then highest cost per 1k output tokens.
+
+```ts
+import { buildOutputEfficiencyReport, formatOutputEfficiencyReport } from "./src/index.js";
+
+const report = buildOutputEfficiencyReport(events, {
+  dimension: "model",
+  limit: 5
+});
+console.log(formatOutputEfficiencyReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/output-efficiency.ts
+```
+
+Failure behavior: invalid limits or minimum-cost floors throw synchronously; malformed completion/reasoning token fields are counted but treated as zero, negative costs are ignored, and missing model/provider/session identifiers land in stable `unknown-*` buckets.
 
 ## Trace timeline
 

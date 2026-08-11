@@ -157,3 +157,10 @@ export type {
   TokenPressureOptions,
   TokenPressureReport
 } from "./token-pressure.js";
+export { buildOutputEfficiencyReport, formatOutputEfficiencyReport } from "./output-efficiency.js";
+export type {
+  OutputEfficiencyBucket,
+  OutputEfficiencyDimension,
+  OutputEfficiencyOptions,
+  OutputEfficiencyReport
+} from "./output-efficiency.js";
