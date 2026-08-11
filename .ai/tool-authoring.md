@@ -24,6 +24,12 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
   "dry_run_default": true,
   "network_calls": ["manifest fetch over HTTPS"],
   "credentials_required": [],
+  "argument_validation": {
+    "unknown_flags_rejected": true,
+    "missing_values_rejected": true,
+    "numeric_parsing": "full-string finite numbers only",
+    "invalid_input_probes": ["--limit 2abc", "--budget Infinity", "--cursor --json"]
+  },
   "observability_events": ["latency", "error"],
   "receipt_fields": ["tool", "input_hash", "status", "timestamp"],
   "mock_test_command": "npm run test -- tools/registry-scanner",
@@ -32,16 +38,17 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
 }
 ```
 
-Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, or has no mocked test path. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, and receipt persistence are named in the receipt.
+Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed arguments, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, or has no mocked test path. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation probes, and receipt persistence are named in the receipt.
 
 Contracts:
 
-- Inputs: Zod schemas or strict TypeScript interfaces.
+- Inputs: Zod schemas or strict TypeScript interfaces, plus fail-closed CLI/API argument validation before credentials, network, or write side effects.
 - Outputs: schema-validated objects.
 - Side effects: isolated and documented.
 - Observability: emit latency and errors; emit cost/receipt when relevant.
 - Failure: typed errors with actionable messages.
 - Tests: unit tests with mocked network; integration tests gated by env.
+- Validation probes: reject unknown flags, blank/missing values, partial integers/decimals, non-finite numbers, extra positionals, inverted ranges, and unsupported networks before auth/API work.
 
 Financial tools:
 
