@@ -32,6 +32,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
 | Model usage | `src/model-usage.ts` | Summarizes prompt, completion, reasoning, cached-input tokens, and model-call cost by model, provider, session, trace, or soul. |
 | Model cache efficiency | `src/model-cache-efficiency.ts` | Ranks uncached prompt pressure and cache hit rates by model, provider, session, trace, or soul. |
+| Token pressure | `src/token-pressure.ts` | Flags model calls nearing context-window limits from prompt and reserved-output telemetry. |
 
 ## Event contract
 
@@ -376,6 +377,29 @@ npx tsx observability/examples/model-cache-efficiency.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed prompt/cache token fields are counted but treated as zero, over-cached provider telemetry is counted separately, and missing model/provider/session identifiers land in stable `unknown-*` buckets.
+
+## Token pressure report
+
+Use `buildTokenPressureReport` when model telemetry includes context windows and operators need to catch prompts that are close to overflow before a provider rejects the next turn. The reducer groups by model, upstream, session, trace, or soul version and ranks buckets by highest prompt + reserved-output pressure.
+
+```ts
+import { buildTokenPressureReport, formatTokenPressureReport } from "./src/index.js";
+
+const report = buildTokenPressureReport(events, {
+  dimension: "model",
+  warnAtRatio: 0.85,
+  defaultContextWindowTokens: 128_000
+});
+console.log(formatTokenPressureReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/token-pressure.ts
+```
+
+Failure behavior: invalid limits, warning ratios, or default context windows throw synchronously; malformed token/window fields are counted but treated as zero, and missing model/provider/session identifiers land in stable `unknown-*` buckets.
 
 ## Trace timeline
 

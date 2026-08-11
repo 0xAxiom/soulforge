@@ -150,3 +150,10 @@ export type {
   ModelCacheEfficiencyOptions,
   ModelCacheEfficiencyReport
 } from "./model-cache-efficiency.js";
+export { buildTokenPressureReport, formatTokenPressureReport } from "./token-pressure.js";
+export type {
+  TokenPressureBucket,
+  TokenPressureDimension,
+  TokenPressureOptions,
+  TokenPressureReport
+} from "./token-pressure.js";
