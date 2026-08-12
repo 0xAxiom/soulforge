@@ -164,3 +164,10 @@ export type {
   OutputEfficiencyOptions,
   OutputEfficiencyReport
 } from "./output-efficiency.js";
+export { buildModelIORatioReport, formatModelIORatioReport } from "./model-io-ratio.js";
+export type {
+  ModelIORatioBucket,
+  ModelIORatioDimension,
+  ModelIORatioOptions,
+  ModelIORatioReport
+} from "./model-io-ratio.js";

@@ -34,6 +34,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Model cache efficiency | `src/model-cache-efficiency.ts` | Ranks uncached prompt pressure and cache hit rates by model, provider, session, trace, or soul. |
 | Token pressure | `src/token-pressure.ts` | Flags model calls nearing context-window limits from prompt and reserved-output telemetry. |
 | Output efficiency | `src/output-efficiency.ts` | Ranks paid model calls by cost per output token and catches zero-output spend. |
+| Model I/O ratio | `src/model-io-ratio.ts` | Compares prompt/input tokens against completion/reasoning output so operators can find prompt-heavy or paid input-only calls. |
 
 ## Event contract
 
@@ -547,6 +548,28 @@ const sink = new JsonlObservabilitySink({ processors: [new MyDatadogProcessor()]
 ```
 
 Events still write to JSONL; processors receive a copy. To disable JSONL and use only your processor, set `{ jsonl: false }`.
+
+## Model I/O ratio
+
+Use `buildModelIORatioReport` when token mix and output efficiency are not enough and operators need to spot prompt-heavy calls, low output-to-input ratios, or paid calls that consumed input but produced no output:
+
+```ts
+import { buildModelIORatioReport, formatModelIORatioReport } from "./src/index.js";
+
+const report = buildModelIORatioReport(events, {
+  dimension: "model",
+  lowOutputToInputRatio: 0.05
+});
+console.log(formatModelIORatioReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/model-io-ratio.ts
+```
+
+Failure behavior: invalid limits, ratio thresholds, or minimum-cost filters throw synchronously; malformed token fields count as malformed and zero, over-cached events clamp uncached input to zero, and negative costs do not create false paid-input-only calls.
 
 ## Report CLI
 
