@@ -1,5 +1,24 @@
 # Primitive Contracts
 
+Before editing a primitive, emit a primitive-readiness receipt in this exact shape so future agents can branch on ownership and safety instead of guessing from the module name:
+
+```json
+{
+  "primitive_readiness_status": "ready",
+  "primitive": "tool",
+  "target_path": "tools/registry-scanner/",
+  "input_contract": "Zod schema in src/index.ts",
+  "output_contract": "schema-validated object with stable receipt fields",
+  "side_effects": ["manifest fetch over HTTPS"],
+  "side_effects_allowed": false,
+  "ownership_reason": "the request changes an isolated typed capability module, not endpoint routing or soul policy",
+  "verification_commands": ["npm run test -- tools/registry-scanner"],
+  "blocker_reason": null
+}
+```
+
+Set `primitive_readiness_status` to `"blocked"`, keep `side_effects_allowed` false, and fill `blocker_reason` before implementation when the primitive boundary is ambiguous, input/output contracts are missing, side effects are not inventoried, or no focused verification command exists.
+
 ## Soul
 
 - Input: markdown with validated frontmatter.
