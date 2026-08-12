@@ -35,6 +35,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Token pressure | `src/token-pressure.ts` | Flags model calls nearing context-window limits from prompt and reserved-output telemetry. |
 | Output efficiency | `src/output-efficiency.ts` | Ranks paid model calls by cost per output token and catches zero-output spend. |
 | Model I/O ratio | `src/model-io-ratio.ts` | Compares prompt/input tokens against completion/reasoning output so operators can find prompt-heavy or paid input-only calls. |
+| Model stop reasons | `src/model-stop-reasons.ts` | Summarizes provider finish/stop reasons and flags truncation, content-filter, tool-call, unknown, and malformed stop telemetry. |
 
 ## Event contract
 
@@ -570,6 +571,27 @@ npx tsx observability/examples/model-io-ratio.ts
 ```
 
 Failure behavior: invalid limits, ratio thresholds, or minimum-cost filters throw synchronously; malformed token fields count as malformed and zero, over-cached events clamp uncached input to zero, and negative costs do not create false paid-input-only calls.
+
+## Model stop reasons
+
+Use `buildModelStopReasonReport` when operators need to know whether model calls stopped normally, were truncated by output limits, ended in content filters, delegated to tools, or emitted malformed/unknown stop telemetry:
+
+```ts
+import { buildModelStopReasonReport, formatModelStopReasonReport } from "./src/index.js";
+
+const report = buildModelStopReasonReport(events, {
+  dimension: "model"
+});
+console.log(formatModelStopReasonReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/model-stop-reasons.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed stop/token fields are counted but treated as unknown/zero, and `completion_tokens >= max_output_tokens` is flagged as truncation risk even if the provider reports a generic stop.
 
 ## Report CLI
 

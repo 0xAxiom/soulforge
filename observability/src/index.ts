@@ -171,3 +171,11 @@ export type {
   ModelIORatioOptions,
   ModelIORatioReport
 } from "./model-io-ratio.js";
+export { buildModelStopReasonReport, formatModelStopReasonReport } from "./model-stop-reasons.js";
+export type {
+  ModelStopReasonBucket,
+  ModelStopReasonDimension,
+  ModelStopReasonOptions,
+  ModelStopReasonReport,
+  StopReasonCount
+} from "./model-stop-reasons.js";
