@@ -36,7 +36,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Output efficiency | `src/output-efficiency.ts` | Ranks paid model calls by cost per output token and catches zero-output spend. |
 | Model I/O ratio | `src/model-io-ratio.ts` | Compares prompt/input tokens against completion/reasoning output so operators can find prompt-heavy or paid input-only calls. |
 | Model stop reasons | `src/model-stop-reasons.ts` | Summarizes provider finish/stop reasons and flags truncation, content-filter, tool-call, unknown, and malformed stop telemetry. |
-| Model fallbacks | `src/model-fallbacks.ts` | Summarizes model fallback routing by source, target, provider, session, trace, or soul so operators can see backup-model pressure and failures. |
+| Model fallbacks | `src/model-fallbacks.ts` | Summarizes model fallback routing by source, target, source→target route, provider, session, trace, or soul so operators can see backup-model pressure and failures. |
 
 ## Event contract
 
@@ -596,7 +596,7 @@ Failure behavior: invalid limits throw synchronously; malformed stop/token field
 
 ## Model fallbacks
 
-Use `buildModelFallbackReport` when operators need to see how often a router leaves a primary model for a backup model, whether those fallbacks succeeded, what they cost, and which fallback reasons dominate:
+Use `buildModelFallbackReport` when operators need to see how often a router leaves a primary model for a backup model, whether those fallbacks succeeded, what they cost, and which fallback reasons dominate. Group by `from_model`, `to_model`, `route` (`source->target`), `upstream`, `session_id`, `trace_id`, or `soul_version`:
 
 ```ts
 import { buildModelFallbackReport, formatModelFallbackReport } from "./src/index.js";

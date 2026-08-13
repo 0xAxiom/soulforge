@@ -1,6 +1,6 @@
 import type { ObservationEvent } from "./types.js";
 
-export type ModelFallbackDimension = "from_model" | "to_model" | "upstream" | "session_id" | "trace_id" | "soul_version";
+export type ModelFallbackDimension = "from_model" | "to_model" | "route" | "upstream" | "session_id" | "trace_id" | "soul_version";
 
 export interface ModelFallbackOptions {
   readonly dimension?: ModelFallbackDimension | undefined;
@@ -212,6 +212,7 @@ function dimensionKey(event: ObservationEvent, fallback: FallbackExtraction, dim
   switch (dimension) {
     case "from_model": return fallback.from_model;
     case "to_model": return fallback.to_model;
+    case "route": return `${fallback.from_model}->${fallback.to_model}`;
     case "upstream": return event.upstream?.trim() || (firstStringAttribute(event, ["provider", "upstream"] as const) ?? "unknown-upstream");
     case "session_id": return event.session_id?.trim() || "unknown-session";
     case "trace_id": return event.trace_id.trim() || "unknown-trace";

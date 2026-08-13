@@ -122,6 +122,51 @@ describe("model fallback report", () => {
     });
   });
 
+  it("groups by fallback route so operators can see primary-to-backup pairs", () => {
+    const report = buildModelFallbackReport([
+      {
+        ...baseEvent,
+        ok: false,
+        attributes: {
+          fallback_from: "writer-large",
+          fallback_to: "writer-small",
+          fallback_reason: "timeout"
+        }
+      },
+      {
+        ...baseEvent,
+        trace_id: "trace-second",
+        ok: true,
+        attributes: {
+          primary_model: "writer-large",
+          selected_model: "writer-small",
+          reason: "rate_limit"
+        }
+      }
+    ], { dimension: "route" });
+
+    expect(report.buckets[0]).toMatchObject({
+      key: "writer-large->writer-small",
+      dimension: "route",
+      fallback_count: 2,
+      failed_count: 1
+    });
+  });
+
+  it("preserves unknown fallback route buckets", () => {
+    const report = buildModelFallbackReport([
+      {
+        ...baseEvent,
+        ok: true,
+        attributes: {
+          fallback_to: "backup-only"
+        }
+      }
+    ], { dimension: "route" });
+
+    expect(report.buckets[0]?.key).toBe("unknown-from-model->backup-only");
+  });
+
   it("ignores ordinary model calls without fallback attributes", () => {
     const report = buildModelFallbackReport([
       {
