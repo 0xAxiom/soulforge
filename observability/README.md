@@ -36,6 +36,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Output efficiency | `src/output-efficiency.ts` | Ranks paid model calls by cost per output token and catches zero-output spend. |
 | Model I/O ratio | `src/model-io-ratio.ts` | Compares prompt/input tokens against completion/reasoning output so operators can find prompt-heavy or paid input-only calls. |
 | Model stop reasons | `src/model-stop-reasons.ts` | Summarizes provider finish/stop reasons and flags truncation, content-filter, tool-call, unknown, and malformed stop telemetry. |
+| Model fallbacks | `src/model-fallbacks.ts` | Summarizes model fallback routing by source, target, provider, session, trace, or soul so operators can see backup-model pressure and failures. |
 
 ## Event contract
 
@@ -592,6 +593,27 @@ npx tsx observability/examples/model-stop-reasons.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed stop/token fields are counted but treated as unknown/zero, and `completion_tokens >= max_output_tokens` is flagged as truncation risk even if the provider reports a generic stop.
+
+## Model fallbacks
+
+Use `buildModelFallbackReport` when operators need to see how often a router leaves a primary model for a backup model, whether those fallbacks succeeded, what they cost, and which fallback reasons dominate:
+
+```ts
+import { buildModelFallbackReport, formatModelFallbackReport } from "./src/index.js";
+
+const report = buildModelFallbackReport(events, {
+  dimension: "from_model"
+});
+console.log(formatModelFallbackReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/model-fallbacks.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed fallback fields are counted without dropping the event, negative costs are treated as zero, and ordinary model calls without fallback attributes are ignored.
 
 ## Report CLI
 

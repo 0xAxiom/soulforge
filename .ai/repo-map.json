@@ -192,7 +192,7 @@
       ],
       "outputs": [
         "~/.soulforge/obs/YYYY-MM-DD.jsonl",
-        "model usage and output efficiency reports"
+        "model usage, output efficiency, stop-reason, and fallback reports"
       ]
     }
   },

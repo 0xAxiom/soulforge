@@ -179,3 +179,11 @@ export type {
   ModelStopReasonReport,
   StopReasonCount
 } from "./model-stop-reasons.js";
+export { buildModelFallbackReport, formatModelFallbackReport } from "./model-fallbacks.js";
+export type {
+  FallbackReasonCount,
+  ModelFallbackBucket,
+  ModelFallbackDimension,
+  ModelFallbackOptions,
+  ModelFallbackReport
+} from "./model-fallbacks.js";
