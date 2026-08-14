@@ -11,8 +11,8 @@ import { scoreStepPreparationTrace as _scoreStepPreparationTrace, type StepPrepa
 import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTraceEvent } from "./state-write-coverage.js";
 import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 
-export { scoreToolCallAccuracy, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
-export type { ToolCallAccuracyReport, ToolCallSignal, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
+export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
+export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
 export { scorePersonaFidelity } from "./persona-fidelity.js";
 export type { PersonaFidelityReport, PersonaSignal } from "./persona-fidelity.js";
 export { scoreHallucination } from "./hallucination-detector.js";

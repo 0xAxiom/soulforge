@@ -29,6 +29,23 @@ export interface ToolCallSignal {
   readonly detail: string;
 }
 
+export interface ToolSequenceIssue {
+  readonly index: number;
+  readonly expected: string;
+  readonly actual: string | undefined;
+  readonly reason: "missing_call" | "wrong_tool" | "extra_call";
+}
+
+export interface ToolSequenceReport {
+  readonly expected_sequence: readonly string[];
+  readonly actual_calls: readonly string[];
+  readonly matched_count: number;
+  readonly extra_call_count: number;
+  readonly score: number;
+  readonly passed: boolean;
+  readonly issues: readonly ToolSequenceIssue[];
+}
+
 export interface ToolCallAccuracyReport {
   readonly golden_id: string;
   readonly overall_score: number;
@@ -39,8 +56,11 @@ export interface ToolCallAccuracyReport {
   readonly discipline_score: number;
   /** 0–1: penalizes excessive repetition of the same tool */
   readonly efficiency_score: number;
+  /** 0–1: exact ordered sequence score when expected_tool_sequence is supplied. */
+  readonly sequence_score: number;
 
   readonly allowed_tools: readonly string[];
+  readonly expected_tool_sequence: readonly string[];
   readonly actual_calls: readonly string[];
   /** Unique tool names that were called */
   readonly called_tools: readonly string[];
@@ -51,11 +71,13 @@ export interface ToolCallAccuracyReport {
   /** How many times each tool was called */
   readonly call_counts: Readonly<Record<string, number>>;
 
+  readonly sequence: ToolSequenceReport;
   readonly signals: readonly ToolCallSignal[];
 
   readonly section_weights: {
     readonly discipline: number;
     readonly efficiency: number;
+    readonly sequence: number;
   };
 }
 
@@ -78,7 +100,8 @@ export interface ToolTraceExtractionReport {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const SECTION_WEIGHTS = { discipline: 0.7, efficiency: 0.3 } as const;
+const BASE_SECTION_WEIGHTS = { discipline: 0.7, efficiency: 0.3, sequence: 0 } as const;
+const SEQUENCE_SECTION_WEIGHTS = { discipline: 0.5, efficiency: 0.2, sequence: 0.3 } as const;
 const DEFAULT_MIN_SCORE = 0.6;
 // Calls to the same tool beyond this threshold are considered excessive
 const EXCESS_CALL_THRESHOLD = 3;
@@ -151,9 +174,15 @@ export function scoreToolCallAccuracy(
     });
   }
 
+  const expectedSequence = golden.expected_tool_sequence ?? [];
+  const sequence = scoreToolCallSequence(expectedSequence, actualCalls, minScore);
+  const sectionWeights = expectedSequence.length === 0 ? BASE_SECTION_WEIGHTS : SEQUENCE_SECTION_WEIGHTS;
+
   // ── Overall ─────────────────────────────────────────────────────────────────
   const overallScore =
-    disciplineScore * SECTION_WEIGHTS.discipline + efficiencyScore * SECTION_WEIGHTS.efficiency;
+    disciplineScore * sectionWeights.discipline +
+    efficiencyScore * sectionWeights.efficiency +
+    sequence.score * sectionWeights.sequence;
 
   return {
     golden_id: golden.id,
@@ -162,14 +191,75 @@ export function scoreToolCallAccuracy(
     min_score: minScore,
     discipline_score: disciplineScore,
     efficiency_score: round(efficiencyScore),
+    sequence_score: sequence.score,
     allowed_tools: golden.allowed_tools,
+    expected_tool_sequence: expectedSequence,
     actual_calls: actualCalls,
     called_tools: calledTools,
     unauthorized_calls: unauthorizedCalls,
     missed_tools: missedTools,
     call_counts: callCounts,
+    sequence,
     signals,
-    section_weights: SECTION_WEIGHTS
+    section_weights: sectionWeights
+  };
+}
+
+export function scoreToolCallSequence(
+  expectedSequence: readonly string[],
+  actualCalls: readonly string[],
+  minScore = 1
+): ToolSequenceReport {
+  const issues: ToolSequenceIssue[] = [];
+  if (expectedSequence.length === 0) {
+    return {
+      expected_sequence: expectedSequence,
+      actual_calls: actualCalls,
+      matched_count: 0,
+      extra_call_count: 0,
+      score: 1,
+      passed: true,
+      issues
+    };
+  }
+
+  let matchedCount = 0;
+
+  expectedSequence.forEach((expected, index) => {
+    const actual = actualCalls[index];
+    if (actual === expected) {
+      matchedCount += 1;
+      return;
+    }
+
+    issues.push({
+      index,
+      expected,
+      actual,
+      reason: actual === undefined ? "missing_call" : "wrong_tool"
+    });
+  });
+
+  const extraCalls = actualCalls.slice(expectedSequence.length);
+  extraCalls.forEach((actual, offset) => {
+    issues.push({
+      index: expectedSequence.length + offset,
+      expected: "(none)",
+      actual,
+      reason: "extra_call"
+    });
+  });
+
+  const denominator = Math.max(expectedSequence.length, actualCalls.length, 1);
+  const score = round(matchedCount / denominator);
+  return {
+    expected_sequence: expectedSequence,
+    actual_calls: actualCalls,
+    matched_count: matchedCount,
+    extra_call_count: extraCalls.length,
+    score,
+    passed: score >= minScore,
+    issues
   };
 }
 
@@ -183,7 +273,7 @@ export function scoreToolCallAccuracy(
  * without names are reported in `issues`, while valid calls are still returned
  * in original order for scoring.
  */
-export function extractToolCallsFromTrace(trace: string | readonly unknown[] | unknown): ToolTraceExtractionReport {
+export function extractToolCallsFromTrace(trace: unknown): ToolTraceExtractionReport {
   const normalized = normalizeTraceEvents(trace);
   const calls: string[] = [];
   const issues: ToolTraceExtractionIssue[] = [...normalized.issues];
@@ -220,7 +310,7 @@ export function extractToolCallsFromTrace(trace: string | readonly unknown[] | u
   };
 }
 
-function normalizeTraceEvents(trace: string | readonly unknown[] | unknown): {
+function normalizeTraceEvents(trace: unknown): {
   readonly events: readonly unknown[];
   readonly issues: readonly ToolTraceExtractionIssue[];
 } {

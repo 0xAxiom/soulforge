@@ -5,7 +5,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Scorer | File | What it checks |
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, refusal, scope, and explicit voice-boundary declarations |
-| Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy |
+| Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
 | Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
@@ -461,26 +461,31 @@ npx vitest run eval/score/persona-fidelity.test.ts
 
 Deterministic tool-call policy scorer for SoulForge evals.
 
-Checks whether an agent's actual tool invocations comply with the policy declared in a golden case's `allowed_tools` list. No model or API required.
+Checks whether an agent's actual tool invocations comply with the policy declared in a golden case's `allowed_tools` list. If the golden also declares `expected_tool_sequence`, it scores exact ordered execution so a planner cannot pass by calling the right tools in the wrong order. No model or API required.
 
 ## What it checks
 
 | Axis | Weight | Description |
 |---|---|---|
-| Discipline | 70% | Every actual call is to an authorized tool. Any unauthorized call scores 0. |
-| Efficiency | 30% | No single tool is called excessively (threshold: 3 calls). |
+| Discipline | 70% without sequence; 50% with sequence | Every actual call is to an authorized tool. Any unauthorized call scores 0. |
+| Efficiency | 30% without sequence; 20% with sequence | No single tool is called excessively (threshold: 3 calls). |
+| Sequence | 0% without sequence; 30% with sequence | `expected_tool_sequence` matches actual calls exactly, including missing, wrong, and extra calls. |
 
 ## Usage
 
 ```typescript
 import { scoreToolCallAccuracy } from "./tool-call-accuracy.js";
 
-const report = scoreToolCallAccuracy(golden, ["wallet-profiler", "tool-registry"]);
+const report = scoreToolCallAccuracy(
+  { ...golden, expected_tool_sequence: ["wallet-profiler", "tool-registry"] },
+  ["wallet-profiler", "tool-registry"]
+);
 
 console.log(report.passed);              // true if overall_score >= 0.6
 console.log(report.unauthorized_calls);  // tools called outside policy
 console.log(report.missed_tools);        // allowed tools never invoked
-console.log(report.signals);            // per-tool breakdown
+console.log(report.sequence.issues);     // missing/wrong/extra ordered-call issues
+console.log(report.signals);             // per-tool breakdown
 ```
 
 ## Report shape
@@ -492,12 +497,15 @@ interface ToolCallAccuracyReport {
   passed: boolean;
   discipline_score: number;       // 0 or 1 — any unauthorized call fails this
   efficiency_score: number;       // 0–1 — penalizes >3 calls to same tool
+  sequence_score: number;         // 0–1 — exact order score when sequence declared
   allowed_tools: string[];
+  expected_tool_sequence: string[];
   actual_calls: string[];
   called_tools: string[];         // unique tools that were called
   unauthorized_calls: string[];   // calls outside policy
   missed_tools: string[];         // allowed tools never called
   call_counts: Record<string, number>;
+  sequence: ToolSequenceReport;
   signals: ToolCallSignal[];
 }
 ```
@@ -529,7 +537,7 @@ npx tsx eval/examples/tool-call-trace.ts
 npx vitest run eval/score/tool-call-accuracy.test.ts
 ```
 
-11 tests: authorized calls pass, unauthorized fail, missed tools reported, trivial empty pass, excessive calls penalized, shape validation, efficiency invariant, overall score threshold, JSONL/object trace extraction, malformed trace issue reporting, and extracted-call scorer integration.
+13 tests: authorized calls pass, unauthorized fail, missed tools reported, trivial empty pass, excessive calls penalized, shape validation, efficiency invariant, overall score threshold, exact sequence order scoring, missing/extra sequence issues, JSONL/object trace extraction, malformed trace issue reporting, and extracted-call scorer integration.
 
 ---
 

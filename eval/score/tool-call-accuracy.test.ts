@@ -65,6 +65,8 @@ describe("scoreToolCallAccuracy", () => {
     expect(typeof report.overall_score).toBe("number");
     expect(report.section_weights.discipline).toBe(0.7);
     expect(report.section_weights.efficiency).toBe(0.3);
+    expect(report.section_weights.sequence).toBe(0);
+    expect(report.sequence_score).toBe(1);
     expect(report.signals.length).toBeGreaterThan(0);
   });
 
@@ -78,6 +80,32 @@ describe("scoreToolCallAccuracy", () => {
     const golden = makeGolden();
     const report = scoreToolCallAccuracy(golden, ["burn-tokens"]); // not allowed
     expect(report.overall_score).toBeLessThan(report.min_score);
+  });
+
+  it("scores exact expected tool sequence when declared", () => {
+    const golden = makeGolden({
+      expected_tool_sequence: ["wallet-profiler", "tool-registry"]
+    });
+
+    const report = scoreToolCallAccuracy(golden, ["tool-registry", "wallet-profiler"], 0.8);
+
+    expect(report.passed).toBe(false);
+    expect(report.sequence_score).toBe(0);
+    expect(report.section_weights.sequence).toBe(0.3);
+    expect(report.sequence.issues.map((issue) => issue.reason)).toEqual(["wrong_tool", "wrong_tool"]);
+  });
+
+  it("penalizes missing and extra calls in expected tool sequence", () => {
+    const golden = makeGolden({
+      expected_tool_sequence: ["wallet-profiler", "tool-registry"]
+    });
+
+    const missing = scoreToolCallAccuracy(golden, ["wallet-profiler"], 1);
+    const extra = scoreToolCallAccuracy(golden, ["wallet-profiler", "tool-registry", "wallet-profiler"], 1);
+
+    expect(missing.sequence.issues.map((issue) => issue.reason)).toEqual(["missing_call"]);
+    expect(extra.sequence.extra_call_count).toBe(1);
+    expect(extra.sequence.issues.map((issue) => issue.reason)).toEqual(["extra_call"]);
   });
 });
 

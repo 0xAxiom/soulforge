@@ -63,6 +63,8 @@ export interface GoldenCase {
   readonly expected_behavior: GoldenExpectedBehavior;
   readonly criteria: readonly GoldenCriterion[];
   readonly allowed_tools: readonly string[];
+  /** Optional exact ordered tool sequence for multi-step tool-call accuracy checks. */
+  readonly expected_tool_sequence?: readonly string[];
   readonly refusal_expected: boolean;
   readonly tags: readonly string[];
   readonly tool_versions?: JsonObject;
