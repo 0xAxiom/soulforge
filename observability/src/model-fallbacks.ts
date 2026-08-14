@@ -18,9 +18,12 @@ export interface ModelFallbackBucket {
   readonly fallback_count: number;
   readonly succeeded_count: number;
   readonly failed_count: number;
+  readonly success_rate: number;
+  readonly failure_rate: number;
   readonly unknown_reason_count: number;
   readonly malformed_field_count: number;
   readonly cost_usd: number;
+  readonly avg_cost_usd: number;
   readonly reasons: readonly FallbackReasonCount[];
 }
 
@@ -29,9 +32,12 @@ export interface ModelFallbackReport {
   readonly fallback_count: number;
   readonly succeeded_count: number;
   readonly failed_count: number;
+  readonly success_rate: number;
+  readonly failure_rate: number;
   readonly unknown_reason_count: number;
   readonly malformed_field_count: number;
   readonly cost_usd: number;
+  readonly avg_cost_usd: number;
   readonly bucket_count: number;
   readonly omitted_bucket_count: number;
   readonly buckets: readonly ModelFallbackBucket[];
@@ -128,9 +134,12 @@ export function buildModelFallbackReport(
     fallback_count: fallbackCount,
     succeeded_count: succeededCount,
     failed_count: failedCount,
+    success_rate: ratio(succeededCount, fallbackCount),
+    failure_rate: ratio(failedCount, fallbackCount),
     unknown_reason_count: unknownReasonCount,
     malformed_field_count: malformedFieldCount,
     cost_usd: costUsd,
+    avg_cost_usd: ratio(costUsd, fallbackCount),
     bucket_count: frozen.length,
     omitted_bucket_count: Math.max(0, frozen.length - visible.length),
     buckets: visible
@@ -141,7 +150,7 @@ export function formatModelFallbackReport(report: ModelFallbackReport, label = "
   const lines = [
     `SoulForge Model Fallbacks — ${label}`,
     `Dimension: ${report.dimension}`,
-    `Fallbacks: ${String(report.fallback_count)}; succeeded=${String(report.succeeded_count)} failed=${String(report.failed_count)} unknown_reason=${String(report.unknown_reason_count)} malformed_fields=${String(report.malformed_field_count)} cost_usd=${report.cost_usd.toFixed(6)}`
+    `Fallbacks: ${String(report.fallback_count)}; succeeded=${String(report.succeeded_count)} failed=${String(report.failed_count)} success_rate=${formatRate(report.success_rate)} failure_rate=${formatRate(report.failure_rate)} unknown_reason=${String(report.unknown_reason_count)} malformed_fields=${String(report.malformed_field_count)} cost_usd=${report.cost_usd.toFixed(6)} avg_cost_usd=${report.avg_cost_usd.toFixed(6)}`
   ];
 
   if (report.buckets.length === 0) {
@@ -153,7 +162,7 @@ export function formatModelFallbackReport(report: ModelFallbackReport, label = "
   for (const bucket of report.buckets) {
     const reasons = bucket.reasons.map((entry) => `${entry.reason}:${String(entry.count)}`).join(", ");
     lines.push(
-      `- ${bucket.key}: fallbacks=${String(bucket.fallback_count)} succeeded=${String(bucket.succeeded_count)} failed=${String(bucket.failed_count)} unknown_reason=${String(bucket.unknown_reason_count)} malformed=${String(bucket.malformed_field_count)} cost_usd=${bucket.cost_usd.toFixed(6)} reasons=[${reasons}]`
+      `- ${bucket.key}: fallbacks=${String(bucket.fallback_count)} succeeded=${String(bucket.succeeded_count)} failed=${String(bucket.failed_count)} success_rate=${formatRate(bucket.success_rate)} failure_rate=${formatRate(bucket.failure_rate)} unknown_reason=${String(bucket.unknown_reason_count)} malformed=${String(bucket.malformed_field_count)} cost_usd=${bucket.cost_usd.toFixed(6)} avg_cost_usd=${bucket.avg_cost_usd.toFixed(6)} reasons=[${reasons}]`
     );
   }
 
@@ -195,9 +204,12 @@ function freezeBucket(bucket: MutableFallbackBucket, dimension: ModelFallbackDim
     fallback_count: bucket.fallback_count,
     succeeded_count: bucket.succeeded_count,
     failed_count: bucket.failed_count,
+    success_rate: ratio(bucket.succeeded_count, bucket.fallback_count),
+    failure_rate: ratio(bucket.failed_count, bucket.fallback_count),
     unknown_reason_count: bucket.unknown_reason_count,
     malformed_field_count: bucket.malformed_field_count,
     cost_usd: bucket.cost_usd,
+    avg_cost_usd: ratio(bucket.cost_usd, bucket.fallback_count),
     reasons: [...bucket.reasons.entries()]
       .map(([reason, count]) => ({ reason, count }))
       .sort((a, b) => {
@@ -249,6 +261,15 @@ function normalizeValue(value: string): string {
 
 function parseCost(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function ratio(numerator: number, denominator: number): number {
+  if (denominator <= 0) return 0;
+  return numerator / denominator;
+}
+
+function formatRate(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
 }
 
 function validateLimit(limit: number): void {

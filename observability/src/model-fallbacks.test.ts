@@ -53,12 +53,18 @@ describe("model fallback report", () => {
     expect(report.succeeded_count).toBe(2);
     expect(report.failed_count).toBe(1);
     expect(report.cost_usd).toBeCloseTo(0.07);
+    expect(report.success_rate).toBeCloseTo(2 / 3);
+    expect(report.failure_rate).toBeCloseTo(1 / 3);
+    expect(report.avg_cost_usd).toBeCloseTo(0.07 / 3);
     expect(report.buckets.map((bucket) => bucket.key)).toEqual(["router-large", "writer-large"]);
     expect(report.buckets[1]).toMatchObject({
       key: "writer-large",
       fallback_count: 2,
+      success_rate: 1,
+      failure_rate: 0,
       reasons: [{ reason: "rate-limit", count: 2 }]
     });
+    expect(report.buckets[1]?.avg_cost_usd).toBeCloseTo(0.015);
   });
 
   it("groups by target model and upstream provider", () => {
@@ -218,6 +224,9 @@ describe("model fallback report", () => {
     const formatted = formatModelFallbackReport(report, "demo");
     expect(formatted).toContain("SoulForge Model Fallbacks — demo");
     expect(formatted).toContain("failed=1");
+    expect(formatted).toContain("success_rate=0.0%");
+    expect(formatted).toContain("failure_rate=100.0%");
+    expect(formatted).toContain("avg_cost_usd=0.025000");
     expect(formatted).toContain("reasons=[timeout:1]");
   });
 

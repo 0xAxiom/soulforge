@@ -52,7 +52,7 @@ console.log(formatModelFallbackReport(bySource, "by source model"));
 console.log("\n---\n");
 
 const byRoute = buildModelFallbackReport(events, { dimension: "route" });
-console.log(formatModelFallbackReport(byRoute, "by fallback route"));
+console.log(formatModelFallbackReport(byRoute, "by fallback route recovery + cost"));
 console.log("\n---\n");
 
 const bySession = buildModelFallbackReport(events, { dimension: "session_id" });

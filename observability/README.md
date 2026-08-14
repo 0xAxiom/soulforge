@@ -596,7 +596,7 @@ Failure behavior: invalid limits throw synchronously; malformed stop/token field
 
 ## Model fallbacks
 
-Use `buildModelFallbackReport` when operators need to see how often a router leaves a primary model for a backup model, whether those fallbacks succeeded, what they cost, and which fallback reasons dominate. Group by `from_model`, `to_model`, `route` (`source->target`), `upstream`, `session_id`, `trace_id`, or `soul_version`:
+Use `buildModelFallbackReport` when operators need to see how often a router leaves a primary model for a backup model, whether those fallbacks succeeded, what they cost, and which fallback reasons dominate. Reports include aggregate and per-bucket `success_rate`, `failure_rate`, and `avg_cost_usd` so a backup route can be judged by recovery quality, not just volume. Group by `from_model`, `to_model`, `route` (`source->target`), `upstream`, `session_id`, `trace_id`, or `soul_version`:
 
 ```ts
 import { buildModelFallbackReport, formatModelFallbackReport } from "./src/index.js";
