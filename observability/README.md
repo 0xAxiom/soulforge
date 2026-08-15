@@ -7,6 +7,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Module | Path | Purpose |
 | --- | --- | --- |
 | JSONL sink | `src/jsonl.ts` | Writes and reads local event files. |
+| Sink processors | `src/sink-processor.ts` | Wraps a primary sink with pluggable event processors and batch exporters. |
 | Cost ledger | `src/cost.ts` | Records token, model, x402, or USDC costs. |
 | Cost attribution | `src/cost-attribution.ts` | Groups cost events by name, tool, soul version, session, or trace to find spend drivers. |
 | Latency | `src/latency.ts` | Records latency events and computes percentiles. |
@@ -63,7 +64,6 @@ SOULFORGE_OBS_DIR=.soulforge/obs
 ```
 
 ## Example
-
 ```ts
 import { CostLedger, JsonlObservabilitySink, LatencyRecorder } from "./src/index.js";
 
@@ -71,6 +71,30 @@ const sink = new JsonlObservabilitySink();
 new CostLedger(sink).record({ trace_id: "trace-1", name: "x402.payment", cost_usd: 0.01 });
 new LatencyRecorder(sink).record({ trace_id: "trace-1", name: "agent.turn", duration_ms: 42 });
 ```
+
+## Sink processors
+
+Use `ProcessedObservabilitySink` when JSONL should remain the primary local receipt but the same events also need to feed a webhook, vendor exporter, or in-process reducer. Processors implement `onEvent(event)` and `flush()`; the batching helper calls an exporter when a batch reaches `maxBatchSize` or when flushed.
+
+```ts
+import { BatchingSinkProcessor, JsonlObservabilitySink, ProcessedObservabilitySink } from "./src/index.js";
+
+const exporter = new BatchingSinkProcessor((events) => {
+  // send events to a secondary collector without changing the JSONL sink
+  console.log(events.length);
+});
+const sink = new ProcessedObservabilitySink(new JsonlObservabilitySink(), [exporter]);
+sink.emit({ trace_id: "trace-1", kind: "tool_call", name: "agent.tool", ok: true, at: new Date().toISOString() });
+sink.flush();
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/sink-processor.ts
+```
+
+Failure behavior: the primary sink records first. Processor failures throw by default after the local receipt is written; set `processorFailureMode: "continue"` to preserve optional secondary exporters and inspect `sink.errors()` later.
 
 ## Cost attribution
 

@@ -187,3 +187,12 @@ export type {
   ModelFallbackOptions,
   ModelFallbackReport
 } from "./model-fallbacks.js";
+export { BatchingSinkProcessor, ProcessedObservabilitySink } from "./sink-processor.js";
+export type {
+  BatchExporter,
+  BatchingSinkProcessorOptions,
+  ProcessorErrorRecord,
+  ProcessorFailureMode,
+  ProcessorSinkOptions,
+  SinkProcessor
+} from "./sink-processor.js";
