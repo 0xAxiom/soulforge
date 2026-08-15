@@ -77,6 +77,13 @@ export type {
   TraceTimelineOptions,
   TraceTimelineReport
 } from "./trace-timeline.js";
+export { buildTraceSequenceReport, formatTraceSequences } from "./trace-sequence.js";
+export type {
+  TraceSequenceDiagram,
+  TraceSequenceOptions,
+  TraceSequenceReport,
+  TraceSequenceStep
+} from "./trace-sequence.js";
 export { buildTurnCostReport, formatTurnCostReport } from "./turn-cost.js";
 export type { TurnCostBucket, TurnCostOptions, TurnCostReport } from "./turn-cost.js";
 export { auditTraceIntegrity, formatTraceIntegrity } from "./trace-integrity.js";

@@ -19,6 +19,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | CLI | `cli.ts` | Reads a JSONL file and prints a human-readable report. |
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
+| Trace sequence | `src/trace-sequence.ts` | Renders trace telemetry as Mermaid sequence diagrams for reports and handoffs. |
 | Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, and receipt linkage gaps. |
 | Retry storms | `src/retry-storm.ts` | Detects repeated failed tool/error attempts by name, tool, trace, or session before retry loops become budget fires. |
 | Heartbeats | `src/heartbeat.ts` | Audits expected telemetry streams for fresh, stale, missing, and malformed-event status. |
@@ -469,6 +470,25 @@ npx tsx observability/examples/trace-timeline.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed timestamps are sorted after valid timestamps and omitted from gap calculation so one bad clock does not hide the rest of the run.
+
+## Trace sequence diagrams
+
+Use `buildTraceSequenceReport` when a text timeline is too dense and an operator needs a copyable Mermaid sequence diagram for a trace handoff, incident note, or README receipt. Events are sorted deterministically, tools/upstreams become participants, failed events render with failure arrows, and limit omissions remain explicit.
+
+```ts
+import { buildTraceSequenceReport, formatTraceSequences } from "./src/index.js";
+
+const report = buildTraceSequenceReport(events, { traceId: "trace-a", title: "payment dry-run" });
+console.log(formatTraceSequences(report));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/trace-sequence.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed timestamps are counted and sorted after valid events instead of inventing an order.
 
 ## Trace integrity
 
