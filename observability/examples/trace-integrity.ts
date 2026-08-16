@@ -4,14 +4,17 @@ import type { ObservationEvent } from "../src/index.js";
 const events: ObservationEvent[] = [
   event({ name: "agent.turn", turn_id: "turn-1" }),
   event({ name: "wallet.profile", kind: "tool_call", tool: "wallet-profiler", turn_id: "turn-2", parent_turn_id: "turn-1" }),
-  event({ name: "receipt.write", kind: "receipt", turn_id: "turn-2", attributes: { receipt_id: "r1" } }),
+  event({ name: "receipt.write", kind: "receipt", turn_id: "turn-2", attributes: { receipt_id: "r1", trace_id: "trace-integrity-demo" } }),
+  event({ name: "receipt.replay", kind: "receipt", turn_id: "turn-2", attributes: { receipt_id: "r1", trace_id: "trace-integrity-demo" } }),
   event({ name: "broken.clock", at: "yesterday-ish", turn_id: "turn-3" })
 ];
 
 const report = auditTraceIntegrity(events, {
   requireSessionId: true,
   requireTurnId: true,
-  requireReceiptTraceLink: true
+  requireReceiptTraceLink: true,
+  requireReceiptIds: true,
+  requireUniqueReceiptIds: true
 });
 
 console.log(formatTraceIntegrity(report, "example trace batch"));

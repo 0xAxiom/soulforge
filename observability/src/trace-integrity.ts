@@ -6,7 +6,9 @@ export type TraceIntegrityIssueCode =
   | "missing_turn_id"
   | "malformed_timestamp"
   | "orphan_parent_turn"
-  | "missing_receipt_trace_link";
+  | "missing_receipt_trace_link"
+  | "missing_receipt_id"
+  | "duplicate_receipt_id";
 
 export type TraceIntegritySeverity = "error" | "warning";
 
@@ -14,6 +16,8 @@ export interface TraceIntegrityOptions {
   readonly requireSessionId?: boolean | undefined;
   readonly requireTurnId?: boolean | undefined;
   readonly requireReceiptTraceLink?: boolean | undefined;
+  readonly requireReceiptIds?: boolean | undefined;
+  readonly requireUniqueReceiptIds?: boolean | undefined;
   readonly limit?: number | undefined;
 }
 
@@ -45,6 +49,7 @@ export function auditTraceIntegrity(
 
   const traceIds = new Set<string>();
   const turnIdsByTrace = new Map<string, Set<string>>();
+  const firstReceiptIndexById = new Map<string, number>();
   const issues: TraceIntegrityIssue[] = [];
 
   events.forEach((event) => {
@@ -76,6 +81,21 @@ export function auditTraceIntegrity(
     }
     if (options.requireReceiptTraceLink === true && event.kind === "receipt" && missingAttribute(event, "trace_id")) {
       issues.push(issue("missing_receipt_trace_link", "error", event, index, "Receipt attributes do not echo trace_id; receipt replay cannot prove run linkage."));
+    }
+    if (event.kind === "receipt" && (options.requireReceiptIds === true || options.requireUniqueReceiptIds === true)) {
+      const receiptId = stringAttribute(event, "receipt_id");
+      if (receiptId === undefined) {
+        if (options.requireReceiptIds === true) {
+          issues.push(issue("missing_receipt_id", "error", event, index, "Receipt event has no receipt_id; replay cannot distinguish this side effect from another receipt."));
+        }
+      } else if (options.requireUniqueReceiptIds === true) {
+        const firstIndex = firstReceiptIndexById.get(receiptId);
+        if (firstIndex === undefined) {
+          firstReceiptIndexById.set(receiptId, index);
+        } else {
+          issues.push(issue("duplicate_receipt_id", "error", event, index, `receipt_id ${receiptId} first appeared at event#${String(firstIndex)}; duplicate receipts can replay a side effect twice.`));
+        }
+      }
     }
   });
 
@@ -147,8 +167,14 @@ function missing(value: string | undefined): boolean {
 }
 
 function missingAttribute(event: ObservationEvent, key: string): boolean {
+  return stringAttribute(event, key) === undefined;
+}
+
+function stringAttribute(event: ObservationEvent, key: string): string | undefined {
   const value = event.attributes?.[key];
-  return typeof value !== "string" || value.trim() === "";
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 function validateLimit(limit: number): void {

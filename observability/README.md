@@ -20,7 +20,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Trace sequence | `src/trace-sequence.ts` | Renders trace telemetry as Mermaid sequence diagrams for reports and handoffs. |
-| Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, and receipt linkage gaps. |
+| Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, receipt linkage gaps, and duplicate receipt IDs. |
 | Retry storms | `src/retry-storm.ts` | Detects repeated failed tool/error attempts by name, tool, trace, or session before retry loops become budget fires. |
 | Heartbeats | `src/heartbeat.ts` | Audits expected telemetry streams for fresh, stale, missing, and malformed-event status. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
@@ -492,7 +492,7 @@ Failure behavior: invalid limits throw synchronously; malformed timestamps are c
 
 ## Trace integrity
 
-Use `auditTraceIntegrity` before replaying or summarizing a JSONL batch when trace structure itself is suspect. It checks for missing trace IDs, optionally required session/turn IDs, malformed timestamps, orphan `parent_turn_id` references, and receipt events that do not echo trace linkage.
+Use `auditTraceIntegrity` before replaying or summarizing a JSONL batch when trace structure itself is suspect. It checks for missing trace IDs, optionally required session/turn IDs, malformed timestamps, orphan `parent_turn_id` references, receipt events that do not echo trace linkage, missing receipt IDs, and duplicate receipt IDs that could replay the same side effect twice.
 
 ```ts
 import { auditTraceIntegrity, formatTraceIntegrity } from "./src/index.js";
@@ -500,7 +500,9 @@ import { auditTraceIntegrity, formatTraceIntegrity } from "./src/index.js";
 const report = auditTraceIntegrity(events, {
   requireSessionId: true,
   requireTurnId: true,
-  requireReceiptTraceLink: true
+  requireReceiptTraceLink: true,
+  requireReceiptIds: true,
+  requireUniqueReceiptIds: true
 });
 console.log(formatTraceIntegrity(report, "today"));
 ```
@@ -511,7 +513,7 @@ Runnable demo:
 npx tsx observability/examples/trace-integrity.ts
 ```
 
-Failure behavior: invalid limits throw synchronously; structural defects are returned as typed `error` or `warning` issues so operators can fail replay on errors while still seeing non-blocking bucketing gaps.
+Failure behavior: invalid limits throw synchronously; structural defects are returned as typed `error` or `warning` issues so operators can fail replay on errors while still seeing non-blocking bucketing gaps. Receipt ID checks are opt-in so legacy telemetry can still be audited, but paid or irreversible flows should enable them before replay.
 
 ## Retry storm detection
 

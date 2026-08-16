@@ -65,6 +65,27 @@ describe("auditTraceIntegrity", () => {
     expect(report.issues[0]?.code).toBe("missing_receipt_trace_link");
   });
 
+  it("requires receipt ids when replay needs side-effect identity", () => {
+    const report = auditTraceIntegrity([
+      makeEvent({ kind: "receipt", name: "receipt.write", attributes: { trace_id: "trace-1" } })
+    ], { requireReceiptIds: true });
+
+    expect(report.ok).toBe(false);
+    expect(report.issues[0]?.code).toBe("missing_receipt_id");
+  });
+
+  it("detects duplicate receipt ids when replay requires uniqueness", () => {
+    const report = auditTraceIntegrity([
+      makeEvent({ kind: "receipt", name: "receipt.write", attributes: { trace_id: "trace-1", receipt_id: "receipt-1" } }),
+      makeEvent({ kind: "receipt", name: "receipt.write", attributes: { trace_id: "trace-1", receipt_id: "receipt-1" } })
+    ], { requireUniqueReceiptIds: true });
+
+    expect(report.ok).toBe(false);
+    expect(report.error_count).toBe(1);
+    expect(report.issues[0]?.code).toBe("duplicate_receipt_id");
+    expect(report.issues[0]?.detail).toContain("event#0");
+  });
+
   it("limits reported issues without hiding aggregate counts", () => {
     const report = auditTraceIntegrity([
       makeEvent({ trace_id: "", at: "bad" }),
