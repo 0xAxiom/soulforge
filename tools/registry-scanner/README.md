@@ -10,6 +10,7 @@ Agent self-discovery for ERC-8257 tools. Given a wallet address, scans the Base 
 - Optionally fetches tool manifests (name, description, endpoint, pricing, tags)
 - Returns a structured `ScanResult` + `formatForAgent()` for direct context injection
 - Builds task-focused `ToolBrief`s with deterministic tag/price/schema ranking before invocation
+- Emits a typed `ToolInvocationPlan` from a selected brief candidate so the caller sees endpoint, schemas, price, and x402 receipt requirements before business logic
 
 ## Usage
 
@@ -27,7 +28,12 @@ const result = await scanAccessibleTools("0xYourAgentAddress...", {
 const toolBlock = formatForAgent(result);
 
 // Or build a smaller task-focused brief before selecting a paid tool
-import { createToolBrief, formatToolBrief } from "./tools/registry-scanner/src/index.js";
+import {
+  createToolBrief,
+  createToolInvocationPlan,
+  formatToolBrief,
+  formatToolInvocationPlan,
+} from "./tools/registry-scanner/src/index.js";
 const brief = createToolBrief(result, {
   task: "profile a wallet's Base activity",
   preferredTags: ["wallet", "onchain"],
@@ -36,6 +42,9 @@ const brief = createToolBrief(result, {
   requireOutputSchema: true,
 });
 console.log(formatToolBrief(brief));
+
+const plan = createToolInvocationPlan(brief);
+console.log(formatToolInvocationPlan(plan));
 
 // Compact summary for observability
 import { summarizeScan } from "./tools/registry-scanner/src/index.js";
@@ -99,6 +108,14 @@ Set `requireInputSchema: true` and/or `requireOutputSchema: true` when another a
 ### `formatToolBrief(brief): string`
 
 Renders the task-focused `ToolBrief` as a compact prompt block for tool selection.
+
+### `createToolInvocationPlan(brief, options?): ToolInvocationPlan`
+
+Converts the selected brief candidate (top-ranked by default, or `toolId`) into a replayable pre-invocation contract: endpoint, `POST` method, input/output schemas, estimated x402 price, receipt requirement, readiness boolean, and warnings. It is side-effect free and never calls the endpoint.
+
+### `formatToolInvocationPlan(plan): string`
+
+Renders the invocation plan for the executor or router that will perform the actual paid call after auth/payment checks.
 
 ### `summarizeScan(result): object`
 

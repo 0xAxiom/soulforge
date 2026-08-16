@@ -4,7 +4,7 @@
  * Run: npx tsx tools/registry-scanner/examples/static-brief.ts
  */
 
-import { createToolBrief, formatToolBrief } from "../src/index.js";
+import { createToolBrief, createToolInvocationPlan, formatToolBrief, formatToolInvocationPlan } from "../src/index.js";
 import type { ScanResult } from "../src/index.js";
 
 const scan: ScanResult = {
@@ -55,3 +55,5 @@ const brief = createToolBrief(scan, {
 });
 
 console.log(formatToolBrief(brief));
+console.log("\n--- invocation plan ---\n");
+console.log(formatToolInvocationPlan(createToolInvocationPlan(brief)));

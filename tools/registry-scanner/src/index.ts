@@ -93,6 +93,32 @@ export interface ToolBrief {
   readonly generatedAt: string;
 }
 
+export interface ToolInvocationPlanOptions {
+  /** Select a specific candidate by onchain tool id. Defaults to the top-ranked brief candidate. */
+  readonly toolId?: number;
+  /** Require a manifest endpoint before an invocation plan can be emitted. Default: true */
+  readonly requireEndpoint?: boolean;
+  /** Require a manifest input schema before an invocation plan can be emitted. Default: true */
+  readonly requireInputSchema?: boolean;
+  /** Require a manifest output schema before an invocation plan can be emitted. Default: false */
+  readonly requireOutputSchema?: boolean;
+}
+
+export interface ToolInvocationPlan {
+  readonly toolId: number;
+  readonly name: string;
+  readonly endpoint: string | null;
+  readonly method: "POST";
+  readonly network: Network;
+  readonly agentAddress: string;
+  readonly inputSchema: Record<string, unknown> | null;
+  readonly outputSchema: Record<string, unknown> | null;
+  readonly estimatedPriceUsdc: number | null;
+  readonly requiresX402Receipt: boolean;
+  readonly warnings: readonly string[];
+  readonly ready: boolean;
+}
+
 export interface ScannedTool {
   /** Onchain tool ID (1-indexed, assigned by registry at registration). */
   readonly toolId: number;
@@ -474,6 +500,84 @@ export function formatToolBrief(brief: ToolBrief): string {
   return lines.join("\n").trimEnd();
 }
 
+/**
+ * Convert a ranked tool brief into the smallest executable invocation contract.
+ *
+ * This does not call the endpoint. It gives the next agent step enough typed
+ * information to decide whether it is safe to invoke: endpoint, schemas, price,
+ * x402 receipt expectation, and readiness warnings.
+ */
+export function createToolInvocationPlan(
+  brief: ToolBrief,
+  options: ToolInvocationPlanOptions = {},
+): ToolInvocationPlan {
+  const candidate = selectInvocationCandidate(brief, options.toolId);
+  if (candidate == null) {
+    const selected = options.toolId == null ? "top candidate" : `tool #${String(options.toolId)}`;
+    throw new Error(`Cannot create invocation plan: ${selected} is not in the brief`);
+  }
+
+  const { tool } = candidate;
+  const manifest = tool.manifest;
+  const endpoint = manifest?.endpoint ?? null;
+  const inputSchema = hasSchema(manifest?.inputs) ? manifest?.inputs ?? null : null;
+  const outputSchema = hasSchema(manifest?.outputs) ? manifest?.outputs ?? null : null;
+  const warnings = new Set<string>(candidate.warnings);
+  const estimatedPriceUsdc = getX402PriceUsdc(manifest);
+  const requiresX402Receipt = estimatedPriceUsdc != null && estimatedPriceUsdc > 0;
+
+  const requireEndpoint = options.requireEndpoint ?? true;
+  const requireInputSchema = options.requireInputSchema ?? true;
+  const requireOutputSchema = options.requireOutputSchema ?? false;
+
+  if (requireEndpoint && endpoint == null) warnings.add("endpoint_required_missing");
+  if (requireInputSchema && inputSchema == null) warnings.add("input_schema_required_missing");
+  if (requireOutputSchema && outputSchema == null) warnings.add("output_schema_required_missing");
+  if (requiresX402Receipt) warnings.add("x402_receipt_required_before_business_logic");
+
+  return {
+    toolId: tool.toolId,
+    name: manifest?.name ?? `tool-${String(tool.toolId)}`,
+    endpoint,
+    method: "POST",
+    network: brief.network,
+    agentAddress: brief.agentAddress,
+    inputSchema,
+    outputSchema,
+    estimatedPriceUsdc,
+    requiresX402Receipt,
+    warnings: Array.from(warnings),
+    ready:
+      (!requireEndpoint || endpoint != null) &&
+      (!requireInputSchema || inputSchema != null) &&
+      (!requireOutputSchema || outputSchema != null),
+  };
+}
+
+export function formatToolInvocationPlan(plan: ToolInvocationPlan): string {
+  const lines = [
+    `ERC-8257 invocation plan for #${String(plan.toolId)} ${plan.name}`,
+    `ready: ${String(plan.ready)}`,
+    `method: ${plan.method}`,
+    `endpoint: ${plan.endpoint ?? "(missing)"}`,
+    `network: ${plan.network}`,
+    `agent: ${truncateAddress(plan.agentAddress)}`,
+    `price_usdc: ${plan.estimatedPriceUsdc == null ? "unknown" : String(plan.estimatedPriceUsdc)}`,
+    `requires_x402_receipt: ${String(plan.requiresX402Receipt)}`,
+    `input_schema: ${plan.inputSchema == null ? "missing" : "present"}`,
+    `output_schema: ${plan.outputSchema == null ? "missing" : "present"}`,
+  ];
+
+  if (plan.warnings.length > 0) {
+    lines.push("warnings:");
+    for (const warning of plan.warnings) {
+      lines.push(`  • ${warning}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
 // ─── Summary helper ───────────────────────────────────────────────────────────
 
 /**
@@ -501,6 +605,14 @@ export function summarizeScan(result: ScanResult): {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function selectInvocationCandidate(
+  brief: ToolBrief,
+  toolId: number | undefined,
+): ToolBriefCandidate | undefined {
+  if (toolId == null) return brief.candidates[0];
+  return brief.candidates.find((candidate) => candidate.tool.toolId === toolId);
+}
 
 function truncateAddress(addr: string): string {
   if (addr.length <= 12) return addr;

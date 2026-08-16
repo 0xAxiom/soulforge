@@ -5,7 +5,14 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createToolBrief, formatForAgent, formatToolBrief, summarizeScan } from "./index.js";
+import {
+  createToolBrief,
+  createToolInvocationPlan,
+  formatForAgent,
+  formatToolBrief,
+  formatToolInvocationPlan,
+  summarizeScan,
+} from "./index.js";
 import type { ScanResult, ScannedTool } from "./index.js";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -306,5 +313,77 @@ describe("createToolBrief", () => {
       "input_schema_missing",
       "output_schema_missing",
     ]);
+  });
+});
+
+// ─── createToolInvocationPlan / formatToolInvocationPlan ──────────────────────
+
+describe("createToolInvocationPlan", () => {
+  it("turns the top ranked brief candidate into a typed invocation contract", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }), {
+      task: "read wallet history",
+      preferredTags: ["wallet"],
+      requireInputSchema: true,
+    });
+
+    const plan = createToolInvocationPlan(brief);
+
+    expect(plan.ready).toBe(true);
+    expect(plan.toolId).toBe(1);
+    expect(plan.endpoint).toBe("https://agentic.clawbots.org/api/wallet-profiler");
+    expect(plan.inputSchema).toEqual({ type: "object", properties: { wallet: { type: "string" } } });
+    expect(plan.outputSchema).toEqual({ type: "object", properties: { digest: { type: "string" } } });
+    expect(plan.requiresX402Receipt).toBe(true);
+    expect(plan.warnings).toContain("x402_receipt_required_before_business_logic");
+  });
+
+  it("can select a non-top candidate by tool id", () => {
+    const brief = createToolBrief(
+      makeResult({
+        accessible: [makeTool(), makeTool({ toolId: 2, manifest: { name: "free", description: "Free helper." } })],
+      }),
+      { limit: 2 },
+    );
+
+    const plan = createToolInvocationPlan(brief, { toolId: 2, requireEndpoint: false, requireInputSchema: false });
+
+    expect(plan.toolId).toBe(2);
+    expect(plan.ready).toBe(true);
+    expect(plan.endpoint).toBeNull();
+    expect(plan.estimatedPriceUsdc).toBeNull();
+  });
+
+  it("fails closed when required endpoint or schema fields are missing", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool({ manifest: null })] }));
+
+    const plan = createToolInvocationPlan(brief, { requireOutputSchema: true });
+
+    expect(plan.ready).toBe(false);
+    expect(plan.warnings).toEqual([
+      "manifest_missing",
+      "endpoint_missing",
+      "price_unknown",
+      "endpoint_required_missing",
+      "input_schema_required_missing",
+      "output_schema_required_missing",
+    ]);
+  });
+
+  it("formats the invocation plan for handoff to the caller that will execute it", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }));
+    const text = formatToolInvocationPlan(createToolInvocationPlan(brief));
+
+    expect(text).toContain("ERC-8257 invocation plan for #1 wallet-profiler");
+    expect(text).toContain("ready: true");
+    expect(text).toContain("method: POST");
+    expect(text).toContain("requires_x402_receipt: true");
+  });
+
+  it("throws when the selected candidate is not present in the brief", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }));
+
+    expect(() => createToolInvocationPlan(brief, { toolId: 99 })).toThrow(
+      "Cannot create invocation plan: tool #99 is not in the brief",
+    );
   });
 });
