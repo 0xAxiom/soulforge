@@ -11,6 +11,7 @@ Agent self-discovery for ERC-8257 tools. Given a wallet address, scans the Base 
 - Returns a structured `ScanResult` + `formatForAgent()` for direct context injection
 - Builds task-focused `ToolBrief`s with deterministic tag/price/schema ranking before invocation
 - Emits a typed `ToolInvocationPlan` from a selected brief candidate so the caller sees endpoint, schemas, price, and x402 receipt requirements before business logic
+- Preflights proposed invocation input against the plan's simple manifest schema (`type`, `required`, `properties`) before an executor spends or calls the endpoint
 
 ## Usage
 
@@ -32,7 +33,9 @@ import {
   createToolBrief,
   createToolInvocationPlan,
   formatToolBrief,
+  formatToolInvocationInputReport,
   formatToolInvocationPlan,
+  validateToolInvocationInput,
 } from "./tools/registry-scanner/src/index.js";
 const brief = createToolBrief(result, {
   task: "profile a wallet's Base activity",
@@ -45,6 +48,9 @@ console.log(formatToolBrief(brief));
 
 const plan = createToolInvocationPlan(brief);
 console.log(formatToolInvocationPlan(plan));
+
+const preflight = validateToolInvocationInput(plan, { wallet: "0xWallet..." });
+console.log(formatToolInvocationInputReport(preflight));
 
 // Compact summary for observability
 import { summarizeScan } from "./tools/registry-scanner/src/index.js";
@@ -116,6 +122,14 @@ Converts the selected brief candidate (top-ranked by default, or `toolId`) into 
 ### `formatToolInvocationPlan(plan): string`
 
 Renders the invocation plan for the executor or router that will perform the actual paid call after auth/payment checks.
+
+### `validateToolInvocationInput(plan, input): ToolInvocationInputReport`
+
+Preflights proposed executor input against the selected plan's manifest-declared input schema without calling the endpoint. The checker intentionally supports the lightweight JSON Schema subset commonly found in ERC-8257 manifests: `type`, object `required`, and object `properties`. It returns named issues such as `plan_not_ready`, `input_schema_missing`, `required_field_missing`, and `field_type_mismatch`; endpoint code must still run full validation before business logic.
+
+### `formatToolInvocationInputReport(report): string`
+
+Renders the input preflight as a compact handoff receipt for the executor step.
 
 ### `summarizeScan(result): object`
 

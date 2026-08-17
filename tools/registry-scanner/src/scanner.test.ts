@@ -10,8 +10,10 @@ import {
   createToolInvocationPlan,
   formatForAgent,
   formatToolBrief,
+  formatToolInvocationInputReport,
   formatToolInvocationPlan,
   summarizeScan,
+  validateToolInvocationInput,
 } from "./index.js";
 import type { ScanResult, ScannedTool } from "./index.js";
 
@@ -385,5 +387,81 @@ describe("createToolInvocationPlan", () => {
     expect(() => createToolInvocationPlan(brief, { toolId: 99 })).toThrow(
       "Cannot create invocation plan: tool #99 is not in the brief",
     );
+  });
+});
+
+// ─── validateToolInvocationInput / formatToolInvocationInputReport ─────────────
+
+describe("validateToolInvocationInput", () => {
+  it("passes input that satisfies the selected tool plan schema", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }));
+    const plan = createToolInvocationPlan(brief);
+
+    const report = validateToolInvocationInput(plan, {
+      wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+    });
+
+    expect(report.ok).toBe(true);
+    expect(report.issueCount).toBe(0);
+  });
+
+  it("fails closed for missing required fields and simple type mismatches", () => {
+    const brief = createToolBrief(
+      makeResult({
+        accessible: [
+          makeTool({
+            manifest: {
+              name: "wallet-profiler",
+              description: "Read onchain history for any wallet address.",
+              endpoint: "https://agentic.clawbots.org/api/wallet-profiler",
+              pricing: { x402: { usdc: "0.10", payTo: "0xabc", network: "base" } },
+              tags: ["wallet"],
+              inputs: {
+                type: "object",
+                required: ["wallet", "chain_id"],
+                properties: {
+                  wallet: { type: "string" },
+                  chain_id: { type: "integer" },
+                },
+              },
+            },
+          }),
+        ],
+      }),
+    );
+    const plan = createToolInvocationPlan(brief);
+
+    const report = validateToolInvocationInput(plan, { wallet: 123 });
+
+    expect(report.ok).toBe(false);
+    expect(report.issues.map((issue) => issue.code)).toEqual([
+      "required_field_missing",
+      "field_type_mismatch",
+    ]);
+    expect(report.issues[0]?.path).toBe("$.chain_id");
+    expect(report.issues[1]?.path).toBe("$.wallet");
+  });
+
+  it("reports not-ready plans and missing input schemas before endpoint execution", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool({ manifest: null })] }));
+    const plan = createToolInvocationPlan(brief);
+
+    const report = validateToolInvocationInput(plan, { wallet: "0xabc" });
+
+    expect(report.ok).toBe(false);
+    expect(report.issues.map((issue) => issue.code)).toEqual([
+      "plan_not_ready",
+      "input_schema_missing",
+    ]);
+  });
+
+  it("formats input preflight reports for executor handoff", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }));
+    const plan = createToolInvocationPlan(brief);
+    const text = formatToolInvocationInputReport(validateToolInvocationInput(plan, { wallet: 123 }));
+
+    expect(text).toContain("ERC-8257 invocation input preflight for #1 wallet-profiler");
+    expect(text).toContain("ok: false");
+    expect(text).toContain("field_type_mismatch at $.wallet");
   });
 });

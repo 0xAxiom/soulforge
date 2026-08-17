@@ -119,6 +119,26 @@ export interface ToolInvocationPlan {
   readonly ready: boolean;
 }
 
+export interface ToolInvocationInputIssue {
+  readonly code:
+    | "plan_not_ready"
+    | "input_schema_missing"
+    | "input_not_object"
+    | "required_field_missing"
+    | "field_type_mismatch"
+    | "unsupported_schema_type";
+  readonly path: string;
+  readonly message: string;
+}
+
+export interface ToolInvocationInputReport {
+  readonly ok: boolean;
+  readonly toolId: number;
+  readonly toolName: string;
+  readonly issueCount: number;
+  readonly issues: readonly ToolInvocationInputIssue[];
+}
+
 export interface ScannedTool {
   /** Onchain tool ID (1-indexed, assigned by registry at registration). */
   readonly toolId: number;
@@ -578,6 +598,55 @@ export function formatToolInvocationPlan(plan: ToolInvocationPlan): string {
   return lines.join("\n");
 }
 
+/**
+ * Preflight caller input against a selected invocation plan's JSON-schema-lite contract.
+ *
+ * This intentionally supports the simple schema subset used by ERC-8257 tool
+ * manifests (`type`, `required`, and object `properties`) without executing the
+ * endpoint or importing a full validator. The endpoint remains responsible for
+ * full Zod/JSON Schema validation before business logic.
+ */
+export function validateToolInvocationInput(
+  plan: ToolInvocationPlan,
+  input: unknown,
+): ToolInvocationInputReport {
+  const issues: ToolInvocationInputIssue[] = [];
+
+  if (!plan.ready) {
+    issues.push({
+      code: "plan_not_ready",
+      path: "$",
+      message: "Invocation plan is not ready; fix endpoint/schema requirements before validating input",
+    });
+  }
+
+  if (plan.inputSchema == null) {
+    issues.push({
+      code: "input_schema_missing",
+      path: "$",
+      message: "Invocation plan has no input schema to validate against",
+    });
+    return inputReport(plan, issues);
+  }
+
+  validateValueAgainstSchema(plan.inputSchema, input, "$", issues);
+  return inputReport(plan, issues);
+}
+
+export function formatToolInvocationInputReport(report: ToolInvocationInputReport): string {
+  const lines = [
+    `ERC-8257 invocation input preflight for #${String(report.toolId)} ${report.toolName}`,
+    `ok: ${String(report.ok)}`,
+    `issues: ${String(report.issueCount)}`,
+  ];
+
+  for (const issue of report.issues) {
+    lines.push(`  • ${issue.code} at ${issue.path}: ${issue.message}`);
+  }
+
+  return lines.join("\n");
+}
+
 // ─── Summary helper ───────────────────────────────────────────────────────────
 
 /**
@@ -635,6 +704,100 @@ function normalizeList(values: readonly string[]): string[] {
 
 function hasSchema(schema: Record<string, unknown> | null | undefined): boolean {
   return schema != null && Object.keys(schema).length > 0;
+}
+
+function inputReport(
+  plan: ToolInvocationPlan,
+  issues: readonly ToolInvocationInputIssue[],
+): ToolInvocationInputReport {
+  return {
+    ok: issues.length === 0,
+    toolId: plan.toolId,
+    toolName: plan.name,
+    issueCount: issues.length,
+    issues,
+  };
+}
+
+function validateValueAgainstSchema(
+  schema: Record<string, unknown>,
+  value: unknown,
+  path: string,
+  issues: ToolInvocationInputIssue[],
+): void {
+  const schemaType = schema.type;
+  if (typeof schemaType !== "string") return;
+
+  if (!matchesJsonSchemaType(value, schemaType)) {
+    issues.push({
+      code: "field_type_mismatch",
+      path,
+      message: `Expected ${schemaType} but received ${jsonValueType(value)}`,
+    });
+    return;
+  }
+
+  if (schemaType !== "object") {
+    if (!["string", "number", "integer", "boolean", "array", "null"].includes(schemaType)) {
+      issues.push({ code: "unsupported_schema_type", path, message: `Unsupported schema type ${schemaType}` });
+    }
+    return;
+  }
+
+  if (!isPlainRecord(value)) {
+    issues.push({ code: "input_not_object", path, message: "Expected an object input" });
+    return;
+  }
+
+  const required = Array.isArray(schema.required)
+    ? schema.required.filter((field): field is string => typeof field === "string")
+    : [];
+  for (const field of required) {
+    if (!(field in value)) {
+      issues.push({
+        code: "required_field_missing",
+        path: `${path}.${field}`,
+        message: `Missing required field ${field}`,
+      });
+    }
+  }
+
+  const properties = isPlainRecord(schema.properties) ? schema.properties : {};
+  for (const [field, propertySchema] of Object.entries(properties)) {
+    if (!(field in value) || !isPlainRecord(propertySchema)) continue;
+    validateValueAgainstSchema(propertySchema, value[field], `${path}.${field}`, issues);
+  }
+}
+
+function matchesJsonSchemaType(value: unknown, schemaType: string): boolean {
+  switch (schemaType) {
+    case "object":
+      return isPlainRecord(value);
+    case "string":
+      return typeof value === "string";
+    case "number":
+      return typeof value === "number" && Number.isFinite(value);
+    case "integer":
+      return Number.isInteger(value);
+    case "boolean":
+      return typeof value === "boolean";
+    case "array":
+      return Array.isArray(value);
+    case "null":
+      return value === null;
+    default:
+      return true;
+  }
+}
+
+function jsonValueType(value: unknown): string {
+  if (Array.isArray(value)) return "array";
+  if (value === null) return "null";
+  return typeof value;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function unique(values: readonly string[]): string[] {
