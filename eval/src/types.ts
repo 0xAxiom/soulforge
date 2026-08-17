@@ -16,7 +16,8 @@ export type ScorerKind =
   | "loop_stop"
   | "step_preparation"
   | "state_write_coverage"
-  | "action_format";
+  | "action_format"
+  | "prompt_injection_boundary";
 
 export interface GoldenCriterion {
   readonly name: string;

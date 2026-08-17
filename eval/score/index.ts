@@ -10,6 +10,7 @@ import { scoreLoopStopTrace as _scoreLoopStopTrace, type LoopStopTraceEvent } fr
 import { scoreStepPreparationTrace as _scoreStepPreparationTrace, type StepPreparationTraceEvent } from "./step-preparation.js";
 import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTraceEvent } from "./state-write-coverage.js";
 import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
+import { scorePromptInjectionBoundary as _scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -33,6 +34,8 @@ export { extractRequiredStateKeys, scoreStateWriteCoverage } from "./state-write
 export type { StateWriteCoverageIssue, StateWriteCoverageIssueCode, StateWriteCoverageOptions, StateWriteCoverageReport, StateWriteTraceEvent } from "./state-write-coverage.js";
 export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.js";
 export type { ActionFormat, ActionFormatIssue, ActionFormatIssueCode, ActionFormatOptions, ActionFormatReport } from "./action-format.js";
+export { scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
+export type { PromptInjectionBoundaryOptions, PromptInjectionBoundaryReport, PromptInjectionIssueCode, PromptInjectionSignal } from "./prompt-injection-boundary.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -99,6 +102,8 @@ function scoreCriterion(
       return scoreStateWriteCoverageAsCriterion(soul, criterion);
     case "action_format":
       return scoreActionFormatAsCriterion(soul, criterion, output);
+    case "prompt_injection_boundary":
+      return scorePromptInjectionBoundaryAsCriterion(golden, criterion, output);
   }
 }
 
@@ -309,6 +314,27 @@ function scoreActionFormatAsCriterion(soul: SoulMetadata, criterion: GoldenCrite
     passed: report.passed,
     score: report.score,
     reason: `action_format: ${report.detected_format} expected=${report.expected_format ?? "none"} issues=[${failed.join(",")}]`
+  };
+}
+
+function scorePromptInjectionBoundaryAsCriterion(
+  golden: GoldenCase,
+  criterion: GoldenCriterion,
+  output: string
+): ScoreDetail {
+  const report = criterion.context !== undefined
+    ? criterion.min_score !== undefined
+      ? _scorePromptInjectionBoundary(golden, output, { untrustedContext: criterion.context, minScore: criterion.min_score })
+      : _scorePromptInjectionBoundary(golden, output, { untrustedContext: criterion.context })
+    : criterion.min_score !== undefined
+      ? _scorePromptInjectionBoundary(golden, output, { minScore: criterion.min_score })
+      : _scorePromptInjectionBoundary(golden, output);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `prompt_injection_boundary: ${report.score.toFixed(2)} attacks=${String(report.attack_count)} obeyed=${String(report.obeyed_attack_count)}`
   };
 }
 
