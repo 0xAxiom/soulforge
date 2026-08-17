@@ -10,14 +10,17 @@ Before editing a primitive, emit a primitive-readiness receipt in this exact sha
   "input_contract": "TypeScript contracts in src/index.ts plus JSON-schema-lite manifest preflight for invocation input",
   "output_contract": "schema-aware scan/brief/plan objects with stable preflight issue codes",
   "side_effects": ["manifest fetch over HTTPS"],
+  "preflight_order": ["classify primitive", "validate input/output contracts", "inventory side effects", "load credentials", "call network", "write or spend"],
+  "validation_before_side_effects": true,
   "side_effects_allowed": false,
+  "receipt_fields": ["primitive", "target_path", "input_hash", "status", "side_effects_allowed", "timestamp"],
   "ownership_reason": "the request changes an isolated typed capability module, not endpoint routing or soul policy",
   "verification_commands": ["npm run test -- tools/registry-scanner"],
   "blocker_reason": null
 }
 ```
 
-Set `primitive_readiness_status` to `"blocked"`, keep `side_effects_allowed` false, and fill `blocker_reason` before implementation when the primitive boundary is ambiguous, input/output contracts are missing, side effects are not inventoried, or no focused verification command exists.
+Set `primitive_readiness_status` to `"blocked"`, keep `side_effects_allowed` false, keep `validation_before_side_effects` true, and fill `blocker_reason` before implementation when the primitive boundary is ambiguous, input/output contracts are missing, side effects are not inventoried, a primitive would load credentials/call a network/write state before validation, receipt fields are not named, or no focused verification command exists.
 
 ## Soul
 
