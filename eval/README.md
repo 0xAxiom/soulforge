@@ -12,6 +12,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
 | Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, loop-stop, and state-write coverage scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
+| Concurrent runner | `src/runner.ts` | Async golden execution with bounded concurrency and stable trace/result ordering for provider-backed evals. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
 
 ## Environment
@@ -52,6 +53,28 @@ npm run eval -- diff --a souls/examples/starter-soul.md --b souls/examples/start
 ```
 
 The diff runs the same goldens for both soul paths and prints a side-by-side score table with regressions highlighted. Comparing the same file is useful as a smoke test; versioned souls can be compared by path.
+
+## Concurrent Runner
+
+Use `runEvalConcurrent()` when a provider-backed eval supplies async model/agent outputs and the goldens can be evaluated independently. It preserves deterministic `results[]` and JSONL trace order even when individual cases resolve out of order.
+
+```bash
+npx tsx eval/examples/concurrent-runner.ts
+```
+
+Programmatic use:
+
+```typescript
+import { runEvalConcurrent } from "./src/runner.js";
+
+const summary = await runEvalConcurrent({
+  soulPath: "souls/examples/starter-soul.md",
+  concurrency: 4,
+  outputResolver: async ({ golden }) => callAgent(golden.input)
+});
+```
+
+Failure behavior: `concurrency` must be a positive integer; missing output resolvers fall back to deterministic `expected_behavior.replay_output`.
 
 ## Trajectory Export
 

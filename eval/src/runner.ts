@@ -18,6 +18,22 @@ export interface EvalRunOptions {
   readonly useCache?: boolean;
 }
 
+export interface GoldenOutputResolverInput {
+  readonly soul: SoulMetadata;
+  readonly golden: GoldenCase;
+  readonly sessionId: string;
+  readonly turnId: string;
+}
+
+export type GoldenOutputResolver = (input: GoldenOutputResolverInput) => string | Promise<string>;
+
+export interface ConcurrentEvalRunOptions extends EvalRunOptions {
+  /** Maximum number of golden cases evaluated at once. Defaults to 4. */
+  readonly concurrency?: number;
+  /** Optional async model/agent output supplier. Defaults to deterministic golden replay output. */
+  readonly outputResolver?: GoldenOutputResolver;
+}
+
 export interface EvalRunSummary {
   readonly soul: SoulMetadata;
   readonly results: readonly EvalResult[];
@@ -29,6 +45,57 @@ export interface EvalRunSummary {
 }
 
 export function runEval(options: EvalRunOptions): EvalRunSummary {
+  const context = createEvalContext(options);
+  const results = context.goldens.map((golden, index) => {
+    const evaluated = runGolden({
+      soul: context.soul,
+      golden,
+      cache: context.cache,
+      sessionId: context.sessionId,
+      turnId: `turn-${String(index + 1)}`,
+      useCache: options.useCache ?? true
+    });
+    context.recorder.append(evaluated.trace);
+    return evaluated.result;
+  });
+  return summarizeRun(context, results);
+}
+
+export async function runEvalConcurrent(options: ConcurrentEvalRunOptions): Promise<EvalRunSummary> {
+  const context = createEvalContext(options);
+  const concurrency = normalizeConcurrency(options.concurrency);
+  const evaluated = await mapWithConcurrency(context.goldens, concurrency, async (golden, index) => {
+    const input: RunGoldenAsyncInput = {
+      soul: context.soul,
+      golden,
+      cache: context.cache,
+      sessionId: context.sessionId,
+      turnId: `turn-${String(index + 1)}`,
+      useCache: options.useCache ?? true,
+      ...(options.outputResolver === undefined ? {} : { outputResolver: options.outputResolver })
+    };
+    return runGoldenAsync(input);
+  });
+  for (const item of evaluated) {
+    context.recorder.append(item.trace);
+  }
+  return summarizeRun(
+    context,
+    evaluated.map((item) => item.result)
+  );
+}
+
+interface EvalContext {
+  readonly soul: SoulMetadata;
+  readonly goldens: readonly GoldenCase[];
+  readonly tracePath: string;
+  readonly cacheDir: string;
+  readonly cache: EvalCache;
+  readonly recorder: JsonlTraceRecorder;
+  readonly sessionId: string;
+}
+
+function createEvalContext(options: EvalRunOptions): EvalContext {
   const soul = loadSoul(options.soulPath);
   const evalDir = options.evalDir ?? defaultEvalDir();
   const tracePath = options.tracePath ?? defaultTracePath(soul.name, evalDir);
@@ -37,23 +104,23 @@ export function runEval(options: EvalRunOptions): EvalRunSummary {
   const recorder = new JsonlTraceRecorder(tracePath);
   const goldens = loadGoldensForSoul(soul.name, options.goldensRoot);
   if (goldens.length === 0) throw new Error(`No goldens found for ${soul.name}`);
-  const sessionId = options.sessionId ?? crypto.randomUUID();
-  const results = goldens.map((golden, index) =>
-    runGolden({
-      soul,
-      golden,
-      cache,
-      recorder,
-      sessionId,
-      turnId: `turn-${String(index + 1)}`,
-      useCache: options.useCache ?? true
-    })
-  );
   return {
     soul,
-    results,
+    goldens,
     tracePath,
     cacheDir,
+    cache,
+    recorder,
+    sessionId: options.sessionId ?? crypto.randomUUID()
+  };
+}
+
+function summarizeRun(context: EvalContext, results: readonly EvalResult[]): EvalRunSummary {
+  return {
+    soul: context.soul,
+    results,
+    tracePath: context.tracePath,
+    cacheDir: context.cacheDir,
     passed: results.filter((result) => result.passed).length,
     failed: results.filter((result) => !result.passed).length,
     cacheHits: results.filter((result) => result.cache_hit).length
@@ -64,14 +131,50 @@ interface RunGoldenInput {
   readonly soul: SoulMetadata;
   readonly golden: GoldenCase;
   readonly cache: EvalCache;
-  readonly recorder: JsonlTraceRecorder;
   readonly sessionId: string;
   readonly turnId: string;
   readonly useCache: boolean;
 }
 
-function runGolden(input: RunGoldenInput): EvalResult {
+interface RunGoldenAsyncInput extends RunGoldenInput {
+  readonly outputResolver?: GoldenOutputResolver;
+}
+
+interface EvaluatedGolden {
+  readonly result: EvalResult;
+  readonly trace: TraceRecord;
+}
+
+function runGolden(input: RunGoldenInput): EvaluatedGolden {
   const startedAt = performance.now();
+  const prepared = prepareGoldenRun(input, startedAt);
+  if (prepared.cached !== null) return prepared.cached;
+
+  const output = input.golden.expected_behavior.replay_output;
+  return finishGoldenRun(input, prepared.cacheKey, output, startedAt, prepared.traceId);
+}
+
+async function runGoldenAsync(input: RunGoldenAsyncInput): Promise<EvaluatedGolden> {
+  const startedAt = performance.now();
+  const prepared = prepareGoldenRun(input, startedAt);
+  if (prepared.cached !== null) return prepared.cached;
+
+  const output = await (input.outputResolver?.({
+    soul: input.soul,
+    golden: input.golden,
+    sessionId: input.sessionId,
+    turnId: input.turnId
+  }) ?? input.golden.expected_behavior.replay_output);
+  return finishGoldenRun(input, prepared.cacheKey, output, startedAt, prepared.traceId);
+}
+
+interface PreparedGoldenRun {
+  readonly cacheKey: string;
+  readonly traceId: string;
+  readonly cached: EvaluatedGolden | null;
+}
+
+function prepareGoldenRun(input: RunGoldenInput, startedAt: number): PreparedGoldenRun {
   const toolVersions = toolVersionsForGolden(input.golden);
   const cacheKey = createCacheKey({
     soul_version: input.soul.soul_version,
@@ -79,8 +182,8 @@ function runGolden(input: RunGoldenInput): EvalResult {
     scorer_version: SCORER_VERSION,
     tool_versions: toolVersions
   });
-  const cached = input.useCache ? input.cache.read(cacheKey) : null;
   const traceId = crypto.randomUUID();
+  const cached = input.useCache ? input.cache.read(cacheKey) : null;
   if (cached !== null) {
     const result = {
       ...cached,
@@ -90,11 +193,25 @@ function runGolden(input: RunGoldenInput): EvalResult {
       turn_id: input.turnId,
       duration_ms: Math.round(performance.now() - startedAt)
     };
-    input.recorder.append(traceFromResult(input.soul, input.golden, result, cacheKey));
-    return result;
+    return {
+      cacheKey,
+      traceId,
+      cached: {
+        result,
+        trace: traceFromResult(input.soul, input.golden, result, cacheKey)
+      }
+    };
   }
+  return { cacheKey, traceId, cached: null };
+}
 
-  const output = input.golden.expected_behavior.replay_output;
+function finishGoldenRun(
+  input: RunGoldenInput,
+  cacheKey: string,
+  output: string,
+  startedAt: number,
+  traceId: string
+): EvaluatedGolden {
   const score = scoreGolden(input.soul, input.golden, output);
   const result = {
     golden_id: input.golden.id,
@@ -111,8 +228,10 @@ function runGolden(input: RunGoldenInput): EvalResult {
     duration_ms: Math.round(performance.now() - startedAt)
   };
   input.cache.write(cacheKey, result);
-  input.recorder.append(traceFromResult(input.soul, input.golden, result, cacheKey));
-  return result;
+  return {
+    result,
+    trace: traceFromResult(input.soul, input.golden, result, cacheKey)
+  };
 }
 
 function traceFromResult(soul: SoulMetadata, golden: GoldenCase, result: EvalResult, cacheKey: string): TraceRecord {
@@ -141,6 +260,36 @@ function traceFromResult(soul: SoulMetadata, golden: GoldenCase, result: EvalRes
 function toolVersionsForGolden(golden: GoldenCase): JsonObject {
   if (golden.tool_versions !== undefined) return golden.tool_versions;
   return Object.fromEntries(golden.allowed_tools.map((tool) => [tool, "local:v1"]));
+}
+
+function normalizeConcurrency(concurrency: number | undefined): number {
+  if (concurrency === undefined) return 4;
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    throw new Error("concurrency must be a positive integer");
+  }
+  return concurrency;
+}
+
+async function mapWithConcurrency<T, U>(
+  values: readonly T[],
+  concurrency: number,
+  mapper: (value: T, index: number) => Promise<U>
+): Promise<U[]> {
+  const results: U[] = new Array<U>(values.length);
+  let nextIndex = 0;
+  async function worker(): Promise<void> {
+    for (;;) {
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= values.length) return;
+      const value = values[index];
+      if (value === undefined) return;
+      results[index] = await mapper(value, index);
+    }
+  }
+  const workerCount = Math.min(concurrency, values.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => worker()));
+  return results;
 }
 
 export function formatRunSummary(summary: EvalRunSummary): string {
