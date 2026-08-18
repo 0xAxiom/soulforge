@@ -194,6 +194,14 @@ export type {
   ModelFallbackOptions,
   ModelFallbackReport
 } from "./model-fallbacks.js";
+export { auditModelPolicy, formatModelPolicyReport } from "./model-policy.js";
+export type {
+  ModelPolicyBucket,
+  ModelPolicyDimension,
+  ModelPolicyModelCount,
+  ModelPolicyOptions,
+  ModelPolicyReport
+} from "./model-policy.js";
 export { BatchingSinkProcessor, ProcessedObservabilitySink } from "./sink-processor.js";
 export type {
   BatchExporter,

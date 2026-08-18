@@ -39,6 +39,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Model I/O ratio | `src/model-io-ratio.ts` | Compares prompt/input tokens against completion/reasoning output so operators can find prompt-heavy or paid input-only calls. |
 | Model stop reasons | `src/model-stop-reasons.ts` | Summarizes provider finish/stop reasons and flags truncation, content-filter, tool-call, unknown, and malformed stop telemetry. |
 | Model fallbacks | `src/model-fallbacks.ts` | Summarizes model fallback routing by source, target, source→target route, provider, session, trace, or soul so operators can see backup-model pressure and failures. |
+| Model policy | `src/model-policy.ts` | Audits model-call telemetry against explicit allowed/denied model and required-upstream policies before shadow routers or expensive models drift unnoticed. |
 
 ## Event contract
 
@@ -660,6 +661,30 @@ npx tsx observability/examples/model-fallbacks.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed fallback fields are counted without dropping the event, negative costs are treated as zero, and ordinary model calls without fallback attributes are ignored.
+
+## Model policy audit
+
+Use `auditModelPolicy` when a router, gateway, or cron should stay inside an explicit model/upstream contract. The audit treats model telemetry as replay evidence: it flags denied models, calls outside an allowlist, missing model names, unapproved upstream providers, malformed fields, and preserves cost by bucket.
+
+```ts
+import { auditModelPolicy, formatModelPolicyReport } from "./src/index.js";
+
+const report = auditModelPolicy(events, {
+  dimension: "session_id",
+  allowedModels: ["gpt-5-mini"],
+  deniedModels: ["legacy-model"],
+  requiredUpstreams: ["gateway-primary"]
+});
+console.log(formatModelPolicyReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/model-policy.ts
+```
+
+Failure behavior: invalid limits and duplicate normalized policy values throw synchronously; malformed model/provider fields count as violations without inventing model names, ordinary non-model telemetry is ignored, and missing model/upstream values land in stable `unknown-*` buckets.
 
 ## Report CLI
 
