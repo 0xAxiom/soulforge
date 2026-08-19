@@ -1,5 +1,5 @@
 import { validateSockets } from "../../../../tools/socket-validator/src/index.js";
-import type { SocketIssue, TypedStepDefinition } from "../../../../tools/socket-validator/src/index.js";
+import type { SocketIssue, StepPropertySchema, TypedStepDefinition } from "../../../../tools/socket-validator/src/index.js";
 
 // ── socket_validate ───────────────────────────────────────────────────────────
 
@@ -8,10 +8,10 @@ export interface StepInputDescriptor {
   output_event_type: string;
   input_schema?: {
     required?: string[];
-    properties?: Record<string, { type?: string; description?: string }>;
+    properties?: Record<string, StepPropertySchema>;
   };
   output_schema?: {
-    properties?: Record<string, { type?: string; description?: string }>;
+    properties?: Record<string, StepPropertySchema>;
   };
 }
 
@@ -32,6 +32,8 @@ export interface SocketValidateOutput {
     message: string;
     step_name: string;
     key?: string;
+    expected_type?: string;
+    actual_type?: string;
   }>;
 }
 
@@ -65,6 +67,8 @@ export function socketValidate(input: SocketValidateInput): SocketValidateOutput
       step_name: issue.step_name,
     };
     if (issue.key !== undefined) mapped.key = issue.key;
+    if (issue.expected_type !== undefined) mapped.expected_type = issue.expected_type;
+    if (issue.actual_type !== undefined) mapped.actual_type = issue.actual_type;
     return mapped;
   });
 

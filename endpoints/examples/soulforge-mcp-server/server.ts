@@ -264,7 +264,7 @@ server.tool(
 
 server.tool(
   "socket_validate",
-  "Build-time socket compatibility check across an ordered list of typed workflow steps. Catches missing required inputs before execution — implements the Haystack socket-validation pattern. Run after workflow_validate for full structural + type coverage.",
+  "Build-time socket compatibility check across an ordered list of typed workflow steps. Catches missing required inputs and simple JSON Schema type mismatches before execution — implements the Haystack socket-validation pattern. Run after workflow_validate for full structural + type coverage.",
   {
     steps: z.array(
       z.object({
@@ -275,12 +275,14 @@ server.tool(
           properties: z.record(z.string(), z.object({
             type: z.string().optional(),
             description: z.string().optional(),
+            items: z.object({ type: z.string().optional() }).optional(),
           })).optional().describe("All keys this step may read (required + optional)"),
         }).optional().describe("Keys this step reads from the accumulated handoff"),
         output_schema: z.object({
           properties: z.record(z.string(), z.object({
             type: z.string().optional(),
             description: z.string().optional(),
+            items: z.object({ type: z.string().optional() }).optional(),
           })).optional().describe("Keys this step writes to the handoff for downstream steps"),
         }).optional().describe("Keys this step adds to the accumulated handoff"),
       })

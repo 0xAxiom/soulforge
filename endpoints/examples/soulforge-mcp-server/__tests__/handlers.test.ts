@@ -8,6 +8,7 @@ import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
 import { obsReport } from "../handlers/observability.js";
 import { evalScorerDoc, evalScorerIndex } from "../handlers/eval-scorer-index.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
+import { socketValidate } from "../handlers/socket-validate.js";
 
 // ── MCP roots handlers ────────────────────────────────────────────────────────
 
@@ -136,6 +137,35 @@ describe("eval scorer discovery handlers", () => {
     expect(doc.readme_section).toContain("# eval/score/planning-trace");
     expect(doc.description).toContain("scratchpad");
     expect(() => evalScorerDoc("../planning-trace")).toThrow(/kebab-case/);
+  });
+});
+
+// ── socket validation handler ─────────────────────────────────────────────────
+
+describe("socket_validate handler", () => {
+  it("surfaces simple schema type mismatches through MCP-safe issue fields", () => {
+    const result = socketValidate({
+      steps: [
+        {
+          name: "collect",
+          output_event_type: "collect.done",
+          output_schema: { properties: { items: { type: "array", items: { type: "string" } } } }
+        },
+        {
+          name: "consume",
+          output_event_type: "consume.done",
+          input_schema: {
+            properties: { items: { type: "string" } },
+            required: ["items"]
+          }
+        }
+      ]
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.issues[0]?.code).toBe("REQUIRED_INPUT_TYPE_MISMATCH");
+    expect(result.issues[0]?.expected_type).toBe("string");
+    expect(result.issues[0]?.actual_type).toBe("array<string>");
   });
 });
 

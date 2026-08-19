@@ -6,7 +6,7 @@ import {
 } from "./src/index.js";
 import type { TypedStepDefinition } from "./src/index.js";
 
-const noop = async (data: Record<string, unknown>) => data;
+const noop = (data: Record<string, unknown>): Promise<Record<string, unknown>> => Promise.resolve(data);
 
 // ---------------------------------------------------------------------------
 // validateSockets
@@ -241,13 +241,91 @@ describe("validateSockets — final_provided_keys", () => {
   });
 });
 
+describe("validateSockets — type compatibility", () => {
+  it("errors when a required input type conflicts with the upstream output type", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "collect-items",
+        output_event_type: "items.done",
+        run: noop,
+        output_schema: { properties: { items: { type: "array", items: { type: "string" } } } }
+      },
+      {
+        name: "score-item",
+        output_event_type: "score.done",
+        run: noop,
+        input_schema: {
+          properties: { items: { type: "string" } },
+          required: ["items"]
+        }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(false);
+    expect(r.errors[0]?.code).toBe("REQUIRED_INPUT_TYPE_MISMATCH");
+    expect(r.errors[0]?.expected_type).toBe("string");
+    expect(r.errors[0]?.actual_type).toBe("array<string>");
+  });
+
+  it("warns when an optional input type conflicts with the upstream output type", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "fetch-metrics",
+        output_event_type: "metrics.done",
+        run: noop,
+        output_schema: { properties: { confidence: { type: "number" } } }
+      },
+      {
+        name: "format-report",
+        output_event_type: "report.done",
+        run: noop,
+        input_schema: { properties: { confidence: { type: "string" } } }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(true);
+    expect(r.warnings[0]?.code).toBe("OPTIONAL_INPUT_TYPE_MISMATCH");
+    expect(r.warnings[0]?.expected_type).toBe("string");
+    expect(r.warnings[0]?.actual_type).toBe("number");
+  });
+
+  it("passes through compatible array item types and exposes final schemas", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "extract-keywords",
+        output_event_type: "keywords.done",
+        run: noop,
+        output_schema: { properties: { keywords: { type: "array", items: { type: "string" } } } }
+      },
+      {
+        name: "summarize",
+        output_event_type: "summary.done",
+        run: noop,
+        input_schema: {
+          properties: { keywords: { type: "array", items: { type: "string" } } },
+          required: ["keywords"]
+        }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(true);
+    expect(r.errors).toHaveLength(0);
+    expect(r.final_provided_schemas.get("keywords")?.items?.type).toBe("string");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // assertSocketsValid
 // ---------------------------------------------------------------------------
 
 describe("assertSocketsValid", () => {
   it("does not throw when valid", () => {
-    expect(() => assertSocketsValid([])).not.toThrow();
+    expect(() => {
+      assertSocketsValid([]);
+    }).not.toThrow();
   });
 
   it("throws SocketValidationError when invalid", () => {
@@ -259,7 +337,9 @@ describe("assertSocketsValid", () => {
         input_schema: { required: ["missing_key"] }
       }
     ];
-    expect(() => assertSocketsValid(steps)).toThrow(SocketValidationError);
+    expect(() => {
+      assertSocketsValid(steps);
+    }).toThrow(SocketValidationError);
   });
 
   it("SocketValidationError exposes the result", () => {
@@ -291,6 +371,8 @@ describe("assertSocketsValid", () => {
         input_schema: { properties: { optional_hint: {} } } // warning, not error
       }
     ];
-    expect(() => assertSocketsValid(steps)).not.toThrow();
+    expect(() => {
+      assertSocketsValid(steps);
+    }).not.toThrow();
   });
 });

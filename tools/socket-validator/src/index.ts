@@ -13,8 +13,10 @@
  * checks, for each step, that every key listed as required in its input_schema
  * was declared as an output by some earlier step (or by the caller-supplied
  * initial_keys set). Missing required inputs surface as errors; optional inputs
- * that are absent surface as warnings. Shadow writes (a step declaring an output
- * key that already exists in the handoff) surface as warnings.
+ * that are absent surface as warnings. When both producer and consumer declare
+ * simple JSON Schema types, incompatible sockets surface at assembly time too.
+ * Shadow writes (a step declaring an output key that already exists in the
+ * handoff) surface as warnings.
  *
  * This extends, but does not replace, WorkflowValidator (structural checks like
  * unique step names, safe pipelineId, etc.). Run both: WorkflowValidator first,
@@ -82,6 +84,8 @@ export interface TypedStepDefinition extends WorkflowStepDefinition {
 export type SocketIssueCode =
   | "MISSING_INPUT_KEY"
   | "OPTIONAL_INPUT_KEY_MISSING"
+  | "REQUIRED_INPUT_TYPE_MISMATCH"
+  | "OPTIONAL_INPUT_TYPE_MISMATCH"
   | "OUTPUT_SHADOWS_EXISTING_KEY";
 
 export interface SocketIssue {
@@ -91,6 +95,10 @@ export interface SocketIssue {
   readonly step_name: string;
   /** The key that triggered the issue, when applicable. */
   readonly key?: string;
+  /** Type expected by the consuming step, when a type mismatch is detected. */
+  readonly expected_type?: string;
+  /** Type produced by the upstream step, when a type mismatch is detected. */
+  readonly actual_type?: string;
 }
 
 export interface SocketValidationResult {
@@ -100,6 +108,8 @@ export interface SocketValidationResult {
   readonly warnings: readonly SocketIssue[];
   /** Keys available at the end of the pipeline (for chaining validations). */
   readonly final_provided_keys: ReadonlySet<string>;
+  /** Declared output schemas available at the end of the pipeline. */
+  readonly final_provided_schemas: ReadonlyMap<string, StepPropertySchema>;
 }
 
 // ---------------------------------------------------------------------------
@@ -125,6 +135,7 @@ export function validateSockets(
 ): SocketValidationResult {
   const issues: SocketIssue[] = [];
   const provided = new Set<string>(initial_keys);
+  const providedSchemas = new Map<string, StepPropertySchema>();
 
   for (const step of steps) {
     const name = step.name;
@@ -142,6 +153,23 @@ export function validateSockets(
           step_name: name,
           key
         });
+      } else {
+        const expected = step.input_schema?.properties?.[key];
+        const actual = providedSchemas.get(key);
+        const mismatch = typeMismatch(expected, actual);
+        if (mismatch) {
+          issues.push({
+            kind: "error",
+            code: "REQUIRED_INPUT_TYPE_MISMATCH",
+            message:
+              `Step "${name}" requires input key "${key}" as ${mismatch.expected} ` +
+              `but the upstream output declares ${mismatch.actual}.`,
+            step_name: name,
+            key,
+            expected_type: mismatch.expected,
+            actual_type: mismatch.actual
+          });
+        }
       }
     }
 
@@ -160,6 +188,23 @@ export function validateSockets(
             step_name: name,
             key
           });
+        } else {
+          const expected = step.input_schema.properties[key];
+          const actual = providedSchemas.get(key);
+          const mismatch = typeMismatch(expected, actual);
+          if (mismatch) {
+            issues.push({
+              kind: "warning",
+              code: "OPTIONAL_INPUT_TYPE_MISMATCH",
+              message:
+                `Step "${name}" references optional input key "${key}" as ${mismatch.expected} ` +
+                `but the upstream output declares ${mismatch.actual}.`,
+              step_name: name,
+              key,
+              expected_type: mismatch.expected,
+              actual_type: mismatch.actual
+            });
+          }
         }
       }
     }
@@ -179,6 +224,7 @@ export function validateSockets(
           });
         }
         provided.add(key);
+        providedSchemas.set(key, step.output_schema.properties[key] ?? {});
       }
     }
   }
@@ -190,8 +236,31 @@ export function validateSockets(
     issues,
     errors,
     warnings,
-    final_provided_keys: new Set(provided)
+    final_provided_keys: new Set(provided),
+    final_provided_schemas: new Map(providedSchemas)
   };
+}
+
+function typeMismatch(
+  expected: StepPropertySchema | undefined,
+  actual: StepPropertySchema | undefined
+): { expected: string; actual: string } | null {
+  if (!expected || !actual) return null;
+  if (!expected.type || !actual.type) return null;
+  if (expected.type !== actual.type) {
+    return { expected: describeType(expected), actual: describeType(actual) };
+  }
+  if (expected.type === "array" && expected.items?.type && actual.items?.type && expected.items.type !== actual.items.type) {
+    return { expected: describeType(expected), actual: describeType(actual) };
+  }
+  return null;
+}
+
+function describeType(schema: StepPropertySchema): string {
+  if (schema.type === "array" && schema.items?.type) {
+    return `array<${schema.items.type}>`;
+  }
+  return schema.type ?? "unknown";
 }
 
 // ---------------------------------------------------------------------------

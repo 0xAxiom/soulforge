@@ -21,7 +21,7 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `hallucination_check` | Detect hallucination signals in agent output — deterministic, no model required |
 | Tool | `tool_call_accuracy_check` | Validate tool invocations against an authorized list |
 | Tool | `network_filter` | Partition a tool pool into available/pruned sets for a given network; normalizes Base and Robinhood Chain Testnet aliases (`rh-testnet`, `eip155:46630`) |
-| Tool | `socket_validate` | Build-time socket compatibility check across typed workflow steps |
+| Tool | `socket_validate` | Build-time socket compatibility check across typed workflow steps, including missing keys and simple type mismatches |
 | Resource | `soulforge://roots` | JSON index of configured MCP filesystem roots with file URIs and normalized paths |
 | Resource | `soulforge://souls` | JSON index of available souls with names, versions, capabilities, refusals, and resource URIs |
 | Resource | `soulforge://souls/{name}` | Raw soul markdown by filename |

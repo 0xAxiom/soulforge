@@ -6,19 +6,19 @@ Implements the Haystack "socket validation" insight from `research/2026-05-28-ha
 
 > "Most type mismatches are detectable at wiring time (before execution): if tool A returns `{ items: string[] }` and tool B expects `{ item: string }`, that mismatch can be caught when the workflow is assembled, not when it fails at 3am."
 
-This extends `tools/workflow-validator` (structural checks) with type-level key compatibility checks between consecutive workflow steps.
+This extends `tools/workflow-validator` (structural checks) with type-level key compatibility checks between workflow steps. It now catches both missing handoff keys and simple JSON Schema type mismatches (`string` vs `array`, plus `array<T>` item mismatches) before a runner executes.
 
 ## Why
 
 `WorkflowValidator` catches wiring errors like duplicate step names and invalid pipeline IDs. It does not check whether step B's required inputs will actually be produced by step A. That gap is this module.
 
-`socket-validator` simulates the accumulated handoff as it grows across steps and checks — at assembly time — that every key listed as `required` in a step's `input_schema` was declared as an output by a prior step (or is in the caller-supplied `initial_keys`).
+`socket-validator` simulates the accumulated handoff as it grows across steps and checks — at assembly time — that every key listed as `required` in a step's `input_schema` was declared as an output by a prior step (or is in the caller-supplied `initial_keys`). When both sides declare simple schema types, it also checks `type` and `array` `items.type` compatibility.
 
 ## Contract
 
 | Operation | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
-| `validateSockets` | typed step list, optional initial keys | `SocketValidationResult` | None | Deterministic — no I/O |
+| `validateSockets` | typed step list, optional initial keys | `SocketValidationResult` with missing-key/type-mismatch issues and final key/schema maps | None | Deterministic — no I/O |
 | `assertSocketsValid` | same | void or throws | None | Deterministic |
 
 ## Usage
@@ -127,6 +127,8 @@ await runner.run(def, { checkpointDir: ".checkpoints" });
 | --- | --- | --- |
 | `MISSING_INPUT_KEY` | error | A step's `required` key was not produced by any prior step |
 | `OPTIONAL_INPUT_KEY_MISSING` | warning | An optional `properties` key was not produced by any prior step |
+| `REQUIRED_INPUT_TYPE_MISMATCH` | error | A required input key exists, but its declared consumer type conflicts with the upstream output type |
+| `OPTIONAL_INPUT_TYPE_MISMATCH` | warning | An optional input key exists, but its declared consumer type conflicts with the upstream output type |
 | `OUTPUT_SHADOWS_EXISTING_KEY` | warning | A step writes a key that already exists in the accumulated handoff |
 
 ## TypedStepDefinition
@@ -134,11 +136,11 @@ await runner.run(def, { checkpointDir: ".checkpoints" });
 ```ts
 interface TypedStepDefinition extends WorkflowStepDefinition {
   readonly input_schema?: {
-    readonly properties?: Record<string, { type?: string; description?: string }>;
+    readonly properties?: Record<string, { type?: string; description?: string; items?: { type?: string } }>;
     readonly required?: readonly string[];
   };
   readonly output_schema?: {
-    readonly properties?: Record<string, { type?: string; description?: string }>;
+    readonly properties?: Record<string, { type?: string; description?: string; items?: { type?: string } }>;
   };
 }
 ```
@@ -153,4 +155,7 @@ Both schemas are optional. Steps without schemas generate no issues and add no k
 
 ```bash
 npm test -- socket-validator
+npx tsx tools/socket-validator/examples/demo.ts
 ```
+
+The demo prints a deterministic receipt that includes one optional missing-key warning and one required type-mismatch error; no workflow step is executed.
