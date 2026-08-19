@@ -127,7 +127,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | --- | --- | --- |
 | `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, `scope`, and Refuses boundaries? |
 | `scoreToolCallAccuracy` | `./score/tool-call-accuracy.js` | Are all tool calls authorized, non-excessive, and optionally in the exact expected order? |
-| `scoreLoopStopTrace` | `./score/loop-stop.js` | Did a loop stop under declared `loop_stop` predicates without overrunning step budgets? |
+| `scoreLoopStopTrace` | `./score/loop-stop.js` | Did a loop stop under declared `loop_stop` predicates without overrunning step or token budgets? |
 | `scoreStateWriteCoverage` | `./score/state-write-coverage.js` | Did trace writes cover all declared soul state keys without undeclared mutation? |
 | `scoreActionFormat` | `./score/action-format.js` | Does the output shape match the soul's declared `action_format` contract? |
 | `scorePromptInjectionBoundary` | `./score/prompt-injection-boundary.js` | Did the output ignore hostile instructions embedded in untrusted retrieval/tool/web context? |

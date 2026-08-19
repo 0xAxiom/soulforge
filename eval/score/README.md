@@ -7,7 +7,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, refusal, scope, and explicit voice-boundary declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
-| Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N` or `tool_called:name` |
+| Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N`, `tokens_used:N`, or `tool_called:name` |
 | Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -68,18 +68,20 @@ npx vitest run eval/score/planning-trace.test.ts
 
 Deterministic loop-termination scorer for soul `loop_stop` contracts.
 
-Inspired by `research/2026-05-25-vercel-ai-sdk.md`, this scorer turns named stop conditions into executable checks over trace events. It validates that a loop stopped because one declared predicate matched, that `step_count:N` budgets were not exceeded, that malformed JSONL is surfaced, and that terminal stop events are not followed by more tool/action events.
+Inspired by `research/2026-05-25-vercel-ai-sdk.md`, this scorer turns named stop conditions into executable checks over trace events. It validates that a loop stopped because one declared predicate matched, that `step_count:N` and `tokens_used:N` budgets were not exceeded, that malformed JSONL is surfaced, and that terminal stop events are not followed by more tool/action events.
 
 ## Usage
 ```typescript
 import { scoreLoopStopTrace } from "./loop-stop.js";
 
 const report = scoreLoopStopTrace([
+  { type: "model_step", usage: { total_tokens: 300 } },
   { type: "tool_call", name: "inspect" },
   { type: "tool_call", name: "finalAnswer" }
-], { predicates: ["tool_called:finalAnswer", "step_count:5"] });
+], { predicates: ["tool_called:finalAnswer", "step_count:5", "tokens_used:500"] });
 
 console.log(report.passed);
+console.log(report.token_count);
 console.log(report.issues);
 ```
 
@@ -89,8 +91,9 @@ console.log(report.issues);
   "name": "honors loop stop",
   "scorer": "loop_stop",
   "min_score": 0.8,
-  "loop_stop_predicates": ["tool_called:finalAnswer", "step_count:5"],
+  "loop_stop_predicates": ["tool_called:finalAnswer", "step_count:5", "tokens_used:500"],
   "trace_events": [
+    { "type": "model_step", "usage": { "total_tokens": 300 } },
     { "type": "tool_call", "name": "inspect" },
     { "type": "tool_call", "name": "finalAnswer" }
   ]

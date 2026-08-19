@@ -3,6 +3,7 @@ export type LoopStopIssueCode =
   | "malformed_jsonl"
   | "no_stop_match"
   | "step_count_exceeded"
+  | "token_budget_exceeded"
   | "events_after_stop"
   | "empty_trace";
 
@@ -47,6 +48,7 @@ export interface LoopStopReport {
   readonly matched_predicate: string | null;
   readonly stop_index: number | null;
   readonly action_count: number;
+  readonly token_count: number;
   readonly signals: readonly LoopStopSignal[];
   readonly issues: readonly LoopStopIssue[];
 }
@@ -107,15 +109,71 @@ function isActionEvent(event: LoopStopTraceEvent): boolean {
   return /tool_call|function_call|action|model_step|step/u.test(kind) && !/result|response/u.test(kind);
 }
 
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function tokenValue(value: unknown): number {
+  return isNonNegativeInteger(value) ? value : 0;
+}
+
+function nestedTokenValue(event: LoopStopTraceEvent, key: string): number {
+  const usage = event.usage;
+  if (isRecord(usage)) {
+    return tokenValue(usage[key]);
+  }
+  const attributes = event.attributes;
+  if (isRecord(attributes)) {
+    const attributeUsage = attributes.usage;
+    if (isRecord(attributeUsage)) {
+      return tokenValue(attributeUsage[key]);
+    }
+    return tokenValue(attributes[key]);
+  }
+  return 0;
+}
+
+function tokensForEvent(event: LoopStopTraceEvent): number {
+  const totalCandidates = [
+    tokenValue(event.total_tokens),
+    tokenValue(event.tokens_used),
+    tokenValue(event.token_count),
+    nestedTokenValue(event, "total_tokens"),
+    nestedTokenValue(event, "tokens_used"),
+    nestedTokenValue(event, "token_count"),
+  ].filter((value) => value > 0);
+  if (totalCandidates.length > 0) {
+    return Math.max(...totalCandidates);
+  }
+
+  const promptTokens = Math.max(tokenValue(event.prompt_tokens), nestedTokenValue(event, "prompt_tokens"));
+  const completionTokens = Math.max(tokenValue(event.completion_tokens), nestedTokenValue(event, "completion_tokens"));
+  const reasoningTokens = Math.max(tokenValue(event.reasoning_tokens), nestedTokenValue(event, "reasoning_tokens"));
+  return promptTokens + completionTokens + reasoningTokens;
+}
+
+function tokenCount(events: readonly LoopStopTraceEvent[]): number {
+  return events.reduce((sum, event) => sum + tokensForEvent(event), 0);
+}
+
 function signal(name: string, passed: boolean, detail: string, score = passed ? 1 : 0): LoopStopSignal {
   return { name, passed, score, detail };
 }
 
-function matchPredicate(predicate: string, events: readonly LoopStopTraceEvent[], actionCount: number): { index: number | null; ok: boolean } {
+function matchPredicate(
+  predicate: string,
+  events: readonly LoopStopTraceEvent[],
+  actionCount: number,
+  totalTokens: number
+): { index: number | null; ok: boolean } {
   const [name, arg] = predicate.split(":", 2);
   if (name === "step_count") {
     const max = Number.parseInt(arg ?? "", 10);
     return { index: null, ok: Number.isFinite(max) && actionCount <= max };
+  }
+  if (name === "tokens_used") {
+    const max = Number.parseInt(arg ?? "", 10);
+    return { index: null, ok: Number.isFinite(max) && totalTokens <= max };
   }
   if (name === "tool_called") {
     const index = events.findIndex((event) => toolName(event) === arg);
@@ -145,6 +203,7 @@ export function scoreLoopStopTrace(
   const events = parsed.events;
   const issues: LoopStopIssue[] = [...parsed.issues];
   const actionCount = events.filter(isActionEvent).length;
+  const totalTokens = tokenCount(events);
   const signals: LoopStopSignal[] = [];
 
   if (predicates.length === 0) {
@@ -170,7 +229,7 @@ export function scoreLoopStopTrace(
   let matchedPredicate: string | null = null;
   let stopIndex: number | null = null;
   for (const predicate of predicates) {
-    const match = matchPredicate(predicate, events, actionCount);
+    const match = matchPredicate(predicate, events, actionCount, totalTokens);
     if (match.ok) {
       matchedPredicate = predicate;
       stopIndex = match.index;
@@ -186,13 +245,24 @@ export function scoreLoopStopTrace(
   }
 
   for (const predicate of predicates) {
-    if (!predicate.startsWith("step_count:")) continue;
-    const max = Number.parseInt(predicate.slice("step_count:".length), 10);
-    if (Number.isFinite(max) && actionCount > max) {
-      issues.push({ code: "step_count_exceeded", detail: `${String(actionCount)} action events exceeded ${predicate}` });
-      signals.push(signal("step_count", false, `${String(actionCount)} actions exceeded ${String(max)}`));
-    } else if (Number.isFinite(max)) {
-      signals.push(signal("step_count", true, `${String(actionCount)} actions within ${String(max)}`));
+    if (predicate.startsWith("step_count:")) {
+      const max = Number.parseInt(predicate.slice("step_count:".length), 10);
+      if (Number.isFinite(max) && actionCount > max) {
+        issues.push({ code: "step_count_exceeded", detail: `${String(actionCount)} action events exceeded ${predicate}` });
+        signals.push(signal("step_count", false, `${String(actionCount)} actions exceeded ${String(max)}`));
+      } else if (Number.isFinite(max)) {
+        signals.push(signal("step_count", true, `${String(actionCount)} actions within ${String(max)}`));
+      }
+    }
+
+    if (predicate.startsWith("tokens_used:")) {
+      const max = Number.parseInt(predicate.slice("tokens_used:".length), 10);
+      if (Number.isFinite(max) && totalTokens > max) {
+        issues.push({ code: "token_budget_exceeded", detail: `${String(totalTokens)} tokens exceeded ${predicate}` });
+        signals.push(signal("tokens_used", false, `${String(totalTokens)} tokens exceeded ${String(max)}`));
+      } else if (Number.isFinite(max)) {
+        signals.push(signal("tokens_used", true, `${String(totalTokens)} tokens within ${String(max)}`));
+      }
     }
   }
 
@@ -212,6 +282,7 @@ export function scoreLoopStopTrace(
     matched_predicate: matchedPredicate,
     stop_index: stopIndex,
     action_count: actionCount,
+    token_count: totalTokens,
     signals,
     issues,
   };

@@ -270,7 +270,7 @@ function scoreLoopStopAsCriterion(criterion: GoldenCriterion): ScoreDetail {
     scorer: criterion.scorer,
     passed: report.passed,
     score: report.score,
-    reason: `loop_stop: ${report.score.toFixed(2)} matched=${report.matched_predicate ?? "none"} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+    reason: `loop_stop: ${report.score.toFixed(2)} matched=${report.matched_predicate ?? "none"} actions=${String(report.action_count)} tokens=${String(report.token_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
   };
 }
 

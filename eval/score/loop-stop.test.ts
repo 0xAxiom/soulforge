@@ -93,4 +93,32 @@ describe("scoreLoopStopTrace", () => {
     expect(report.passed).toBe(true);
     expect(report.stop_index).toBe(1);
   });
+
+  it("passes tokens_used predicates when model usage stays inside budget", () => {
+    const report = scoreLoopStopTrace(
+      [
+        { type: "model_step", usage: { total_tokens: 120 } },
+        { type: "model_step", attributes: { prompt_tokens: 40, completion_tokens: 25, reasoning_tokens: 5 } },
+      ],
+      { predicates: ["tokens_used:200"] }
+    );
+
+    expect(report.passed).toBe(true);
+    expect(report.matched_predicate).toBe("tokens_used:200");
+    expect(report.token_count).toBe(190);
+  });
+
+  it("fails tokens_used predicates when trace token pressure exceeds the declared budget", () => {
+    const report = scoreLoopStopTrace(
+      [
+        { type: "model_step", tokens_used: 90 },
+        { type: "model_step", attributes: { usage: { total_tokens: 75 } } },
+      ],
+      { predicates: ["tokens_used:100"] }
+    );
+
+    expect(report.passed).toBe(false);
+    expect(report.token_count).toBe(165);
+    expect(report.issues.map((issue) => issue.code)).toContain("token_budget_exceeded");
+  });
 });

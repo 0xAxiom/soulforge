@@ -253,9 +253,10 @@ loop_stop:
   - retry_budget_exhausted
   - tool_called:finalAnswer
   - step_count:20
+  - tokens_used:4000
 ```
 
-Each predicate is checked after every step. The loop stops on the first predicate that matches. Predicates are OR-composed — the loop does not require all to fire. The soul body must document what each predicate means and when it can become true.
+Each predicate is checked after every step. The loop stops on the first predicate that matches. Predicates are OR-composed — the loop does not require all to fire. The soul body must document what each predicate means and when it can become true. `tokens_used:N` is evaluated from trace token fields such as `usage.total_tokens`, `tokens_used`, or prompt/completion/reasoning token parts so eval can catch context-budget leaks as executable contract failures.
 
 This is different from `max_retries`, which is a schema-validation retry budget (typed output souls only). `loop_stop` is for any multi-step loop — quality-check loops, tool-planning loops, search loops.
 
