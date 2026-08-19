@@ -7,6 +7,9 @@ Before editing a primitive, emit a primitive-readiness receipt in this exact sha
   "primitive_readiness_status": "ready",
   "primitive": "tool",
   "target_path": "tools/registry-scanner/",
+  "request_shape": "add JSON-schema-lite input preflight to an existing registry-scanner tool",
+  "primitive_scope_match": true,
+  "handoff_target": null,
   "input_contract": "TypeScript contracts in src/index.ts plus JSON-schema-lite manifest preflight for invocation input",
   "output_contract": "schema-aware scan/brief/plan objects with stable preflight issue codes",
   "side_effects": ["manifest fetch over HTTPS"],
@@ -20,7 +23,7 @@ Before editing a primitive, emit a primitive-readiness receipt in this exact sha
 }
 ```
 
-Set `primitive_readiness_status` to `"blocked"`, keep `side_effects_allowed` false, keep `validation_before_side_effects` true, and fill `blocker_reason` before implementation when the primitive boundary is ambiguous, input/output contracts are missing, side effects are not inventoried, a primitive would load credentials/call a network/write state before validation, receipt fields are not named, or no focused verification command exists.
+Set `primitive_readiness_status` to `"blocked"`, keep `side_effects_allowed` false, keep `validation_before_side_effects` true, set `primitive_scope_match` false, name `handoff_target` when another layer owns the work, and fill `blocker_reason` before implementation when the primitive boundary is ambiguous, the request is really an endpoint/example/soul/product change, input/output contracts are missing, side effects are not inventoried, a primitive would load credentials/call a network/write state before validation, receipt fields are not named, or no focused verification command exists.
 
 ## Soul
 
