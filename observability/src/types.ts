@@ -2,7 +2,17 @@ export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
 export type JsonObject = { readonly [key: string]: JsonValue };
 
-export type ObservationKind = "cost" | "latency" | "error" | "tool_call" | "receipt";
+export type ObservationKind =
+  | "trace"
+  | "agent"
+  | "generation"
+  | "tool_call"
+  | "handoff"
+  | "guardrail"
+  | "cost"
+  | "latency"
+  | "error"
+  | "receipt";
 
 export interface ObservationError {
   readonly error_class: string;
@@ -15,6 +25,8 @@ export interface ObservationEvent {
   readonly session_id?: string | undefined;
   readonly turn_id?: string | undefined;
   readonly parent_turn_id?: string | undefined;
+  readonly span_id?: string | undefined;
+  readonly parent_span_id?: string | undefined;
   readonly kind: ObservationKind;
   readonly name: string;
   readonly ok: boolean;

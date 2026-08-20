@@ -62,7 +62,7 @@ Set `primitive_readiness_status` to `"blocked"`, keep `side_effects_allowed` fal
 
 ## Observability
 
-- Input: cost, latency, error, tool, or receipt events.
-- Output: JSONL events.
+- Input: cost, latency, error, tool, receipt, and optional span hierarchy events.
+- Output: JSONL events and deterministic reports/audits.
 - Side effects: local append-only files.
-- Failure: surface sink write errors.
+- Failure: surface sink write errors; span audits fail closed on orphan/cyclic parentage.

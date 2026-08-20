@@ -21,6 +21,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Trace sequence | `src/trace-sequence.ts` | Renders trace telemetry as Mermaid sequence diagrams for reports and handoffs. |
 | Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, receipt linkage gaps, and duplicate receipt IDs. |
+| Span hierarchy | `src/span-hierarchy.ts` | Audits trace → agent → generation/tool/handoff/guardrail span parentage so OpenAI-style tracing exports remain replayable. |
 | Retry storms | `src/retry-storm.ts` | Detects repeated failed tool/error attempts by name, tool, trace, or session before retry loops become budget fires. |
 | Heartbeats | `src/heartbeat.ts` | Audits expected telemetry streams for fresh, stale, missing, and malformed-event status. |
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
@@ -46,12 +47,32 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 Every event includes:
 
 - `trace_id`
+- optional `span_id` / `parent_span_id` for trace hierarchy (`trace`, `agent`, `generation`, `tool_call`, `handoff`, `guardrail`)
 - `kind`
 - `name`
 - `ok`
 - `at`
 
-Use `session_id`, `turn_id`, `parent_turn_id`, `soul_version`, `tool`, and `upstream` whenever available.
+Use `session_id`, `turn_id`, `parent_turn_id`, `span_id`, `parent_span_id`, `soul_version`, `tool`, and `upstream` whenever available.
+
+## Span hierarchy
+
+Use `auditSpanHierarchy` when JSONL events include OpenAI-style span nesting and operators need to prove trace → agent → generation/tool/handoff/guardrail parentage before replay or export:
+
+```ts
+import { auditSpanHierarchy, formatSpanHierarchy } from "./src/index.js";
+
+const report = auditSpanHierarchy(events, { requireRootTraceSpan: true });
+console.log(formatSpanHierarchy(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/span-hierarchy.ts
+```
+
+Failure behavior: span events (`trace`, `agent`, `generation`, `tool_call`, `handoff`, `guardrail`) fail closed when missing `span_id`; orphan parents, cross-trace parents, self-parenting, and cycles are errors. Missing root trace spans are warnings when explicitly required.
 
 ## Default path
 

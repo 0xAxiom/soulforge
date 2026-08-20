@@ -94,6 +94,14 @@ export type {
   TraceIntegrityReport,
   TraceIntegritySeverity
 } from "./trace-integrity.js";
+export { auditSpanHierarchy, formatSpanHierarchy } from "./span-hierarchy.js";
+export type {
+  SpanHierarchyIssue,
+  SpanHierarchyIssueCode,
+  SpanHierarchyOptions,
+  SpanHierarchyReport,
+  SpanHierarchySeverity
+} from "./span-hierarchy.js";
 export { detectRetryStorms, formatRetryStorms } from "./retry-storm.js";
 export type {
   RetryStormBucket,
