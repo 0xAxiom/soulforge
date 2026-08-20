@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, loop-stop, and state-write coverage scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, loop-stop, state-write coverage, and receipt replayability scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Concurrent runner | `src/runner.ts` | Async golden execution with bounded concurrency and stable trace/result ordering for provider-backed evals. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |

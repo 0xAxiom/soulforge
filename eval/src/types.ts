@@ -17,7 +17,8 @@ export type ScorerKind =
   | "step_preparation"
   | "state_write_coverage"
   | "action_format"
-  | "prompt_injection_boundary";
+  | "prompt_injection_boundary"
+  | "receipt_replayability";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -31,9 +32,9 @@ export interface GoldenCriterion {
   readonly min_score?: number;
   /** For tool_call_accuracy: tool names actually invoked (extracted from trace or supplied inline). */
   readonly actual_tool_calls?: readonly string[];
-  /** For hallucination: grounding context chunk(s), e.g. retrieved docs or tool receipts. */
+  /** For prompt_injection_boundary / hallucination: grounding or untrusted context chunk(s). */
   readonly context?: string | readonly string[];
-  /** For planning_trace: JSONL string or event array proving plan-before-tool execution. */
+  /** For planning/loop/step/state/receipt scorers: JSONL string or event array proving trace behavior. */
   readonly trace_events?: string | readonly JsonValue[];
   /** For planning_trace: fail if user-visible output exposes scratchpad markers. Defaults to scored output. */
   readonly final_output?: string;
@@ -43,6 +44,10 @@ export interface GoldenCriterion {
   readonly require_prepare_every_step?: boolean;
   /** For state_write_coverage: required state keys when not deriving them from the soul. */
   readonly state_keys_required?: readonly string[];
+  /** For receipt_replayability: tool/action names whose calls require replay receipts. */
+  readonly economic_tool_names?: readonly string[];
+  /** For receipt_replayability: receipt fields required to replay economic action safety. */
+  readonly receipt_required_fields?: readonly string[];
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

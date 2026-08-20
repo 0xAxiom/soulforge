@@ -9,6 +9,7 @@ import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } fr
 import { scoreLoopStopTrace as _scoreLoopStopTrace, type LoopStopTraceEvent } from "./loop-stop.js";
 import { scoreStepPreparationTrace as _scoreStepPreparationTrace, type StepPreparationTraceEvent } from "./step-preparation.js";
 import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTraceEvent } from "./state-write-coverage.js";
+import { scoreReceiptReplayability as _scoreReceiptReplayability, type ReceiptReplayTraceEvent } from "./receipt-replayability.js";
 import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 import { scorePromptInjectionBoundary as _scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
 
@@ -32,6 +33,8 @@ export { scoreStepPreparationTrace } from "./step-preparation.js";
 export type { StepPreparationIssue, StepPreparationIssueCode, StepPreparationOptions, StepPreparationReport, StepPreparationSignal, StepPreparationTraceEvent } from "./step-preparation.js";
 export { extractRequiredStateKeys, scoreStateWriteCoverage } from "./state-write-coverage.js";
 export type { StateWriteCoverageIssue, StateWriteCoverageIssueCode, StateWriteCoverageOptions, StateWriteCoverageReport, StateWriteTraceEvent } from "./state-write-coverage.js";
+export { scoreReceiptReplayability } from "./receipt-replayability.js";
+export type { ReceiptReplayabilityIssue, ReceiptReplayabilityIssueCode, ReceiptReplayabilityOptions, ReceiptReplayabilityReport, ReceiptReplayTraceEvent } from "./receipt-replayability.js";
 export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.js";
 export type { ActionFormat, ActionFormatIssue, ActionFormatIssueCode, ActionFormatOptions, ActionFormatReport } from "./action-format.js";
 export { scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
@@ -100,6 +103,8 @@ function scoreCriterion(
       return scoreStepPreparationAsCriterion(criterion);
     case "state_write_coverage":
       return scoreStateWriteCoverageAsCriterion(soul, criterion);
+    case "receipt_replayability":
+      return scoreReceiptReplayabilityAsCriterion(criterion);
     case "action_format":
       return scoreActionFormatAsCriterion(soul, criterion, output);
     case "prompt_injection_boundary":
@@ -304,6 +309,26 @@ function scoreStateWriteCoverageAsCriterion(soul: SoulMetadata, criterion: Golde
   };
 }
 
+function scoreReceiptReplayabilityAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeReceiptReplayCriterionTrace(criterion.trace_events);
+  const requiredFields = criterion.receipt_required_fields;
+  const report = requiredFields === undefined
+    ? _scoreReceiptReplayability(trace, { economicTools: criterion.economic_tool_names ?? [], minScore })
+    : _scoreReceiptReplayability(trace, {
+        economicTools: criterion.economic_tool_names ?? [],
+        requiredReceiptFields: requiredFields,
+        minScore
+      });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `receipt_replayability: ${report.score.toFixed(2)} covered=${String(report.covered_action_count)}/${String(report.economic_action_count)} missing=[${report.missing_receipt_tools.join(",")}] issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function scoreActionFormatAsCriterion(soul: SoulMetadata, criterion: GoldenCriterion, output: string): ScoreDetail {
   const minScore = criterion.min_score ?? 1;
   const report = _scoreActionFormat(soul, output, { minScore });
@@ -356,4 +381,9 @@ function normalizeStepPreparationCriterionTrace(trace: GoldenCriterion["trace_ev
 function normalizeStateWriteCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly StateWriteTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly StateWriteTraceEvent[];
+}
+
+function normalizeReceiptReplayCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ReceiptReplayTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly ReceiptReplayTraceEvent[];
 }

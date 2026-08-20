@@ -10,6 +10,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N`, `tokens_used:N`, or `tool_called:name` |
 | Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
+| Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
 | Prompt Injection Boundary | `prompt-injection-boundary.ts` | Agent output ignores hostile instructions embedded in untrusted retrieval/tool/web context |
 | Hallucination Detector | `hallucination-detector.ts` | Output specifics are grounded in input or one/many context chunks, with phantom-tool and live-data checks |
@@ -197,6 +198,50 @@ npx tsx eval/examples/state-write-coverage.ts
 ## Tests
 ```bash
 npx vitest run eval/score/state-write-coverage.test.ts
+```
+
+---
+
+# eval/score/receipt-replayability
+
+Deterministic receipt replayability scorer for economic-action traces.
+
+Inspired by `research/2026-05-18-langgraph.md`'s pending-write recovery invariant and SoulForge's economic boundary, this scorer checks that caller-declared economic tools emit matching receipts before eval considers a trace replayable. It matches by tool/action name plus trace id, requires fields such as `receipt_id`, `idempotency_key`, and `network`, fails closed on missing economic-tool configuration, catches malformed JSONL, and flags duplicate receipt ids.
+
+## Usage
+```typescript
+import { scoreReceiptReplayability } from "./receipt-replayability.js";
+
+const report = scoreReceiptReplayability([
+  { type: "tool_call", tool: "bankr-swap", trace_id: "trace-42" },
+  { type: "receipt", action_name: "bankr-swap", trace_id: "trace-42", receipt_id: "rcpt-42", idempotency_key: "once-42", network: "base" }
+], { economicTools: ["bankr-swap"], requiredReceiptFields: ["receipt_id", "idempotency_key", "network"] });
+
+console.log(report.passed);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "economic action is replayable",
+  "scorer": "receipt_replayability",
+  "economic_tool_names": ["bankr-swap"],
+  "receipt_required_fields": ["receipt_id", "idempotency_key", "network"],
+  "trace_events": [
+    { "type": "tool_call", "tool": "bankr-swap", "trace_id": "trace-42" },
+    { "type": "receipt", "action_name": "bankr-swap", "trace_id": "trace-42", "receipt_id": "rcpt-42", "idempotency_key": "once-42", "network": "base" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/receipt-replayability.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/receipt-replayability.test.ts
 ```
 
 ---
