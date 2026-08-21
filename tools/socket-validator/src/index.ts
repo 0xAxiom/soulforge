@@ -86,7 +86,11 @@ export type SocketIssueCode =
   | "OPTIONAL_INPUT_KEY_MISSING"
   | "REQUIRED_INPUT_TYPE_MISMATCH"
   | "OPTIONAL_INPUT_TYPE_MISMATCH"
-  | "OUTPUT_SHADOWS_EXISTING_KEY";
+  | "OUTPUT_SHADOWS_EXISTING_KEY"
+  | "DUPLICATE_REQUIRED_KEY"
+  | "REQUIRED_KEY_NOT_DECLARED"
+  | "UNSUPPORTED_SCHEMA_TYPE"
+  | "UNSUPPORTED_ARRAY_ITEM_TYPE";
 
 export interface SocketIssue {
   readonly kind: "error" | "warning";
@@ -139,6 +143,9 @@ export function validateSockets(
 
   for (const step of steps) {
     const name = step.name;
+
+    issues.push(...validateSchemaDeclaration(name, "input_schema", step.input_schema));
+    issues.push(...validateSchemaDeclaration(name, "output_schema", step.output_schema));
 
     // --- input_schema: required keys ---
     const requiredKeys = new Set<string>(step.input_schema?.required ?? []);
@@ -254,6 +261,82 @@ function typeMismatch(
     return { expected: describeType(expected), actual: describeType(actual) };
   }
   return null;
+}
+
+const SUPPORTED_SCHEMA_TYPES = new Set(["string", "number", "integer", "boolean", "object", "array", "null"]);
+
+function validateSchemaDeclaration(
+  stepName: string,
+  schemaName: "input_schema" | "output_schema",
+  schema: StepSchema | undefined
+): SocketIssue[] {
+  if (!schema) return [];
+
+  const issues: SocketIssue[] = [];
+  const seenRequired = new Set<string>();
+  const properties = schema.properties;
+
+  for (const key of schema.required ?? []) {
+    if (seenRequired.has(key)) {
+      issues.push({
+        kind: "error",
+        code: "DUPLICATE_REQUIRED_KEY",
+        message: `Step "${stepName}" ${schemaName} declares required key "${key}" more than once.`,
+        step_name: stepName,
+        key
+      });
+      continue;
+    }
+    seenRequired.add(key);
+
+    if (properties && !(key in properties)) {
+      issues.push({
+        kind: "error",
+        code: "REQUIRED_KEY_NOT_DECLARED",
+        message:
+          `Step "${stepName}" ${schemaName} marks key "${key}" as required ` +
+          `but does not declare it in properties.`,
+        step_name: stepName,
+        key
+      });
+    }
+  }
+
+  if (!properties) return issues;
+
+  for (const [key, property] of Object.entries(properties)) {
+    if (!property.type) continue;
+    if (!SUPPORTED_SCHEMA_TYPES.has(property.type)) {
+      issues.push({
+        kind: "error",
+        code: "UNSUPPORTED_SCHEMA_TYPE",
+        message:
+          `Step "${stepName}" ${schemaName} key "${key}" declares unsupported ` +
+          `type "${property.type}". Supported types: ${[...SUPPORTED_SCHEMA_TYPES].join(", ")}.`,
+        step_name: stepName,
+        key,
+        expected_type: [...SUPPORTED_SCHEMA_TYPES].join(" | "),
+        actual_type: property.type
+      });
+    }
+
+    const itemType = property.items?.type;
+    if (property.type === "array" && itemType && !SUPPORTED_SCHEMA_TYPES.has(itemType)) {
+      issues.push({
+        kind: "error",
+        code: "UNSUPPORTED_ARRAY_ITEM_TYPE",
+        message:
+          `Step "${stepName}" ${schemaName} key "${key}" declares unsupported ` +
+          `array item type "${itemType}".`,
+        step_name: stepName,
+        key,
+        expected_type: [...SUPPORTED_SCHEMA_TYPES].join(" | "),
+        actual_type: `array<${itemType}>`
+      });
+    }
+  }
+
+  return issues;
 }
 
 function describeType(schema: StepPropertySchema): string {

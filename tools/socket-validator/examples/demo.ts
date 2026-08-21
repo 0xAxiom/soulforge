@@ -27,7 +27,8 @@ const steps: TypedStepDefinition[] = [
     },
     output_schema: {
       properties: {
-        scores: { type: "array", items: { type: "number" } }
+        scores: { type: "array", items: { type: "number" } },
+        embedding: { type: "vector", description: "Invalid on purpose: schemas must use portable JSON Schema types" }
       }
     }
   },

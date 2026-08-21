@@ -6,7 +6,7 @@ Implements the Haystack "socket validation" insight from `research/2026-05-28-ha
 
 > "Most type mismatches are detectable at wiring time (before execution): if tool A returns `{ items: string[] }` and tool B expects `{ item: string }`, that mismatch can be caught when the workflow is assembled, not when it fails at 3am."
 
-This extends `tools/workflow-validator` (structural checks) with type-level key compatibility checks between workflow steps. It now catches both missing handoff keys and simple JSON Schema type mismatches (`string` vs `array`, plus `array<T>` item mismatches) before a runner executes.
+This extends `tools/workflow-validator` (structural checks) with type-level key compatibility checks between workflow steps. It now catches missing handoff keys, simple JSON Schema type mismatches (`string` vs `array`, plus `array<T>` item mismatches), and malformed socket declarations (duplicate `required` keys, required keys not listed in `properties`, unsupported schema types) before a runner executes.
 
 ## Why
 
@@ -18,7 +18,7 @@ This extends `tools/workflow-validator` (structural checks) with type-level key 
 
 | Operation | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
-| `validateSockets` | typed step list, optional initial keys | `SocketValidationResult` with missing-key/type-mismatch issues and final key/schema maps | None | Deterministic — no I/O |
+| `validateSockets` | typed step list, optional initial keys | `SocketValidationResult` with declaration, missing-key/type-mismatch issues and final key/schema maps | None | Deterministic — no I/O |
 | `assertSocketsValid` | same | void or throws | None | Deterministic |
 
 ## Usage
@@ -130,6 +130,10 @@ await runner.run(def, { checkpointDir: ".checkpoints" });
 | `REQUIRED_INPUT_TYPE_MISMATCH` | error | A required input key exists, but its declared consumer type conflicts with the upstream output type |
 | `OPTIONAL_INPUT_TYPE_MISMATCH` | warning | An optional input key exists, but its declared consumer type conflicts with the upstream output type |
 | `OUTPUT_SHADOWS_EXISTING_KEY` | warning | A step writes a key that already exists in the accumulated handoff |
+| `DUPLICATE_REQUIRED_KEY` | error | A schema repeats the same `required` key |
+| `REQUIRED_KEY_NOT_DECLARED` | error | A schema lists a required key that is absent from `properties` |
+| `UNSUPPORTED_SCHEMA_TYPE` | error | A property declares a non-portable type outside `string`, `number`, `integer`, `boolean`, `object`, `array`, `null` |
+| `UNSUPPORTED_ARRAY_ITEM_TYPE` | error | An array property declares an unsupported `items.type` |
 
 ## TypedStepDefinition
 
@@ -158,4 +162,4 @@ npm test -- socket-validator
 npx tsx tools/socket-validator/examples/demo.ts
 ```
 
-The demo prints a deterministic receipt that includes one optional missing-key warning and one required type-mismatch error; no workflow step is executed.
+The demo prints a deterministic receipt that includes one optional missing-key warning, one required type-mismatch error, and one unsupported schema-type error; no workflow step is executed.

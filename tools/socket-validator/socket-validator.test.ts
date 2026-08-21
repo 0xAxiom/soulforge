@@ -317,6 +317,65 @@ describe("validateSockets — type compatibility", () => {
   });
 });
 
+describe("validateSockets — schema declaration hygiene", () => {
+  it("errors when required keys are duplicated before execution", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "rank-documents",
+        output_event_type: "documents.ranked",
+        run: noop,
+        input_schema: {
+          properties: { documents: { type: "array", items: { type: "string" } } },
+          required: ["documents", "documents"]
+        }
+      }
+    ];
+
+    const r = validateSockets(steps, ["documents"]);
+    expect(r.valid).toBe(false);
+    expect(r.errors.some((e) => e.code === "DUPLICATE_REQUIRED_KEY" && e.key === "documents")).toBe(true);
+  });
+
+  it("errors when a required key is omitted from declared properties", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "summarize",
+        output_event_type: "summary.done",
+        run: noop,
+        input_schema: {
+          properties: { content: { type: "string" } },
+          required: ["content", "source_url"]
+        }
+      }
+    ];
+
+    const r = validateSockets(steps, ["content", "source_url"]);
+    expect(r.valid).toBe(false);
+    expect(r.errors.some((e) => e.code === "REQUIRED_KEY_NOT_DECLARED" && e.key === "source_url")).toBe(true);
+  });
+
+  it("errors on unsupported property and array item types", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "embed",
+        output_event_type: "embedding.done",
+        run: noop,
+        output_schema: {
+          properties: {
+            embedding: { type: "vector" },
+            chunks: { type: "array", items: { type: "Document" } }
+          }
+        }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(false);
+    expect(r.errors.map((e) => e.code)).toContain("UNSUPPORTED_SCHEMA_TYPE");
+    expect(r.errors.map((e) => e.code)).toContain("UNSUPPORTED_ARRAY_ITEM_TYPE");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // assertSocketsValid
 // ---------------------------------------------------------------------------
