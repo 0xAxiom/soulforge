@@ -5,21 +5,27 @@
  * 3. An LLM call with PII in inputs to an unauthorized tool — blocked.
  */
 
-import { ExecutionFilter, DEFAULT_PII_PATTERNS } from "../src/index.js";
+import { ExecutionFilter, DEFAULT_PII_PATTERNS, compileFilterConfigFromSoulFrontmatter, formatFilterConfigCompilation } from "../src/index.js";
 import { MemoryObservabilitySink } from "../../../observability/src/jsonl.js";
 
 const sink = new MemoryObservabilitySink();
 
-const filter = new ExecutionFilter(
-  {
-    spendingCapUsd: 0.50,
-    domainAllowlist: ["api.example.com", "cdn.safe.org"],
-    piiPatterns: DEFAULT_PII_PATTERNS,
-    piiUnauthorizedTools: ["external_summarizer"],
-    maxCallsPerTool: { fetch_url: 3 },
-  },
-  sink
-);
+const compiled = compileFilterConfigFromSoulFrontmatter({
+  pre_execution_checks: [
+    { kind: "spending_cap", limit_usd: 0.50 },
+    { kind: "domain_allowlist", domains: ["api.example.com", "cdn.safe.org"] },
+    { kind: "pii_input", patterns: DEFAULT_PII_PATTERNS, unauthorized_tools: ["external_summarizer"] },
+    { kind: "rate_limit", max_calls_per_tool: { fetch_url: 3 } },
+  ],
+  post_execution_checks: ["pii_output", "schema_validation", "cost_accounting"],
+});
+
+console.log(formatFilterConfigCompilation(compiled));
+if (!compiled.ok) {
+  throw new Error("demo filter config should compile");
+}
+
+const filter = new ExecutionFilter(compiled.config, sink);
 
 // ─── Call 1: clean fetch ──────────────────────────────────────────────────────
 

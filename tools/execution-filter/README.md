@@ -10,6 +10,8 @@ The filter soul spec was written but had no TypeScript implementation. This modu
 
 The filter **owns interception policy**. Downstream agents own task policy. Neither modifies the other.
 
+Soul frontmatter can now declare structured `pre_execution_checks` / `post_execution_checks`; `compileFilterConfigFromSoulFrontmatter()` compiles those declarations into `FilterConfig` and returns named issues instead of guessing from prose.
+
 ## Usage
 
 ```typescript
@@ -60,6 +62,25 @@ if (!before.ok) {
 ```
 
 ## Pre-call checks
+
+Soul authors may declare the executable boundary in frontmatter:
+
+```yaml
+pre_execution_checks:
+  - kind: spending_cap
+    limit_usd: 0.50
+  - kind: domain_allowlist
+    domains: [api.example.com]
+  - kind: pii_input
+    patterns: ["\\b\\d{3}-\\d{2}-\\d{4}\\b"]
+    unauthorized_tools: [external_summarizer]
+  - kind: rate_limit
+    max_calls_per_tool:
+      fetch_url: 3
+post_execution_checks: [pii_output, schema_validation, cost_accounting]
+```
+
+`compileFilterConfigFromSoulFrontmatter(frontmatter)` is side-effect free. It returns `{ ok, config, preChecks, postChecks, issues }`; callers should refuse startup when `ok` is false so malformed safety policy cannot silently become no policy.
 
 | Check | Config field | Blocks? |
 |---|---|---|

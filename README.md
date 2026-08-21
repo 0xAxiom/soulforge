@@ -129,7 +129,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |
 | `tools/socket-validator/` | Build-time workflow socket validation — catches malformed declarations, missing handoff keys, and simple type mismatches before execution | `npx tsx tools/socket-validator/examples/demo.ts` |
 | `tools/approval-gate/` | Human-in-the-loop gate graph validation, explicit approve/reject/revise pauses, and silence-inference refusal for irreversible workflows | `npm run test -- tools/approval-gate` |
-| `tools/execution-filter/` | Before/after tool-call intercept runner with safety checks, observability events, and eval-facing tool traces | `npm run test -- tools/execution-filter` |
+| `tools/execution-filter/` | Before/after tool-call intercept runner with compiled soul `pre_execution_checks` / `post_execution_checks`, safety checks, observability events, and eval-facing tool traces | `npm run test -- tools/execution-filter` |
 | `tools/production-evaluator/` | In-production post-response evaluators: extract facts and quality signals from live turns | `npm run test -- tools/production-evaluator` |
 | `tools/event-dispatcher/` | Typed pub-sub event dispatcher with idempotent publish receipts and side-effect-free subscriber delivery planning | `npx tsx tools/event-dispatcher/examples/publish-document-extracted.ts` |
 | `tools/event-routing-graph/` | Type-declared multi-soul routing graph with shared event schema registry validation | `npm run test -- event-routing-graph` |

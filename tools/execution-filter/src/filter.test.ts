@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { ExecutionFilter } from "./index.js";
+import { ExecutionFilter, compileFilterConfigFromSoulFrontmatter, formatFilterConfigCompilation } from "./index.js";
 import { DEFAULT_PII_PATTERNS, checkDomainAllowlist, checkPiiPatterns, checkRateLimit, checkSpendingCap } from "./checks.js";
 import { MemoryObservabilitySink } from "../../../observability/src/jsonl.js";
 import { extractToolCallsFromTrace } from "../../../eval/score/tool-call-accuracy.js";
@@ -75,6 +75,68 @@ describe("checkRateLimit", () => {
 
   it("blocks over limit", () => {
     expect(checkRateLimit(6, 5).allowed).toBe(false);
+  });
+});
+
+// ─── Soul frontmatter compiler ────────────────────────────────────────────────
+
+describe("compileFilterConfigFromSoulFrontmatter", () => {
+  it("compiles structured soul execution checks into filter config", () => {
+    const result = compileFilterConfigFromSoulFrontmatter({
+      pre_execution_checks: [
+        { kind: "spending_cap", limit_usd: 0.25 },
+        { kind: "domain_allowlist", domains: ["api.example.com"] },
+        { kind: "pii_input", patterns: ["secret-[0-9]+"], unauthorized_tools: ["external_api"] },
+        { kind: "rate_limit", max_calls_per_tool: { fetch_url: 2 } },
+      ],
+      post_execution_checks: ["pii_output", "schema_validation"],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.preChecks).toEqual(["spending_cap", "domain_allowlist", "pii_input", "rate_limit"]);
+    expect(result.postChecks).toEqual(["pii_output", "schema_validation"]);
+    expect(result.config).toEqual({
+      spendingCapUsd: 0.25,
+      domainAllowlist: ["api.example.com"],
+      piiPatterns: ["secret-[0-9]+"],
+      piiUnauthorizedTools: ["external_api"],
+      maxCallsPerTool: { fetch_url: 2 },
+    });
+  });
+
+  it("compiled config blocks before tool execution", () => {
+    const compiled = compileFilterConfigFromSoulFrontmatter({
+      pre_execution_checks: [{ kind: "domain_allowlist", domains: ["safe.example"] }],
+    });
+    const filter = new ExecutionFilter(compiled.config, new MemoryObservabilitySink());
+    const result = filter.beforeToolCall({
+      traceId: "trace-frontmatter",
+      toolName: "fetch_url",
+      toolInputs: { url: "https://evil.example/payload" },
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reasonCategory).toBe("domain_not_allowed");
+  });
+
+  it("fails closed on malformed pre-check declarations", () => {
+    const result = compileFilterConfigFromSoulFrontmatter({
+      pre_execution_checks: [
+        { kind: "spending_cap" },
+        { kind: "domain_allowlist", domains: [] },
+        { kind: "rate_limit", max_calls_per_tool: { search: 0 } },
+      ],
+      post_execution_checks: ["cost_accounting", "bad_check"],
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.issues.map((item) => item.code)).toEqual([
+      "missing_limit",
+      "invalid_domains",
+      "invalid_limit",
+      "invalid_post_execution_checks",
+    ]);
+    expect(formatFilterConfigCompilation(result)).toContain("invalid_limit");
   });
 });
 

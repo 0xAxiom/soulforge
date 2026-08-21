@@ -39,8 +39,15 @@ export type {
   FilterEvent,
   RateLimitState,
 };
+export type {
+  CompileFilterConfigIssue,
+  CompileFilterConfigResult,
+  ExecutionCheckKind,
+  PostExecutionCheckKind,
+} from "./soul-config.js";
 
 export { checkDomainAllowlist, checkPiiPatterns, checkRateLimit, checkSpendingCap, DEFAULT_PII_PATTERNS };
+export { compileFilterConfigFromSoulFrontmatter, formatFilterConfigCompilation } from "./soul-config.js";
 
 export class ExecutionFilter {
   private readonly rateLimitState: RateLimitState = {
