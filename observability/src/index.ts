@@ -210,6 +210,14 @@ export type {
   ModelPolicyOptions,
   ModelPolicyReport
 } from "./model-policy.js";
+export { auditModelRoutingBudget, formatModelRoutingBudget } from "./model-routing-budget.js";
+export type {
+  ModelRoleBudget,
+  ModelRoutingBudgetBucket,
+  ModelRoutingBudgetDimension,
+  ModelRoutingBudgetOptions,
+  ModelRoutingBudgetReport
+} from "./model-routing-budget.js";
 export { BatchingSinkProcessor, ProcessedObservabilitySink } from "./sink-processor.js";
 export type {
   BatchExporter,

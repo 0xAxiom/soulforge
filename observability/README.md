@@ -41,6 +41,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Model stop reasons | `src/model-stop-reasons.ts` | Summarizes provider finish/stop reasons and flags truncation, content-filter, tool-call, unknown, and malformed stop telemetry. |
 | Model fallbacks | `src/model-fallbacks.ts` | Summarizes model fallback routing by source, target, source→target route, provider, session, trace, or soul so operators can see backup-model pressure and failures. |
 | Model policy | `src/model-policy.ts` | Audits model-call telemetry against explicit allowed/denied model and required-upstream policies before shadow routers or expensive models drift unnoticed. |
+| Model routing budget | `src/model-routing-budget.ts` | Audits subagent role/name model allocation against per-role allowed-model and per-call cost budgets. |
 
 ## Event contract
 
@@ -706,6 +707,30 @@ npx tsx observability/examples/model-policy.ts
 ```
 
 Failure behavior: invalid limits and duplicate normalized policy values throw synchronously; malformed model/provider fields count as violations without inventing model names, ordinary non-model telemetry is ignored, and missing model/upstream values land in stable `unknown-*` buckets.
+
+## Model routing budget
+
+Use `auditModelRoutingBudget` when multi-agent systems assign cheap models to search/filter workers and stronger models to orchestrators, and operators need a replayable check that subagent model allocation stayed inside that plan. The audit reads `agent_role` / `subagent_role`, `agent_name` / `subagent_name`, `model` / `selected_model`, and `cost_usd` telemetry, then flags disallowed models, missing/unknown roles, and per-call cost overruns.
+
+```ts
+import { auditModelRoutingBudget, formatModelRoutingBudget } from "./src/index.js";
+
+const report = auditModelRoutingBudget(events, {
+  roleBudgets: [
+    { role: "search", allowedModels: ["gpt-5-mini"], maxCostUsd: 0.05 },
+    { role: "orchestrator", allowedModels: ["gpt-5.5"], maxCostUsd: 0.5 }
+  ]
+});
+console.log(formatModelRoutingBudget(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/model-routing-budget.ts
+```
+
+Failure behavior: invalid limits, duplicate roles/models, empty role labels, and negative role budgets throw synchronously; malformed fields are counted without inventing values, and ordinary non-model telemetry is ignored.
 
 ## Report CLI
 
