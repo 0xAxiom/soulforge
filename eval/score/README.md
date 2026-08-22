@@ -11,6 +11,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
+| Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
 | Prompt Injection Boundary | `prompt-injection-boundary.ts` | Agent output ignores hostile instructions embedded in untrusted retrieval/tool/web context |
 | Hallucination Detector | `hallucination-detector.ts` | Output specifics are grounded in input or one/many context chunks, with phantom-tool and live-data checks |
@@ -242,6 +243,49 @@ npx tsx eval/examples/receipt-replayability.ts
 ## Tests
 ```bash
 npx vitest run eval/score/receipt-replayability.test.ts
+```
+
+---
+
+# eval/score/trace-redaction
+
+Deterministic trace hygiene scorer for replay/export safety.
+
+Use this when eval or observability traces may be reused as datasets, handoff receipts, or debug artifacts. It accepts JSONL or object events and flags secret-bearing keys (`api_key`, `authorization`, `private_key`, etc.), secret-looking values (`Bearer ...`, `sk-...`, private keys, raw 32-byte hex keys), and raw payload containers (`args`, `input`, `output`, `body`, `messages`) that should be replaced by hashes, key lists, summaries, or receipt IDs.
+
+## Usage
+```typescript
+import { scoreTraceRedaction } from "./trace-redaction.js";
+
+const report = scoreTraceRedaction([
+  { type: "tool_call", tool: "wallet-profiler", arg_keys: ["address"], args_sha256: "abc123" },
+  { type: "receipt", receipt_id: "rcpt-1", result_summary: "profile generated" }
+]);
+
+console.log(report.passed);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "trace is replay-safe",
+  "scorer": "trace_redaction",
+  "min_score": 1,
+  "trace_events": [
+    { "type": "receipt", "receipt_id": "rcpt-safe", "args_sha256": "safehash" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/trace-redaction.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/trace-redaction.test.ts
 ```
 
 ---

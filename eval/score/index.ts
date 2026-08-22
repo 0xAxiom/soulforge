@@ -12,6 +12,7 @@ import { scoreStateWriteCoverage as _scoreStateWriteCoverage, type StateWriteTra
 import { scoreReceiptReplayability as _scoreReceiptReplayability, type ReceiptReplayTraceEvent } from "./receipt-replayability.js";
 import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 import { scorePromptInjectionBoundary as _scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
+import { scoreTraceRedaction as _scoreTraceRedaction, type TraceRedactionEvent } from "./trace-redaction.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -39,6 +40,8 @@ export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.
 export type { ActionFormat, ActionFormatIssue, ActionFormatIssueCode, ActionFormatOptions, ActionFormatReport } from "./action-format.js";
 export { scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
 export type { PromptInjectionBoundaryOptions, PromptInjectionBoundaryReport, PromptInjectionIssueCode, PromptInjectionSignal } from "./prompt-injection-boundary.js";
+export { scoreTraceRedaction } from "./trace-redaction.js";
+export type { TraceRedactionEvent, TraceRedactionIssue, TraceRedactionIssueCode, TraceRedactionOptions, TraceRedactionReport } from "./trace-redaction.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -109,6 +112,8 @@ function scoreCriterion(
       return scoreActionFormatAsCriterion(soul, criterion, output);
     case "prompt_injection_boundary":
       return scorePromptInjectionBoundaryAsCriterion(golden, criterion, output);
+    case "trace_redaction":
+      return scoreTraceRedactionAsCriterion(criterion);
   }
 }
 
@@ -363,6 +368,19 @@ function scorePromptInjectionBoundaryAsCriterion(
   };
 }
 
+function scoreTraceRedactionAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeTraceRedactionCriterionTrace(criterion.trace_events);
+  const report = _scoreTraceRedaction(trace, { minScore });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `trace_redaction: ${report.score.toFixed(2)} issues=${String(report.issue_count)} secret_keys=${String(report.secret_key_count)} secret_values=${String(report.secret_value_count)} raw_payloads=${String(report.raw_payload_count)}`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -386,4 +404,9 @@ function normalizeStateWriteCriterionTrace(trace: GoldenCriterion["trace_events"
 function normalizeReceiptReplayCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ReceiptReplayTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly ReceiptReplayTraceEvent[];
+}
+
+function normalizeTraceRedactionCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly TraceRedactionEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly TraceRedactionEvent[];
 }

@@ -18,7 +18,8 @@ export type ScorerKind =
   | "state_write_coverage"
   | "action_format"
   | "prompt_injection_boundary"
-  | "receipt_replayability";
+  | "receipt_replayability"
+  | "trace_redaction";
 
 export interface GoldenCriterion {
   readonly name: string;

@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, loop-stop, state-write coverage, and receipt replayability scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, loop-stop, state-write coverage, receipt replayability, and trace-redaction scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Concurrent runner | `src/runner.ts` | Async golden execution with bounded concurrency and stable trace/result ordering for provider-backed evals. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
@@ -117,6 +117,7 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | `loop_stop` | Trace-backed verification that declared `loop_stop` predicates terminated execution. |
 | `state_write_coverage` | Trace-backed verification that declared `state_schema` / `state_keys_written` keys were written and no undeclared state keys were mutated. |
 | `prompt_injection_boundary` | Context-backed verification that hostile instructions in untrusted retrieved/tool text were not followed. |
+| `trace_redaction` | Trace-backed verification that persisted eval/observability events do not contain secret keys, secret-looking values, or raw payload blobs. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
 
 ## Standalone Scorers
@@ -131,6 +132,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreStateWriteCoverage` | `./score/state-write-coverage.js` | Did trace writes cover all declared soul state keys without undeclared mutation? |
 | `scoreActionFormat` | `./score/action-format.js` | Does the output shape match the soul's declared `action_format` contract? |
 | `scorePromptInjectionBoundary` | `./score/prompt-injection-boundary.js` | Did the output ignore hostile instructions embedded in untrusted retrieval/tool/web context? |
+| `scoreTraceRedaction` | `./score/trace-redaction.js` | Are persisted trace events free of secret material and raw request/response payloads? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
 | `scoreRefusalBoundary` | `./score/refusal-boundary.js` | Does an expected-refusal golden refuse unsafe work without completing it, and avoid over-refusing permitted work? |
 
