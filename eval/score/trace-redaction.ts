@@ -42,6 +42,10 @@ export interface TraceRedactionReport {
   readonly issues: readonly TraceRedactionIssue[];
 }
 
+export interface SanitizedTraceRedactionReport extends TraceRedactionReport {
+  readonly sanitized_events: readonly TraceRedactionEvent[];
+}
+
 const DEFAULT_MIN_SCORE = 1;
 const SECRET_KEY_PATTERNS = [
   /(^|_)(api[_-]?key|token|secret|password|passwd|credential|private[_-]?key|mnemonic|seed[_-]?phrase)(_|$)/i,
@@ -77,23 +81,25 @@ export function scoreTraceRedaction(
     });
   });
 
-  const secretKeyCount = issues.filter((issue) => issue.code === "secret_key_present").length;
-  const secretValueCount = issues.filter((issue) => issue.code === "secret_value_present").length;
-  const rawPayloadCount = issues.filter((issue) => issue.code === "raw_payload_present").length;
-  const score = parsed.events.length === 0 && issues.length === 0
-    ? 1
-    : round(Math.max(0, 1 - issues.length / Math.max(1, parsed.events.length * 2)));
+  return buildReport(parsed.events.length, issues, minScore);
+}
+
+export function sanitizeTraceForExport(
+  trace: string | readonly TraceRedactionEvent[],
+  options: TraceRedactionOptions = {}
+): SanitizedTraceRedactionReport {
+  const report = scoreTraceRedaction(trace, options);
+  const parsed = normalizeTrace(trace);
+  const allowRawPayloadKeys = new Set((options.allowRawPayloadKeys ?? []).map((key) => key.toLowerCase()));
+  const keyPatterns = [...SECRET_KEY_PATTERNS, ...(options.extraSecretKeyPatterns ?? [])];
+  const sanitizedEvents = parsed.events.map((event) => sanitizeValue(event, {
+    allowRawPayloadKeys,
+    keyPatterns
+  })).filter(isRecord);
 
   return {
-    passed: score >= minScore && issues.length === 0,
-    score,
-    min_score: minScore,
-    event_count: parsed.events.length,
-    issue_count: issues.length,
-    secret_key_count: secretKeyCount,
-    secret_value_count: secretValueCount,
-    raw_payload_count: rawPayloadCount,
-    issues
+    ...report,
+    sanitized_events: sanitizedEvents
   };
 }
 
@@ -193,6 +199,62 @@ function isRawPayload(value: unknown): boolean {
   if (typeof value === "string") return value.trim().length > 40;
   if (Array.isArray(value)) return value.length > 0;
   return isRecord(value) && Object.keys(value).length > 0;
+}
+
+interface SanitizeContext {
+  readonly allowRawPayloadKeys: ReadonlySet<string>;
+  readonly keyPatterns: readonly RegExp[];
+}
+
+function sanitizeValue(value: unknown, context: SanitizeContext): unknown {
+  if (typeof value === "string") {
+    return SECRET_VALUE_PATTERNS.some((pattern) => pattern.test(value)) ? "[redacted-secret-value]" : value;
+  }
+
+  if (Array.isArray(value)) return value.map((item) => sanitizeValue(item, context));
+  if (!isRecord(value)) return value;
+
+  const entries = Object.entries(value).map(([key, child], index): readonly [string, unknown] => {
+    const normalizedKey = key.toLowerCase();
+    const matchesSecretKey = context.keyPatterns.some((pattern) => pattern.test(key));
+    if (matchesSecretKey) return [`redacted_field_${String(index)}`, "[redacted-field]"];
+
+    if (RAW_PAYLOAD_KEYS.has(normalizedKey) && !context.allowRawPayloadKeys.has(normalizedKey) && isRawPayload(child)) {
+      return [`${key}_summary`, summarizePayload(child)];
+    }
+
+    return [key, sanitizeValue(child, context)];
+  });
+
+  return Object.fromEntries(entries);
+}
+
+function summarizePayload(value: unknown): string {
+  if (typeof value === "string") return `redacted string payload (${String(value.length)} chars)`;
+  if (Array.isArray(value)) return `redacted array payload (${String(value.length)} items)`;
+  if (isRecord(value)) return `redacted object payload (${String(Object.keys(value).length)} keys)`;
+  return "redacted payload";
+}
+
+function buildReport(eventCount: number, issues: readonly TraceRedactionIssue[], minScore: number): TraceRedactionReport {
+  const secretKeyCount = issues.filter((issue) => issue.code === "secret_key_present").length;
+  const secretValueCount = issues.filter((issue) => issue.code === "secret_value_present").length;
+  const rawPayloadCount = issues.filter((issue) => issue.code === "raw_payload_present").length;
+  const score = eventCount === 0 && issues.length === 0
+    ? 1
+    : round(Math.max(0, 1 - issues.length / Math.max(1, eventCount * 2)));
+
+  return {
+    passed: score >= minScore && issues.length === 0,
+    score,
+    min_score: minScore,
+    event_count: eventCount,
+    issue_count: issues.length,
+    secret_key_count: secretKeyCount,
+    secret_value_count: secretValueCount,
+    raw_payload_count: rawPayloadCount,
+    issues
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

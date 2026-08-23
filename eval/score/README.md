@@ -249,21 +249,26 @@ npx vitest run eval/score/receipt-replayability.test.ts
 
 # eval/score/trace-redaction
 
-Deterministic trace hygiene scorer for replay/export safety.
+Deterministic trace hygiene scorer and sanitizer for replay/export safety.
 
-Use this when eval or observability traces may be reused as datasets, handoff receipts, or debug artifacts. It accepts JSONL or object events and flags secret-bearing keys (`api_key`, `authorization`, `private_key`, etc.), secret-looking values (`Bearer ...`, `sk-...`, private keys, raw 32-byte hex keys), and raw payload containers (`args`, `input`, `output`, `body`, `messages`) that should be replaced by hashes, key lists, summaries, or receipt IDs.
+Use this when eval or observability traces may be reused as datasets, handoff receipts, or debug artifacts. It accepts JSONL or object events and flags secret-bearing keys (`api_key`, `authorization`, `private_key`, etc.), secret-looking values (`Bearer ...`, `sk-...`, private keys, raw 32-byte hex keys), and raw payload containers (`args`, `input`, `output`, `body`, `messages`) that should be replaced by hashes, key lists, summaries, or receipt IDs. `sanitizeTraceForExport()` applies that boundary before dataset export by renaming secret-bearing fields and replacing raw payloads with compact summaries; callers still get the original issue report so failed hygiene is visible.
 
 ## Usage
 ```typescript
-import { scoreTraceRedaction } from "./trace-redaction.js";
+import { sanitizeTraceForExport, scoreTraceRedaction } from "./trace-redaction.js";
 
-const report = scoreTraceRedaction([
+const trace = [
   { type: "tool_call", tool: "wallet-profiler", arg_keys: ["address"], args_sha256: "abc123" },
+  { type: "tool_call", headers: { authorization: "Bearer fakeabcdefghijklmnop" }, body: { private: "raw" } },
   { type: "receipt", receipt_id: "rcpt-1", result_summary: "profile generated" }
-]);
+];
+
+const report = scoreTraceRedaction(trace);
+const sanitized = sanitizeTraceForExport(trace);
 
 console.log(report.passed);
 console.log(report.issues);
+console.log(sanitized.sanitized_events);
 ```
 
 ## Golden criterion integration

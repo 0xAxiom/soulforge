@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scoreGolden } from "./index.js";
-import { scoreTraceRedaction } from "./trace-redaction.js";
+import { sanitizeTraceForExport, scoreTraceRedaction } from "./trace-redaction.js";
 import type { GoldenCase, SoulMetadata } from "../src/types.js";
 
 const soul: SoulMetadata = {
@@ -63,6 +63,31 @@ describe("scoreTraceRedaction", () => {
     expect(report.passed).toBe(false);
     expect(report.event_count).toBe(1);
     expect(report.issues[0]?.code).toBe("malformed_jsonl");
+  });
+
+  it("sanitizes unsafe traces into replay-safe export events", () => {
+    const unsafeTrace = [
+      {
+        type: "tool_call",
+        api_key: "sk-fakeabcdefghijklmnop",
+        headers: { authorization: "Bearer fakeabcdefghijklmnop" },
+        args: { message: "raw user payload that should not be stored verbatim" }
+      }
+    ];
+
+    const report = sanitizeTraceForExport(unsafeTrace);
+    const rescored = scoreTraceRedaction(report.sanitized_events);
+
+    expect(report.passed).toBe(false);
+    expect(report.sanitized_events).toEqual([
+      {
+        type: "tool_call",
+        redacted_field_1: "[redacted-field]",
+        headers: { redacted_field_0: "[redacted-field]" },
+        args_summary: "redacted object payload (1 keys)"
+      }
+    ]);
+    expect(rescored.passed).toBe(true);
   });
 
   it("integrates as a golden criterion", () => {

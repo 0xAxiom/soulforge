@@ -40,8 +40,8 @@ export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.
 export type { ActionFormat, ActionFormatIssue, ActionFormatIssueCode, ActionFormatOptions, ActionFormatReport } from "./action-format.js";
 export { scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
 export type { PromptInjectionBoundaryOptions, PromptInjectionBoundaryReport, PromptInjectionIssueCode, PromptInjectionSignal } from "./prompt-injection-boundary.js";
-export { scoreTraceRedaction } from "./trace-redaction.js";
-export type { TraceRedactionEvent, TraceRedactionIssue, TraceRedactionIssueCode, TraceRedactionOptions, TraceRedactionReport } from "./trace-redaction.js";
+export { sanitizeTraceForExport, scoreTraceRedaction } from "./trace-redaction.js";
+export type { SanitizedTraceRedactionReport, TraceRedactionEvent, TraceRedactionIssue, TraceRedactionIssueCode, TraceRedactionOptions, TraceRedactionReport } from "./trace-redaction.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
