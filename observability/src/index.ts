@@ -151,6 +151,13 @@ export type {
   ThroughputDashboardReport,
   ThroughputDimension
 } from "./throughput-dashboard.js";
+export { buildCostPerSuccessReport, formatCostPerSuccessReport } from "./cost-per-success.js";
+export type {
+  CostPerSuccessBucket,
+  CostPerSuccessDimension,
+  CostPerSuccessOptions,
+  CostPerSuccessReport
+} from "./cost-per-success.js";
 export { buildModelUsageReport, formatModelUsageReport } from "./model-usage.js";
 export type {
   ModelUsageBucket,

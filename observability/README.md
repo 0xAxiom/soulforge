@@ -33,6 +33,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
+| Cost per success | `src/cost-per-success.ts` | Ranks spend against successful outcome counts so operators can spot paid loops with zero useful receipts. |
 | Model usage | `src/model-usage.ts` | Summarizes prompt, completion, reasoning, cached-input tokens, and model-call cost by model, provider, session, trace, or soul. |
 | Model cache efficiency | `src/model-cache-efficiency.ts` | Ranks uncached prompt pressure and cache hit rates by model, provider, session, trace, or soul. |
 | Token pressure | `src/token-pressure.ts` | Flags model calls nearing context-window limits from prompt and reserved-output telemetry. |
@@ -385,6 +386,25 @@ npx tsx observability/examples/throughput-dashboard.ts
 ```
 
 Failure behavior: invalid clocks, windows, or limits throw synchronously; malformed timestamps are counted and excluded from the window so bad clocks do not fabricate throughput.
+
+## Cost per success
+
+Use `buildCostPerSuccessReport` when spend exists but raw cost totals do not say whether the agent produced successful tool calls, generations, receipts, or handoffs:
+
+```ts
+import { buildCostPerSuccessReport, formatCostPerSuccessReport } from "./src/index.js";
+
+const report = buildCostPerSuccessReport(events, { dimension: "tool", limit: 5 });
+console.log(formatCostPerSuccessReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/cost-per-success.ts
+```
+
+Failure behavior: invalid limits throw synchronously; malformed or negative USD/USDC fields are counted and treated as zero so a bad receipt cannot fabricate spend efficiency. Buckets with paid telemetry and zero successful outcomes are flagged as `ZERO_SUCCESS_SPEND`.
 
 ## Model usage report
 
