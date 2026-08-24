@@ -43,6 +43,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Model fallbacks | `src/model-fallbacks.ts` | Summarizes model fallback routing by source, target, source→target route, provider, session, trace, or soul so operators can see backup-model pressure and failures. |
 | Model policy | `src/model-policy.ts` | Audits model-call telemetry against explicit allowed/denied model and required-upstream policies before shadow routers or expensive models drift unnoticed. |
 | Model routing budget | `src/model-routing-budget.ts` | Audits subagent role/name model allocation against per-role allowed-model and per-call cost budgets. |
+| Handoff quality | `src/handoff-quality.ts` | Summarizes `kind: "handoff"` telemetry by source→target route, success/failure rate, briefing/receipt gaps, and average cost. |
 
 ## Event contract
 
@@ -751,6 +752,27 @@ npx tsx observability/examples/model-routing-budget.ts
 ```
 
 Failure behavior: invalid limits, duplicate roles/models, empty role labels, and negative role budgets throw synchronously; malformed fields are counted without inventing values, and ordinary non-model telemetry is ignored.
+
+## Handoff quality
+
+Use `buildHandoffQualityReport` when routers or orchestrators emit `kind: "handoff"` telemetry and operators need to know whether specialist delegation produced receipts, carried minimal briefings, and succeeded by route:
+
+```ts
+import { buildHandoffQualityReport, formatHandoffQualityReport } from "./src/index.js";
+
+const report = buildHandoffQualityReport(events, {
+  dimension: "route"
+});
+console.log(formatHandoffQualityReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/handoff-quality.ts
+```
+
+Failure behavior: invalid limits throw synchronously; non-handoff telemetry is ignored, missing target/briefing/receipt fields are counted as quality gaps, and malformed attributes are counted without fabricating route metadata.
 
 ## Report CLI
 

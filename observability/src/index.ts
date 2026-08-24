@@ -225,6 +225,13 @@ export type {
   ModelRoutingBudgetOptions,
   ModelRoutingBudgetReport
 } from "./model-routing-budget.js";
+export { buildHandoffQualityReport, formatHandoffQualityReport } from "./handoff-quality.js";
+export type {
+  HandoffQualityBucket,
+  HandoffQualityDimension,
+  HandoffQualityOptions,
+  HandoffQualityReport
+} from "./handoff-quality.js";
 export { BatchingSinkProcessor, ProcessedObservabilitySink } from "./sink-processor.js";
 export type {
   BatchExporter,
