@@ -232,6 +232,13 @@ export type {
   HandoffQualityOptions,
   HandoffQualityReport
 } from "./handoff-quality.js";
+export { buildAvailabilitySloReport, formatAvailabilitySloReport } from "./availability-slo.js";
+export type {
+  AvailabilitySloBucket,
+  AvailabilitySloDimension,
+  AvailabilitySloOptions,
+  AvailabilitySloReport
+} from "./availability-slo.js";
 export { BatchingSinkProcessor, ProcessedObservabilitySink } from "./sink-processor.js";
 export type {
   BatchExporter,

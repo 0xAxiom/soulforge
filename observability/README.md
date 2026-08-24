@@ -33,6 +33,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
+| Availability SLO | `src/availability-slo.ts` | Computes success-rate and latency-SLO status plus error-budget remaining by standard operator dimensions. |
 | Cost per success | `src/cost-per-success.ts` | Ranks spend against successful outcome counts so operators can spot paid loops with zero useful receipts. |
 | Model usage | `src/model-usage.ts` | Summarizes prompt, completion, reasoning, cached-input tokens, and model-call cost by model, provider, session, trace, or soul. |
 | Model cache efficiency | `src/model-cache-efficiency.ts` | Ranks uncached prompt pressure and cache hit rates by model, provider, session, trace, or soul. |
@@ -387,6 +388,30 @@ npx tsx observability/examples/throughput-dashboard.ts
 ```
 
 Failure behavior: invalid clocks, windows, or limits throw synchronously; malformed timestamps are counted and excluded from the window so bad clocks do not fabricate throughput.
+
+## Availability SLO
+
+Use `buildAvailabilitySloReport` when operators need a service-level view instead of raw failures: success rate, error-budget remaining, and optional latency-SLO violations grouped by tool, soul, session, trace, or event name.
+
+```ts
+import { buildAvailabilitySloReport, formatAvailabilitySloReport } from "./src/index.js";
+
+const report = buildAvailabilitySloReport(events, {
+  dimension: "tool",
+  targetSuccessRate: 0.99,
+  latencySloMs: 500,
+  limit: 5
+});
+console.log(formatAvailabilitySloReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/availability-slo.ts
+```
+
+Failure behavior: invalid clocks, windows, success targets, latency SLOs, or limits throw synchronously; malformed timestamps are excluded from the window, and malformed latency values are counted without dropping the event from availability math.
 
 ## Cost per success
 
