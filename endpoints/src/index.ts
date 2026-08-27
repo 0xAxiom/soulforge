@@ -213,3 +213,16 @@ export type {
   AgenticToolExecutor,
   AgenticToolResult,
 } from "./agentic-loop.js";
+
+export {
+  EndpointInitializationIssueCodeSchema,
+  checkEndpointInitialization,
+} from "./initialize.js";
+export type {
+  CheckEndpointInitializationInput,
+  EndpointInitializationIssue,
+  EndpointInitializationIssueCode,
+  EndpointInitializationReceipt,
+  EndpointInitializationResult,
+  EndpointRequiredTool,
+} from "./initialize.js";

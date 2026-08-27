@@ -30,6 +30,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Rate-limit boundary | `src/rate-limit.ts` | Fixed-window per-route/per-subject admission control with 429-shaped failures, `RateLimit-*` headers, and safe receipts. |
 | Endpoint-as-tool adapter | `src/endpoint-tool.ts` | Wraps a validated endpoint route as a callable tool contract and typed invocation artifact without executing business logic. |
 | Agentic loop boundary | `src/agentic-loop.ts` | Runs request → structured tool calls → tool execution → resume loops with max-iteration receipts and fail-closed validation. |
+| Endpoint startup readiness | `src/initialize.ts` | Fail-fast manifest, credential-env, and required-tool checks before an endpoint accepts traffic. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
 | MCP eval scorer discovery | `examples/soulforge-mcp-server/handlers/eval-scorer-index.ts` | Derives `soulforge://eval/scorers` metadata and per-scorer documentation bundles from `eval/score`. |
@@ -190,6 +191,29 @@ npx tsx endpoints/examples/agentic-loop.ts
 ```
 
 Failure behavior: malformed tool-call responses stop before execution, mismatched tool receipts fail as `tool_error`, and exhausted loops return `max_iterations` instead of spinning.
+
+## Endpoint Startup Readiness
+
+Use `checkEndpointInitialization()` during process startup, before a server accepts requests. It parses the endpoint manifest, detects duplicate route contracts, verifies x402 pay-to envs, verifies API-key/webhook credential envs, and confirms caller-declared required tools are available. The result is a safe startup receipt for observability; failures are structured issues, not thrown surprises on the first live request.
+
+```ts
+import { checkEndpointInitialization } from "./endpoints/src/index.js";
+
+const readiness = checkEndpointInitialization({
+  manifest,
+  env: process.env,
+  requiredTools: [{ name: "wallet-profiler", available: Boolean(walletProfiler) }],
+});
+if (!readiness.ok) throw new Error(readiness.issues.map((issue) => issue.code).join(","));
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/initialize.test.ts
+npx tsx endpoints/examples/startup-readiness.ts
+```
+
+Failure behavior: missing payment/auth/webhook credential envs, duplicate routes, unavailable tools, and malformed manifests all fail before route handlers can execute.
 
 ## MCP HTTP Auth Boundary
 
