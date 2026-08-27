@@ -7,6 +7,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Layer | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
 | Memory Blocks | soul frontmatter `memory_blocks`, runtime block snapshots | validated in-context prompt blocks | None | deterministic prompt rendering with named issue codes |
+| Model Context | rich application messages, context budget, pinned/recent hints | lean model-message context plus compression receipt | None | deterministic UIMessage/ModelMessage-style selection with skipped-message receipts |
 | Short-term | typed key/value entries | in-process entries | `Map` mutation only | inspectable during process lifetime |
 | Long-term | namespace, key, JSON value, tags, TTL, provenance | SQLite record | local SQLite write | stable id, timestamps, provenance |
 | Recall | id, text, metadata, embedding backend | ranked recall results | local SQLite vector write | deterministic local hash embeddings |
@@ -17,6 +18,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 
 | Module | Path | Purpose |
 | --- | --- | --- |
+| Model Context | `src/model-context.ts` | Compiles rich application/session messages into lean model context with pinned/recent retention, budget receipts, and skipped-message audit trails. |
 | Short-term | `src/short-term.ts` | Per-session scratch state with a typed `Map` API. |
 | Long-term | `src/long-term.ts` | SQLite key/value memory with tags, optional TTL, and provenance metadata. |
 | Self-edit tool | `src/self-edit.ts` | Explicit memory mutation boundary that turns agent writes/deletes into replayable receipts. |
@@ -49,9 +51,10 @@ npx tsx memory/examples/promotion-plan.ts
 npx tsx memory/examples/session-state.ts
 npx tsx memory/examples/session-lineage.ts
 npx tsx memory/examples/memory-blocks.ts
+npx tsx memory/examples/model-context.ts
 ```
 
-The state-schema example parses a soul frontmatter contract, prints a validation receipt for a runtime state snapshot, and validates a proposed state-write patch before a shared session mutation. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
+The state-schema example parses a soul frontmatter contract, prints a validation receipt for a runtime state snapshot, and validates a proposed state-write patch before a shared session mutation. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The model-context example compiles rich application memory into lean model messages with skipped-message receipts. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
 The example writes `long-term.sqlite`, `recall.sqlite`, and `memory-events.jsonl` under `SOULFORGE_MEMORY_DIR`.
 
@@ -67,6 +70,7 @@ npm run lint
 
 ```ts
 import {
+  compileModelContext,
   executeSelfEditMemoryTool,
   LongTermMemoryStore,
   parseSoulMemoryBlocks,
@@ -85,6 +89,13 @@ import {
 
 const shortTerm = new ShortTermMemory<string>();
 shortTerm.set("current-url", "https://example.com");
+
+const contextReceipt = compileModelContext([
+  { id: "policy", role: "system", content: "Receipt-backed claims only.", pinned: true },
+  { id: "blob", role: "tool", content: "large retrieval blob".repeat(200), importance: 0.1 },
+  { id: "turn", role: "user", content: "Answer from compressed context." }
+], { maxChars: 220, preserveRecentCount: 1 });
+console.log(contextReceipt.included_message_ids);
 
 const blockContract = parseSoulMemoryBlocks(`---\nmemory_blocks:\n  - label: user_context\n    description: durable user context\n    char_limit: 2000\n    tier: core\n    required: true\n---\n`);
 if (blockContract.contract) {

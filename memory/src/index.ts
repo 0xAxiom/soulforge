@@ -67,6 +67,17 @@ export type {
 } from "./procedural.js";
 export { formatMemoryPromotionPlan, planMemoryPromotion } from "./promotion.js";
 export { parseSoulMemoryBlocks, renderMemoryBlockPrompt, validateMemoryBlockSnapshot } from "./memory-blocks.js";
+export { compileModelContext, renderModelContext } from "./model-context.js";
+export type {
+  AppMemoryMessage,
+  AppMemoryMessageRole,
+  CompileModelContextOptions,
+  ModelContextCompileReceipt,
+  ModelContextIssue,
+  ModelContextIssueCode,
+  ModelContextMessage,
+  ModelContextSkippedMessage
+} from "./model-context.js";
 export type {
   MemoryBlockContract,
   MemoryBlockDeclaration,
