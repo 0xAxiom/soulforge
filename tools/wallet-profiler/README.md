@@ -50,6 +50,7 @@ interface WalletProfile {
   recentTransactions: RecentTransaction[];
   flowSummary: WalletFlowSummary; // direction, top counterparties, compact flow digest
   behaviorSummary: WalletBehaviorSummary; // behavior tags, confidence, planner notes
+  authoritySummary: WalletAuthoritySummary; // signing/outbound readiness, caveats
   riskFlags: string[];            // thin_history, partial_profile, contract_account, etc.
   agentDigest: string;            // compact planner/evaluator prompt input
   summary: string;                // legacy one-sentence human summary
@@ -60,7 +61,7 @@ interface WalletProfile {
 
 ### Agent digest + risk flags + flow/behavior summaries
 
-Every successful profile includes `agentDigest`, a compact line intended for downstream agents, `flowSummary`, a deterministic summary of sampled transaction direction and top counterparties, `behaviorSummary`, a deterministic classifier for planner-facing wallet use, and `riskFlags`, a deterministic list of caveats. Current flags include:
+Every successful profile includes `agentDigest`, a compact line intended for downstream agents, `flowSummary`, a deterministic summary of sampled transaction direction and top counterparties, `behaviorSummary`, a deterministic classifier for planner-facing wallet use, `authoritySummary`, a deterministic signing/outbound-readiness boundary, and `riskFlags`, a deterministic list of caveats. Current flags include:
 
 - `no_transaction_history`
 - `thin_history`
@@ -73,12 +74,14 @@ Every successful profile includes `agentDigest`, a compact line intended for dow
 For tests or offline pipelines, use the pure helpers directly:
 
 ```ts
-import { buildWalletAgentDigest, classifyWalletBehavior, inferWalletRiskFlags, summarizeWalletFlow } from "./tools/wallet-profiler/src/index.js";
+import { assessWalletAuthority, buildWalletAgentDigest, classifyWalletBehavior, inferWalletRiskFlags, summarizeWalletFlow } from "./tools/wallet-profiler/src/index.js";
 ```
 
 `flowSummary.direction` is one of `inbound_only`, `outbound_only`, `mixed`, or `none`; `topCounterparties` ranks sampled counterparties by interaction count and value so planner agents can distinguish an exchange-like wallet from a wallet with one recurring peer.
 
 `behaviorSummary` turns balance, flow, token-count, and risk signals into planner-safe tags and notes. `primaryUseCase` is one of `cold_wallet`, `active_eoa`, `contract_account`, `collector`, `flow_sink`, `flow_sender`, or `unknown`; `confidence` stays `low` for partial or unfunded profiles so downstream agents do not over-trust thin samples.
+
+`authoritySummary` keeps action readiness separate from behavior classification. It reports `status` (`eoa_possible`, `contract_control_required`, `unknown_unfunded`, or `needs_verification`), `canLikelySign`, `outboundReady`, caveats, and a digest that downstream agents can quote before planning paid or signing workflows.
 
 ### Activity tiers
 

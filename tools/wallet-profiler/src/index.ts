@@ -88,6 +88,7 @@ export interface WalletProfile {
   readonly riskFlags: readonly string[];
   readonly flowSummary: WalletFlowSummary;
   readonly behaviorSummary: WalletBehaviorSummary;
+  readonly authoritySummary: WalletAuthoritySummary;
   readonly agentDigest: string;
   readonly summary: string;
   readonly fetchedAt: string;
@@ -172,6 +173,13 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     riskFlags,
     flowSummary
   });
+  const authoritySummary = assessWalletAuthority({
+    nativeBalanceWei: balanceBigInt.toString(10),
+    transactionCount: txCount,
+    isContract,
+    riskFlags,
+    flowSummary
+  });
   const agentDigest = buildWalletAgentDigest({
     address: input.address,
     network: input.network,
@@ -184,7 +192,8 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     recentTransactions,
     riskFlags,
     flowSummary,
-    behaviorSummary
+    behaviorSummary,
+    authoritySummary
   });
   const summary = buildSummary(input.address, nativeBalance, config.nativeSymbol, txCount, activityTier, isContract, tokenBalances.length);
 
@@ -204,6 +213,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     riskFlags,
     flowSummary,
     behaviorSummary,
+    authoritySummary,
     agentDigest,
     summary,
     fetchedAt: new Date().toISOString(),
@@ -351,6 +361,7 @@ export interface WalletDigestInput {
   readonly riskFlags: readonly string[];
   readonly flowSummary?: WalletFlowSummary;
   readonly behaviorSummary?: WalletBehaviorSummary;
+  readonly authoritySummary?: WalletAuthoritySummary;
 }
 
 export type WalletFlowDirection = "inbound_only" | "outbound_only" | "mixed" | "none";
@@ -408,6 +419,24 @@ export interface WalletBehaviorSummary {
   readonly confidence: "low" | "medium" | "high";
   readonly tags: readonly WalletBehaviorTag[];
   readonly plannerNotes: readonly string[];
+  readonly digest: string;
+}
+
+export type WalletAuthorityStatus = "eoa_possible" | "contract_control_required" | "unknown_unfunded" | "needs_verification";
+
+export interface WalletAuthorityInput {
+  readonly nativeBalanceWei: string;
+  readonly transactionCount: number;
+  readonly isContract: boolean;
+  readonly riskFlags: readonly string[];
+  readonly flowSummary: WalletFlowSummary;
+}
+
+export interface WalletAuthoritySummary {
+  readonly status: WalletAuthorityStatus;
+  readonly canLikelySign: boolean;
+  readonly outboundReady: boolean;
+  readonly caveats: readonly string[];
   readonly digest: string;
 }
 
@@ -515,6 +544,35 @@ export function classifyWalletBehavior(input: WalletBehaviorInput): WalletBehavi
   return { primaryUseCase, confidence, tags, plannerNotes, digest };
 }
 
+export function assessWalletAuthority(input: WalletAuthorityInput): WalletAuthoritySummary {
+  const caveats: string[] = [];
+  const hasNativeBalance = parseWeiDecimal(input.nativeBalanceWei) > 0n;
+  const partial = input.riskFlags.includes("partial_profile");
+
+  if (partial) caveats.push("Profile is partial; verify current balance and nonce before planning paid or signing work.");
+  if (input.riskFlags.includes("thin_history")) caveats.push("Thin history is weak evidence of wallet control.");
+  if (input.flowSummary.direction === "inbound_only") caveats.push("Recent flow is inbound-only; do not infer spend authority from deposits.");
+  if (!hasNativeBalance) caveats.push("No native balance observed; outbound gas spend is not ready from this profile alone.");
+
+  let status: WalletAuthorityStatus;
+  if (input.isContract) {
+    status = "contract_control_required";
+    caveats.push("Contract account requires an account-abstraction or contract-specific control path.");
+  } else if (input.transactionCount === 0 && !hasNativeBalance) {
+    status = "unknown_unfunded";
+  } else if (partial || input.flowSummary.direction === "inbound_only") {
+    status = "needs_verification";
+  } else {
+    status = "eoa_possible";
+  }
+
+  const canLikelySign = status === "eoa_possible" || status === "needs_verification";
+  const outboundReady = status === "eoa_possible" && hasNativeBalance && !partial;
+  const digest = buildWalletAuthorityDigest(status, canLikelySign, outboundReady, caveats);
+
+  return { status, canLikelySign, outboundReady, caveats, digest };
+}
+
 export function buildWalletAgentDigest(input: WalletDigestInput): string {
   const kind = input.isContract ? "contract" : "EOA";
   const recent = input.recentTransactions.length > 0
@@ -526,7 +584,18 @@ export function buildWalletAgentDigest(input: WalletDigestInput): string {
   const flags = input.riskFlags.length > 0 ? input.riskFlags.join(", ") : "none";
   const flow = input.flowSummary ? ` Flow: ${input.flowSummary.digest}` : "";
   const behavior = input.behaviorSummary ? ` Behavior: ${input.behaviorSummary.digest}.` : "";
-  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.${flow}${behavior}`;
+  const authority = input.authoritySummary ? ` Authority: ${input.authoritySummary.digest}.` : "";
+  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.${flow}${behavior}${authority}`;
+}
+
+function buildWalletAuthorityDigest(
+  status: WalletAuthorityStatus,
+  canLikelySign: boolean,
+  outboundReady: boolean,
+  caveats: readonly string[]
+): string {
+  const caveatText = caveats.length > 0 ? `; ${String(caveats.length)} caveat${caveats.length === 1 ? "" : "s"}` : "";
+  return `${status}; sign=${String(canLikelySign)}; outbound=${String(outboundReady)}${caveatText}`;
 }
 
 function inferPrimaryUseCase(input: WalletBehaviorInput, tags: readonly WalletBehaviorTag[]): WalletBehaviorSummary["primaryUseCase"] {
@@ -594,6 +663,12 @@ function parseEthToWei(valueEth: string): bigint {
   const [whole = "0", fraction = ""] = trimmed.split(".");
   const paddedFraction = fraction.padEnd(18, "0").slice(0, 18);
   return BigInt(whole) * 10n ** 18n + BigInt(paddedFraction || "0");
+}
+
+function parseWeiDecimal(value: string): bigint {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return 0n;
+  return BigInt(trimmed);
 }
 
 function shortAddress(address: string): string {

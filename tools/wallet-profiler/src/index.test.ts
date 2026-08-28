@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, buildWalletAgentDigest, classifyWalletBehavior, inferWalletRiskFlags, summarizeWalletFlow } from "./index.js";
+import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, assessWalletAuthority, buildWalletAgentDigest, classifyWalletBehavior, inferWalletRiskFlags, summarizeWalletFlow } from "./index.js";
 
 describe("WalletProfilerInputSchema", () => {
   it("accepts a valid base address", () => {
@@ -193,6 +193,67 @@ describe("WalletProfilerInputSchema", () => {
     expect(behavior.confidence).toBe("low");
     expect(behavior.tags).toEqual(["new_wallet", "partial_profile"]);
     expect(behavior.plannerNotes.length).toBe(2);
+  });
+
+  it("assesses EOA outbound authority separately from behavior", () => {
+    const authority = assessWalletAuthority({
+      nativeBalanceWei: "100000000000000000",
+      transactionCount: 12,
+      isContract: false,
+      riskFlags: [],
+      flowSummary: summarizeWalletFlow("0x2222222222222222222222222222222222222222", [
+        {
+          hash: "0x1",
+          blockNumber: 1,
+          timestamp: "2026-07-02T00:00:00.000Z",
+          from: "0x2222222222222222222222222222222222222222",
+          to: "0x1111111111111111111111111111111111111111",
+          valueEth: "0.01",
+          isInbound: false
+        }
+      ])
+    });
+
+    expect(authority.status).toBe("eoa_possible");
+    expect(authority.canLikelySign).toBe(true);
+    expect(authority.outboundReady).toBe(true);
+    expect(authority.digest).toContain("outbound=true");
+  });
+
+  it("fails closed for contract and inbound-only authority signals", () => {
+    const inboundFlow = summarizeWalletFlow("0x2222222222222222222222222222222222222222", [
+      {
+        hash: "0x1",
+        blockNumber: 1,
+        timestamp: "2026-07-02T00:00:00.000Z",
+        from: "0x1111111111111111111111111111111111111111",
+        to: "0x2222222222222222222222222222222222222222",
+        valueEth: "1",
+        isInbound: true
+      }
+    ]);
+
+    const inbound = assessWalletAuthority({
+      nativeBalanceWei: "1000000000000000000",
+      transactionCount: 4,
+      isContract: false,
+      riskFlags: [],
+      flowSummary: inboundFlow
+    });
+    expect(inbound.status).toBe("needs_verification");
+    expect(inbound.outboundReady).toBe(false);
+    expect(inbound.caveats).toContain("Recent flow is inbound-only; do not infer spend authority from deposits.");
+
+    const contract = assessWalletAuthority({
+      nativeBalanceWei: "1000000000000000000",
+      transactionCount: 40,
+      isContract: true,
+      riskFlags: [],
+      flowSummary: summarizeWalletFlow("0x2222222222222222222222222222222222222222", [])
+    });
+    expect(contract.status).toBe("contract_control_required");
+    expect(contract.canLikelySign).toBe(false);
+    expect(contract.outboundReady).toBe(false);
   });
 
   it("builds an agent-digestible wallet summary", () => {

@@ -56,6 +56,11 @@ async function main(): Promise<void> {
   console.log(`Risk Flags: ${p.riskFlags.length > 0 ? p.riskFlags.join(", ") : "none"}`);
   console.log(`Flow:       ${p.flowSummary.digest}`);
   console.log(`Behavior:   ${p.behaviorSummary.digest}`);
+  console.log(`Authority:  ${p.authoritySummary.digest}`);
+  if (p.authoritySummary.caveats.length > 0) {
+    console.log("Authority caveats:");
+    for (const caveat of p.authoritySummary.caveats) console.log(`  • ${caveat}`);
+  }
   if (p.behaviorSummary.plannerNotes.length > 0) {
     console.log("Planner notes:");
     for (const note of p.behaviorSummary.plannerNotes) console.log(`  • ${note}`);
