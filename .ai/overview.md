@@ -25,7 +25,11 @@ When building a new agent, emit this orientation receipt before implementation s
   "module_reads": ["memory/README.md", "endpoints/README.md", "eval/README.md", "observability/README.md"],
   "routing_receipt_path": ".ai/task-routing.md",
   "nearest_examples_checked": ["endpoints/examples/personal-ops", "endpoints/examples/a2a-wallet-analyst"],
+  "output_contract": "standalone agent implementation with typed request/response schemas, eval goldens, JSONL observability, env docs, and README usage",
+  "side_effects": ["local file writes", "local test/eval/trace writes"],
+  "validation_before_side_effects": true,
   "generator_used": false,
+  "generator_primary_interface": false,
   "implementation_start_allowed": true,
   "blocker_reason": null
 }
@@ -36,10 +40,11 @@ Then:
 1. Translate the instruction into primitives.
 2. Read `.ai/task-routing.md` and fill its routing receipt.
 3. Inspect neighboring examples and module READMEs.
-4. Implement explicit files with typed contracts, evals, observability, and docs.
-5. Use the generator only if a scaffold speeds up the starting structure.
+4. Name the expected output contract, side effects, and validation-before-side-effect ordering in the orientation receipt.
+5. Implement explicit files with typed contracts, evals, observability, and docs.
+6. Use the generator only if a scaffold speeds up the starting structure.
 
-Set `orientation_status` to `"blocked"`, `implementation_start_allowed` to `false`, and fill `blocker_reason` before editing when any required read is missing, no neighboring example was inspected, the routing receipt is absent, or the request would be handled by the generator as the primary artifact. A scaffold can accelerate work, but it cannot replace orientation, routing, example inspection, or module README review.
+Set `orientation_status` to `"blocked"`, `implementation_start_allowed` to `false`, `validation_before_side_effects` to `false` when ordering is unresolved, `generator_primary_interface` to `false`, and fill `blocker_reason` before editing when any required read is missing, no neighboring example was inspected, the routing receipt is absent, the output contract is vague, side effects are unnamed, validation/receipt persistence would happen after writes, network, spend, or social actions, or the request would be handled by the generator as the primary artifact. A scaffold can accelerate work, but it cannot replace orientation, routing, example inspection, module README review, or an explicit contract for the first side effect.
 
 Optional accelerator:
 
