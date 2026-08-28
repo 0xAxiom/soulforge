@@ -214,6 +214,19 @@ export type {
   AgenticToolResult,
 } from "./agentic-loop.js";
 
+export { runValidatedEndpointHandler } from "./validation-retry.js";
+export type {
+  EndpointValidationAttemptReceipt,
+  EndpointValidationFeedbackBuilder,
+  EndpointValidationIssue,
+  EndpointValidationRetryContext,
+  EndpointValidationRetryHandler,
+  EndpointValidationRetryReceipt,
+  EndpointValidationRetryResult,
+  EndpointValidationRetryStatus,
+  RunValidatedEndpointHandlerOptions,
+} from "./validation-retry.js";
+
 export {
   EndpointInitializationIssueCodeSchema,
   checkEndpointInitialization,

@@ -130,7 +130,8 @@
         "endpoints/examples/social-channel-ingress",
         "endpoints/examples/soulforge-launch",
         "endpoints/examples/soulforge-mcp-server",
-        "endpoints/examples/idempotency-boundary.ts"
+        "endpoints/examples/idempotency-boundary.ts",
+        "endpoints/examples/validation-retry.ts"
       ],
       "tests": [
         "npm run test -- endpoints"

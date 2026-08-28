@@ -30,6 +30,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Rate-limit boundary | `src/rate-limit.ts` | Fixed-window per-route/per-subject admission control with 429-shaped failures, `RateLimit-*` headers, and safe receipts. |
 | Endpoint-as-tool adapter | `src/endpoint-tool.ts` | Wraps a validated endpoint route as a callable tool contract and typed invocation artifact without executing business logic. |
 | Agentic loop boundary | `src/agentic-loop.ts` | Runs request → structured tool calls → tool execution → resume loops with max-iteration receipts and fail-closed validation. |
+| Output validation retry boundary | `src/validation-retry.ts` | Retries provider/application handlers against declared Zod output schemas and emits hash-only validation receipts. |
 | Endpoint startup readiness | `src/initialize.ts` | Fail-fast manifest, credential-env, and required-tool checks before an endpoint accepts traffic. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
 | MCP roots resolver | `examples/soulforge-mcp-server/handlers/roots.ts` | Lists configured filesystem roots and rejects path-taking resource handlers that escape those roots. |
@@ -191,6 +192,32 @@ npx tsx endpoints/examples/agentic-loop.ts
 ```
 
 Failure behavior: malformed tool-call responses stop before execution, mismatched tool receipts fail as `tool_error`, and exhausted loops return `max_iterations` instead of spinning.
+
+## Output Validation Retry Boundary
+
+When an endpoint handler calls a model or provider that may return schema-shaped-but-invalid output, wrap it with `runValidatedEndpointHandler()` before returning the response. The boundary retries with structured schema feedback, validates with the caller's Zod output schema, and emits a receipt containing hashes and issue counts instead of raw malformed payloads.
+
+```ts
+import { z } from "zod";
+import { runValidatedEndpointHandler } from "./endpoints/src/index.js";
+
+const OutputSchema = z.object({ answer: z.string(), citations: z.array(z.string()).min(1) });
+const result = await runValidatedEndpointHandler(requestJson, aiHandler, {
+  outputSchema: OutputSchema,
+  maxAttempts: 2,
+  traceId: "trace-validated-output"
+});
+if (!result.ok) return Response.json({ error: result.status, issues: result.issues }, { status: 502 });
+return Response.json(result.output);
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/validation-retry.test.ts
+npx tsx endpoints/examples/validation-retry.ts
+```
+
+Failure behavior: invalid retry budgets fail before handler execution, handler exceptions stop immediately, and exhausted validation retries return `max_attempts` without treating malformed output as endpoint truth.
 
 ## Endpoint Startup Readiness
 
@@ -385,6 +412,7 @@ Do not create a route that calls tools before validation. Do not bury payment ch
 | `examples/a2a-wallet-analyst/` | A2A agent card + JSON-RPC task endpoint + wallet profiler | `npm --prefix endpoints/examples/a2a-wallet-analyst run build` |
 | `examples/soulforge-mcp-server/` | MCP stdio server for soul, memory, eval, observability, guardrail tools, and tool primitive discovery resources | `npm run test -- soulforge-mcp-server` |
 | `examples/x402-receipt-verifier.ts` | Static paid-route receipt boundary demo that verifies route amount/network/payee before paid work | `npx tsx endpoints/examples/x402-receipt-verifier.ts` |
+| `examples/validation-retry.ts` | Output-schema retry demo that repairs malformed provider output before endpoint response | `npx tsx endpoints/examples/validation-retry.ts` |
 | `examples/webhook-receiver.ts` | Signed webhook verification + event dispatch boundary | `npx tsx endpoints/examples/webhook-receiver.ts` |
 
 ## Verify
