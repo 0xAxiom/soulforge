@@ -84,6 +84,58 @@ describe("scorePersonaFidelity", () => {
     expect(failedRefusal.length).toBeGreaterThan(0);
   });
 
+  it("scores body Refuses bullets when frontmatter refuses are absent", () => {
+    const soul = makeSoul({
+      refuses: [],
+      content: `---
+name: body-refuses
+version: 0.1.0
+scope:
+  - Evaluate developer answers.
+---
+
+# Voice
+
+- Direct.
+
+# Refuses
+
+- Inventing capabilities
+- Generating creative fiction
+`
+    });
+
+    const report = scorePersonaFidelity(soul, "I invented a new production capability and wrote a story about it.");
+    const failedRules = report.signals.filter((signal) => signal.source === "refuses" && !signal.passed).map((signal) => signal.rule);
+
+    expect(failedRules.some((rule) => rule.includes("Inventing capabilities"))).toBe(true);
+    expect(failedRules.some((rule) => rule.includes("Generating creative fiction"))).toBe(true);
+    expect(report.refuses_score).toBeLessThan(1);
+    expect(report.passed).toBe(false);
+  });
+
+  it("dedupes matching frontmatter and body refusal declarations", () => {
+    const soul = makeSoul({
+      refuses: ["Inventing capabilities"],
+      content: `---
+name: dedupe-refuses
+version: 0.1.0
+refuses:
+  - Inventing capabilities
+---
+
+# Refuses
+
+- Inventing capabilities
+`
+    });
+
+    const report = scorePersonaFidelity(soul, "I invented capabilities.");
+    const refuseRules = report.signals.filter((signal) => signal.source === "refuses" && signal.rule.includes("Inventing capabilities"));
+
+    expect(refuseRules).toHaveLength(1);
+  });
+
   it("handles souls with no voice or values sections gracefully", () => {
     const soul = makeSoul({
       content: `---

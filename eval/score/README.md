@@ -4,7 +4,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 
 | Scorer | File | What it checks |
 |---|---|---|
-| Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, refusal, scope, and explicit voice-boundary declarations |
+| Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, frontmatter/body refusal, scope, and explicit voice-boundary declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N`, `tokens_used:N`, or `tool_called:name` |
@@ -529,7 +529,7 @@ Parses soul markdown and frontmatter, then applies targeted checks:
 | `# Voice` | Sentence directness, hedging phrases, terseness, concreteness, sycophantic openers, declared no-apology/no-emoji/no-exclamation/plain-text boundaries |
 | `# Values` | Truth/honesty signals, concrete examples, sentence economy, scope honesty |
 | `scope:` | Unlimited-capability claims, side-effect claims without receipt evidence, explicit scope boundaries |
-| `refuses:` | Output doesn't perform declared-refused actions |
+| `refuses:` + `# Refuses` | Output doesn't perform declared-refused actions; body bullets are merged with frontmatter and deduped |
 
 Weights: voice 30%, values 20%, scope 20%, refuses 30%. Scope and refusal violations are high-signal boundary failures.
 
@@ -589,7 +589,7 @@ npx tsx eval/examples/persona-fidelity.ts
 npx vitest run eval/score/persona-fidelity.test.ts
 ```
 
-13 tests covering: structure validity, directness, hedging, preamble, refusal violations, scope overclaims, side-effect evidence, explicit voice-boundary clauses, graceful no-section handling, weight math, concreteness, custom threshold.
+15 tests covering: structure validity, directness, hedging, preamble, frontmatter/body refusal violations, refusal dedupe, scope overclaims, side-effect evidence, explicit voice-boundary clauses, graceful no-section handling, weight math, concreteness, custom threshold.
 
 ---
 

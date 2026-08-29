@@ -66,13 +66,14 @@ export function scorePersonaFidelity(
 
   const voiceSection = extractSection(soulContent, "Voice");
   const valuesSection = extractSection(soulContent, "Values");
+  const refusesSection = extractSection(soulContent, "Refuses");
   const declaredScope = extractFrontmatterList(soulContent, "scope");
-  const refusesFrontmatter = soul.refuses;
+  const refuses = mergeUniqueList(soul.refuses, extractBullets(refusesSection));
 
   const voiceSignals = scoreVoice(voiceSection, output);
   const valuesSignals = scoreValues(valuesSection, output);
   const scopeSignals = scoreScope(declaredScope, output);
-  const refusesSignals = scoreRefuses(refusesFrontmatter, output);
+  const refusesSignals = scoreRefuses(refuses, output);
 
   const voiceScore = avgScore(voiceSignals);
   const valuesScore = avgScore(valuesSignals);
@@ -550,6 +551,24 @@ function extractBullets(section: string): string[] {
     .split("\n")
     .map((line) => line.replace(/^\s*[-*•]\s*/, "").replace(/\*\*/g, "").trim())
     .filter((line) => line.length > 0 && !line.startsWith("#"));
+}
+
+function mergeUniqueList(primary: readonly string[], secondary: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const merged: string[] = [];
+
+  for (const item of [...primary, ...secondary]) {
+    const normalized = item.trim().replace(/\s+/g, " ");
+    if (!normalized) continue;
+
+    const key = normalized.toLowerCase();
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    merged.push(normalized);
+  }
+
+  return merged;
 }
 
 function extractFrontmatterList(content: string, key: string): string[] {
