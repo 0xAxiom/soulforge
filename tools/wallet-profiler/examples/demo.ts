@@ -55,6 +55,7 @@ async function main(): Promise<void> {
   console.log(p.agentDigest);
   console.log(`Risk Flags: ${p.riskFlags.length > 0 ? p.riskFlags.join(", ") : "none"}`);
   console.log(`Flow:       ${p.flowSummary.digest}`);
+  console.log(`Recency:    ${p.recencySummary.digest}`);
   console.log(`Behavior:   ${p.behaviorSummary.digest}`);
   console.log(`Authority:  ${p.authoritySummary.digest}`);
   if (p.authoritySummary.caveats.length > 0) {

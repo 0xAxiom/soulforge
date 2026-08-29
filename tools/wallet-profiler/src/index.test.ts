@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, assessWalletAuthority, buildWalletAgentDigest, classifyWalletBehavior, inferWalletRiskFlags, summarizeWalletFlow } from "./index.js";
+import { WalletProfilerInputSchema, SUPPORTED_NETWORKS, assessWalletAuthority, buildWalletAgentDigest, classifyWalletBehavior, inferWalletRiskFlags, summarizeWalletFlow, summarizeWalletRecency } from "./index.js";
 
 describe("WalletProfilerInputSchema", () => {
   it("accepts a valid base address", () => {
@@ -254,6 +254,45 @@ describe("WalletProfilerInputSchema", () => {
     expect(contract.status).toBe("contract_control_required");
     expect(contract.canLikelySign).toBe(false);
     expect(contract.outboundReady).toBe(false);
+  });
+
+  it("summarizes recent activity freshness with malformed timestamp accounting", () => {
+    const recency = summarizeWalletRecency({
+      now: new Date("2026-08-28T00:00:00.000Z"),
+      recentTransactions: [
+        {
+          hash: "0x1",
+          blockNumber: 1,
+          timestamp: "2026-08-27T00:00:00.000Z",
+          from: "0x1111111111111111111111111111111111111111",
+          to: "0x2222222222222222222222222222222222222222",
+          valueEth: "0.1",
+          isInbound: true
+        },
+        {
+          hash: "0x2",
+          blockNumber: 2,
+          timestamp: "not-a-date",
+          from: "0x2222222222222222222222222222222222222222",
+          to: "0x3333333333333333333333333333333333333333",
+          valueEth: "0.2",
+          isInbound: false
+        }
+      ]
+    });
+
+    expect(recency.tier).toBe("fresh");
+    expect(recency.newestAgeDays).toBe(1);
+    expect(recency.malformedTimestamps).toBe(1);
+    expect(recency.digest).toContain("fresh; newest sampled tx 1 day old");
+  });
+
+  it("returns unknown recency when no parseable timestamps exist", () => {
+    const recency = summarizeWalletRecency([]);
+
+    expect(recency.tier).toBe("unknown");
+    expect(recency.newestTimestamp).toBeNull();
+    expect(recency.digest).toBe("no timestamped recent activity sample");
   });
 
   it("builds an agent-digestible wallet summary", () => {

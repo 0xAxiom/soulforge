@@ -87,6 +87,7 @@ export interface WalletProfile {
   readonly recentTransactions: readonly RecentTransaction[];
   readonly riskFlags: readonly string[];
   readonly flowSummary: WalletFlowSummary;
+  readonly recencySummary: WalletRecencySummary;
   readonly behaviorSummary: WalletBehaviorSummary;
   readonly authoritySummary: WalletAuthoritySummary;
   readonly agentDigest: string;
@@ -165,6 +166,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     errors
   });
   const flowSummary = summarizeWalletFlow(input.address, recentTransactions);
+  const recencySummary = summarizeWalletRecency(recentTransactions);
   const behaviorSummary = classifyWalletBehavior({
     transactionCount: txCount,
     activityTier,
@@ -192,6 +194,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     recentTransactions,
     riskFlags,
     flowSummary,
+    recencySummary,
     behaviorSummary,
     authoritySummary
   });
@@ -212,6 +215,7 @@ export async function profileWallet(rawInput: WalletProfilerInput): Promise<Wall
     recentTransactions,
     riskFlags,
     flowSummary,
+    recencySummary,
     behaviorSummary,
     authoritySummary,
     agentDigest,
@@ -360,6 +364,7 @@ export interface WalletDigestInput {
   readonly recentTransactions: readonly RecentTransaction[];
   readonly riskFlags: readonly string[];
   readonly flowSummary?: WalletFlowSummary;
+  readonly recencySummary?: WalletRecencySummary;
   readonly behaviorSummary?: WalletBehaviorSummary;
   readonly authoritySummary?: WalletAuthoritySummary;
 }
@@ -381,6 +386,18 @@ export interface WalletFlowSummary {
   readonly outboundCount: number;
   readonly uniqueCounterparties: number;
   readonly topCounterparties: readonly WalletCounterpartySummary[];
+  readonly digest: string;
+}
+
+export type WalletRecencyTier = "fresh" | "recent" | "stale" | "unknown";
+
+export interface WalletRecencySummary {
+  readonly tier: WalletRecencyTier;
+  readonly newestTimestamp: string | null;
+  readonly oldestTimestamp: string | null;
+  readonly newestAgeDays: number | null;
+  readonly sampledTransactions: number;
+  readonly malformedTimestamps: number;
   readonly digest: string;
 }
 
@@ -412,6 +429,11 @@ export interface WalletBehaviorInput {
   readonly tokenBalances: readonly TokenBalance[];
   readonly riskFlags: readonly string[];
   readonly flowSummary: WalletFlowSummary;
+}
+
+export interface WalletRecencyInput {
+  readonly recentTransactions: readonly RecentTransaction[];
+  readonly now?: Date;
 }
 
 export interface WalletBehaviorSummary {
@@ -499,6 +521,51 @@ export function summarizeWalletFlow(address: string, recentTransactions: readonl
   };
 }
 
+function isWalletRecencyInput(input: readonly RecentTransaction[] | WalletRecencyInput): input is WalletRecencyInput {
+  return !Array.isArray(input);
+}
+
+export function summarizeWalletRecency(input: readonly RecentTransaction[] | WalletRecencyInput): WalletRecencySummary {
+  const hasOptions = isWalletRecencyInput(input);
+  const recentTransactions = hasOptions ? input.recentTransactions : input;
+  const nowMs = hasOptions && input.now ? input.now.getTime() : Date.now();
+  const validTimes: number[] = recentTransactions
+    .map((tx) => Date.parse(tx.timestamp))
+    .filter((time) => Number.isFinite(time))
+    .sort((a, b) => a - b);
+  const malformedTimestamps = recentTransactions.length - validTimes.length;
+
+  if (validTimes.length === 0) {
+    return {
+      tier: "unknown",
+      newestTimestamp: null,
+      oldestTimestamp: null,
+      newestAgeDays: null,
+      sampledTransactions: recentTransactions.length,
+      malformedTimestamps,
+      digest: recentTransactions.length === 0
+        ? "no timestamped recent activity sample"
+        : `no parseable timestamps in ${String(recentTransactions.length)} sampled txs`
+    };
+  }
+
+  const oldest = validTimes[0] ?? 0;
+  const newest = validTimes[validTimes.length - 1] ?? oldest;
+  const newestAgeDays = Math.max(0, Math.floor((nowMs - newest) / 86_400_000));
+  const tier: WalletRecencyTier = newestAgeDays <= 7 ? "fresh" : newestAgeDays <= 90 ? "recent" : "stale";
+  const malformedText = malformedTimestamps > 0 ? `; ${String(malformedTimestamps)} malformed timestamp${malformedTimestamps === 1 ? "" : "s"}` : "";
+
+  return {
+    tier,
+    newestTimestamp: new Date(newest).toISOString(),
+    oldestTimestamp: new Date(oldest).toISOString(),
+    newestAgeDays,
+    sampledTransactions: recentTransactions.length,
+    malformedTimestamps,
+    digest: `${tier}; newest sampled tx ${String(newestAgeDays)} day${newestAgeDays === 1 ? "" : "s"} old across ${String(recentTransactions.length)} sampled txs${malformedText}`
+  };
+}
+
 export function inferWalletRiskFlags(input: WalletRiskInput): string[] {
   const flags: string[] = [];
   if (input.transactionCount === 0) flags.push("no_transaction_history");
@@ -583,9 +650,10 @@ export function buildWalletAgentDigest(input: WalletDigestInput): string {
     : "no token balances loaded";
   const flags = input.riskFlags.length > 0 ? input.riskFlags.join(", ") : "none";
   const flow = input.flowSummary ? ` Flow: ${input.flowSummary.digest}` : "";
+  const recency = input.recencySummary ? ` Recency: ${input.recencySummary.digest}.` : "";
   const behavior = input.behaviorSummary ? ` Behavior: ${input.behaviorSummary.digest}.` : "";
   const authority = input.authoritySummary ? ` Authority: ${input.authoritySummary.digest}.` : "";
-  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.${flow}${behavior}${authority}`;
+  return `${input.network} ${kind} ${input.address}: ${input.nativeBalance} ${input.nativeSymbol}, ${String(input.transactionCount)} txs (${input.activityTier}), ${recent}. Tokens: ${tokens}. Risk flags: ${flags}.${flow}${recency}${behavior}${authority}`;
 }
 
 function buildWalletAuthorityDigest(
