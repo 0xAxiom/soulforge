@@ -99,3 +99,13 @@ export type {
   MemoryPromotionPlan,
   MemoryPromotionSignal
 } from "./promotion.js";
+export { buildGitMemorySnapshot, writeGitMemorySnapshot } from "./git-snapshot.js";
+export type {
+  GitMemoryRecord,
+  GitMemorySnapshot,
+  GitMemorySnapshotFile,
+  GitMemorySnapshotIssue,
+  GitMemorySnapshotManifest,
+  GitMemorySnapshotOptions,
+  WriteGitMemorySnapshotReceipt
+} from "./git-snapshot.js";

@@ -11,6 +11,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Short-term | typed key/value entries | in-process entries | `Map` mutation only | inspectable during process lifetime |
 | Long-term | namespace, key, JSON value, tags, TTL, provenance | SQLite record | local SQLite write | stable id, timestamps, provenance |
 | Recall | id, text, metadata, embedding backend | ranked recall results | local SQLite vector write | deterministic local hash embeddings |
+| Git Snapshot | memory records, namespace, text or JSON value | deterministic Markdown files plus manifest | optional local file writes | stable paths, sorted JSON, SHA-256 content hashes |
 | Reflect | session id, transcript turns, tags, correlation ids | summary, facts, decisions, open questions | long-term + recall writes, telemetry | transcript SHA-256 and provenance |
 | Session | session id, full transcript, state snapshot, state write patch, optional parent session lineage, TTL | SQLite session record, state-write receipts, root→leaf lineage chains | local SQLite write | full transcript + state for deterministic resumption; replayable shared-state writes; ancestry across compression/fork handoffs |
 
@@ -23,6 +24,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Long-term | `src/long-term.ts` | SQLite key/value memory with tags, optional TTL, and provenance metadata. |
 | Self-edit tool | `src/self-edit.ts` | Explicit memory mutation boundary that turns agent writes/deletes into replayable receipts. |
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
+| Git Snapshot | `src/git-snapshot.ts` | Renders selected memory records into deterministic, git-trackable Markdown files plus a manifest and write receipt. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Promotion Planner | `src/promotion.ts` | Deterministically maps explicit tier-promotion signals into replayable memory actions before callers mutate storage. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history; `lineage()` returns available parent→child ancestry across compression or fork boundaries. |
@@ -52,7 +54,10 @@ npx tsx memory/examples/session-state.ts
 npx tsx memory/examples/session-lineage.ts
 npx tsx memory/examples/memory-blocks.ts
 npx tsx memory/examples/model-context.ts
+npx tsx memory/examples/git-snapshot.ts
 ```
+
+The git-snapshot example renders selected memory records into a temporary git-trackable folder, writes deterministic Markdown plus `manifest.json`, prints the write receipt, and removes the temp folder.
 
 The state-schema example parses a soul frontmatter contract, prints a validation receipt for a runtime state snapshot, and validates a proposed state-write patch before a shared session mutation. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The model-context example compiles rich application memory into lean model messages with skipped-message receipts. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
