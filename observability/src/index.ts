@@ -63,6 +63,13 @@ export type {
   CostAnomalyOptions,
   CostAnomalyReport
 } from "./cost-anomaly.js";
+export { buildCostTrendReport, formatCostTrendReport } from "./cost-trend.js";
+export type {
+  CostTrendBucket,
+  CostTrendDimension,
+  CostTrendOptions,
+  CostTrendReport
+} from "./cost-trend.js";
 export { auditReceiptCompleteness, formatReceiptCompleteness } from "./receipt-completeness.js";
 export type {
   ReceiptCompletenessIssue,

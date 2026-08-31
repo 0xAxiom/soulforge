@@ -27,6 +27,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Budget | `src/budget.ts` | Spending cap watcher and `BudgetGuard` sink that warns or blocks over-budget sessions. |
 | Burn rate | `src/burn-rate.ts` | Forecasts budget exhaustion from recent cost telemetry. |
 | Cost anomaly detector | `src/cost-anomaly.ts` | Flags unusually expensive cost events/buckets against a deterministic baseline and floor. |
+| Cost trend | `src/cost-trend.ts` | Compares current spend against the previous matched window by tool, soul, session, trace, or event name. |
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 | Session health | `src/session-health.ts` | Summarizes per-session failures, p95 latency, SLO violations, and spend into an operator health score. |
@@ -141,6 +142,28 @@ npx tsx observability/examples/cost-attribution.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed `usdc_amount` values are treated as zero so a single bad upstream receipt does not break daily reporting.
+
+## Cost trend
+
+Use `buildCostTrendReport` when spend is within budget but changing direction and you need a compact current-vs-previous window comparison before chasing anomalies:
+```ts
+import { buildCostTrendReport, formatCostTrendReport } from "./src/index.js";
+
+const report = buildCostTrendReport(events, {
+  dimension: "tool",
+  windowMs: 60 * 60 * 1000,
+  limit: 5
+});
+console.log(formatCostTrendReport(report, "last hour"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/cost-trend.ts
+```
+
+Failure behavior: invalid clocks, non-positive windows, bad limits, and negative cost floors throw synchronously; malformed timestamps and zero/invalid cost events are counted and skipped so one bad receipt does not hide the trend.
 
 ## Latency dashboard
 
