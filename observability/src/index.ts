@@ -91,6 +91,13 @@ export type {
   TraceSequenceReport,
   TraceSequenceStep
 } from "./trace-sequence.js";
+export { buildCriticalPathReport, formatCriticalPathReport } from "./critical-path.js";
+export type {
+  CriticalPathOptions,
+  CriticalPathReport,
+  CriticalPathSpan,
+  CriticalPathTrace
+} from "./critical-path.js";
 export { buildTurnCostReport, formatTurnCostReport } from "./turn-cost.js";
 export type { TurnCostBucket, TurnCostOptions, TurnCostReport } from "./turn-cost.js";
 export { auditTraceIntegrity, formatTraceIntegrity } from "./trace-integrity.js";

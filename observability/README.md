@@ -20,6 +20,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Trace viewer | `trace-viewer.ts` | Renders events as a trace tree grouped by trace → session → turn. |
 | Trace timeline | `src/trace-timeline.ts` | Reduces raw events into ordered per-trace timelines with gaps, totals, failures, and orphan parent-turn warnings. |
 | Trace sequence | `src/trace-sequence.ts` | Renders trace telemetry as Mermaid sequence diagrams for reports and handoffs. |
+| Critical path | `src/critical-path.ts` | Finds the slowest parent→child timed span chain per trace so operators can see where a run actually spent time. |
 | Trace integrity | `src/trace-integrity.ts` | Audits JSONL batches for replay-breaking trace defects: missing trace/session/turn IDs, malformed timestamps, orphan parent turns, receipt linkage gaps, and duplicate receipt IDs. |
 | Span hierarchy | `src/span-hierarchy.ts` | Audits trace → agent → generation/tool/handoff/guardrail span parentage so OpenAI-style tracing exports remain replayable. |
 | Retry storms | `src/retry-storm.ts` | Detects repeated failed tool/error attempts by name, tool, trace, or session before retry loops become budget fires. |
@@ -581,6 +582,25 @@ npx tsx observability/examples/trace-sequence.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; malformed timestamps are counted and sorted after valid events instead of inventing an order.
+
+## Critical path
+
+Use `buildCriticalPathReport` when a trace has nested span telemetry and an operator needs the slowest parent→child execution chain instead of a flat latency table. The reducer ignores malformed spans without hiding the usable path, counts orphan parent links, and ranks traces by critical-path duration.
+
+```ts
+import { buildCriticalPathReport, formatCriticalPathReport } from "./src/index.js";
+
+const report = buildCriticalPathReport(events, { traceId: "trace-a", limit: 3 });
+console.log(formatCriticalPathReport(report, "incident handoff"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/critical-path.ts
+```
+
+Failure behavior: invalid limits throw synchronously; events without usable `span_id` or `duration_ms` are counted as malformed, and missing parents are counted as orphans while still being considered as candidate roots.
 
 ## Trace integrity
 
