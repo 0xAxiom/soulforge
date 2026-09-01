@@ -184,7 +184,7 @@
     },
     "observability": {
       "path": "observability/",
-      "purpose": "Local JSONL cost, cost trend, latency, error, span hierarchy, critical path, model usage, tool, and receipt telemetry",
+      "purpose": "Local JSONL cost, cost trend, latency, tool-latency-budget, error, span hierarchy, critical path, model usage, tool, and receipt telemetry",
       "required_files": [
         "README.md",
         "src/index.ts"

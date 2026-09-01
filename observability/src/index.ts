@@ -148,6 +148,14 @@ export type {
   ToolCoverageStatus,
   UnexpectedToolCall
 } from "./tool-coverage.js";
+export { auditToolLatencyBudgets, formatToolLatencyBudgets } from "./tool-latency-budget.js";
+export type {
+  ToolLatencyBudget,
+  ToolLatencyBudgetBucket,
+  ToolLatencyBudgetOptions,
+  ToolLatencyBudgetReport,
+  ToolLatencyBudgetStatus
+} from "./tool-latency-budget.js";
 export { auditTelemetryCoverage, formatTelemetryCoverage } from "./telemetry-coverage.js";
 export type {
   ExpectedTelemetryKind,

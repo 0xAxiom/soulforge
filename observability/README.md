@@ -33,6 +33,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
 | Session health | `src/session-health.ts` | Summarizes per-session failures, p95 latency, SLO violations, and spend into an operator health score. |
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
+| Tool latency budgets | `src/tool-latency-budget.ts` | Checks per-tool latency budgets with p50/p95/max timing, over-budget call counts, missing-call detection, and untimed-call warnings. |
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
 | Availability SLO | `src/availability-slo.ts` | Computes success-rate and latency-SLO status plus error-budget remaining by standard operator dimensions. |
@@ -165,6 +166,28 @@ npx tsx observability/examples/cost-trend.ts
 ```
 
 Failure behavior: invalid clocks, non-positive windows, bad limits, and negative cost floors throw synchronously; malformed timestamps and zero/invalid cost events are counted and skipped so one bad receipt does not hide the trend.
+
+## Tool latency budgets
+
+Use `auditToolLatencyBudgets` when an endpoint already emits tool-call telemetry but operators need named latency budgets per tool, not just aggregate SLOs:
+
+```ts
+import { auditToolLatencyBudgets, formatToolLatencyBudgets } from "./src/index.js";
+
+const report = auditToolLatencyBudgets(events, [
+  { tool: "wallet-profiler", budgetMs: 150 },
+  { tool: "registry-scanner", budgetMs: 300 }
+]);
+console.log(formatToolLatencyBudgets(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/tool-latency-budget.ts
+```
+
+Failure behavior: duplicate tool budgets, invalid limits, negative budgets, and invalid minimum-call counts throw synchronously. Untimed tool calls are counted separately so missing `duration_ms` cannot masquerade as healthy latency.
 
 ## Latency dashboard
 
