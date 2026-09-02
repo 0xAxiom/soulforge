@@ -290,6 +290,15 @@ Output: Prompt messages. Return exactly one JSON object:
     }
   ],
   "execution_allowed": false,
+  "guardrail_results": [
+    {
+      "tool": "socket_validate",
+      "called": true,
+      "passed": false,
+      "result_summary": "valid=false; missing canonical_url handoff key",
+      "receipt_path": null
+    }
+  ],
   "block_execution_if": ["any selected check returns its blocks_when condition"],
   "unresolved_inputs": ["canonical_url is not produced by an earlier step"],
   "skipped_checks": [
@@ -298,7 +307,7 @@ Output: Prompt messages. Return exactly one JSON object:
 }
 ```
 
-Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`. Set `execution_allowed=false` when any required check cannot be given exact inputs, the task has irreversible side effects, a network-scoped dispatch has no network, or any selected check would block. Silence is not permission to execute.
+Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`. Populate `guardrail_results` for every selected check before setting `execution_allowed=true`; if a selected check was not called, returned no result, lacks a durable receipt for live-money/write/social/external-API execution, or returned its `blocks_when` condition, keep `execution_allowed=false` and name the blocker in `unresolved_inputs` or `block_execution_if`. Set `execution_allowed=false` when any required check cannot be given exact inputs, the task has irreversible side effects, a network-scoped dispatch has no network, or any selected check would block. Silence is not permission to execute.
 
 ---
 
