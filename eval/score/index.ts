@@ -28,6 +28,8 @@ export { scoreRefusalBoundary } from "./refusal-boundary.js";
 export type { RefusalBoundaryOptions, RefusalBoundaryReport, RefusalBoundarySignal, RefusalBoundarySignalKind } from "./refusal-boundary.js";
 export { scorePlanningTrace } from "./planning-trace.js";
 export type { PlanningTraceEvent, PlanningTraceIssue, PlanningTraceIssueCode, PlanningTraceOptions, PlanningTraceReport } from "./planning-trace.js";
+export { scoreScratchpadActionAlignment } from "./scratchpad-action-alignment.js";
+export type { ScratchpadActionAlignmentOptions, ScratchpadActionAlignmentReport, ScratchpadActionIssue, ScratchpadActionIssueCode, ScratchpadActionTraceEvent } from "./scratchpad-action-alignment.js";
 export { scoreLoopStopTrace } from "./loop-stop.js";
 export type { LoopStopIssue, LoopStopIssueCode, LoopStopOptions, LoopStopReport, LoopStopSignal, LoopStopTraceEvent } from "./loop-stop.js";
 export { scoreStepPreparationTrace } from "./step-preparation.js";

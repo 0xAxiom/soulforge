@@ -179,7 +179,8 @@
       "outputs": [
         "score tables",
         "JSONL traces",
-        "cache records"
+        "cache records",
+        "scratchpad-action alignment reports"
       ]
     },
     "observability": {

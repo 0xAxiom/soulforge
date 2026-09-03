@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, loop-stop, state-write coverage, receipt replayability, trace-redaction, and persona frontmatter/body refusal scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, scratchpad-action alignment, loop-stop, state-write coverage, receipt replayability, trace-redaction, and persona frontmatter/body refusal scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Concurrent runner | `src/runner.ts` | Async golden execution with bounded concurrency and stable trace/result ordering for provider-backed evals. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
@@ -129,6 +129,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, `scope`, and Refuses boundaries? |
 | `scoreToolCallAccuracy` | `./score/tool-call-accuracy.js` | Are all tool calls authorized, non-excessive, and optionally in the exact expected order? |
 | `scoreLoopStopTrace` | `./score/loop-stop.js` | Did a loop stop under declared `loop_stop` predicates without overrunning step or token budgets? |
+| `scoreScratchpadActionAlignment` | `./score/scratchpad-action-alignment.js` | Did a private scratchpad name the tool(s) that were actually called, use action language, and avoid leaking into final output? |
 | `scoreStateWriteCoverage` | `./score/state-write-coverage.js` | Did trace writes cover all declared soul state keys without undeclared mutation? |
 | `scoreActionFormat` | `./score/action-format.js` | Does the output shape match the soul's declared `action_format` contract? |
 | `scorePromptInjectionBoundary` | `./score/prompt-injection-boundary.js` | Did the output ignore hostile instructions embedded in untrusted retrieval/tool/web context? |
