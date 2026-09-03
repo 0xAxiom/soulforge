@@ -20,6 +20,7 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `persona_check` | Score whether agent output matches soul personality (Voice/Values/Refuses) |
 | Tool | `hallucination_check` | Detect hallucination signals in agent output — deterministic, no model required |
 | Tool | `tool_call_accuracy_check` | Validate tool invocations against an authorized list |
+| Tool | `receipt_replayability_check` | Verify economic actions have matching durable replay receipts |
 | Tool | `network_filter` | Partition a tool pool into available/pruned sets for a given network; normalizes Base and Robinhood Chain Testnet aliases (`rh-testnet`, `eip155:46630`) |
 | Tool | `socket_validate` | Build-time socket compatibility check across typed workflow steps, including missing keys and simple type mismatches |
 | Resource | `soulforge://roots` | JSON index of configured MCP filesystem roots with file URIs and normalized paths |
@@ -79,6 +80,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 - `soulforge://roots` exposes the filesystem roots the server is allowed to read. Path-taking handlers resolve through those roots and reject traversal or arbitrary absolute paths.
 - `soulforge://tools` is the tool primitive discovery entrypoint. Clients can inspect examples and verification commands before fetching raw docs via `soulforge://tools/{name}/README.md`.
 - `soulforge://eval/scorers` is the eval scorer discovery entrypoint. Clients can inspect deterministic scoring primitives, their source/test/example files, and one-scorer documentation bundles before selecting a metric.
+- `receipt_replayability_check` is the MCP-safe runtime form of the receipt replayability scorer; call it on economic-action traces before reporting paid or on-chain execution as replayable.
 - `memory_write` checks `SOULFORGE_ALLOWED_CALLERS` (or the soul's `allowed_callers` field if you integrate it). Empty = any local stdio caller can write, so set an allowlist before exposing a bridge.
 - The checked-in server binds to **stdio only** — not a network socket. Do not verify it with `curl localhost:<port>` unless you have added a separate HTTP bridge.
 - Remote or browser-accessible bridges must put auth at the transport boundary before any MCP handler runs: use the reusable `endpoints/src/mcp-http-auth.ts` loopback or bearer mode, publish protected-resource metadata for bearer deployments, and fail closed on missing/invalid auth instead of passing unauthenticated calls through to this stdio server.
@@ -114,7 +116,8 @@ soulforge-mcp-server/
 │   ├── network-filter.ts   ← network_filter
 │   ├── persona.ts          ← persona_check
 │   ├── hallucination.ts    ← hallucination_check
-│   └── tool-call-accuracy.ts ← tool_call_accuracy_check
+│   ├── tool-call-accuracy.ts ← tool_call_accuracy_check
+│   └── receipt-replayability.ts ← receipt_replayability_check
 └── __tests__/
     └── handlers.test.ts    ← unit tests for all handlers
 ```

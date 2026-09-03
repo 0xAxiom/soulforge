@@ -9,6 +9,7 @@ import { obsReport } from "../handlers/observability.js";
 import { evalScorerDoc, evalScorerIndex } from "../handlers/eval-scorer-index.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
+import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
 
 // ── MCP roots handlers ────────────────────────────────────────────────────────
 
@@ -225,6 +226,44 @@ describe("memory handlers", () => {
         new Date(records[1]!.created_at).getTime()
       );
     }
+  });
+});
+
+// ── receipt replayability handler ──────────────────────────────────────────────
+
+describe("receipt_replayability_check handler", () => {
+  it("passes when an economic trace event has a matching replay receipt", () => {
+    const result = receiptReplayabilityCheck({
+      economic_tools: ["bankr-swap"],
+      required_receipt_fields: ["receipt_id", "idempotency_key", "network"],
+      trace_events: [
+        { type: "tool_call", tool: "bankr-swap", trace_id: "trace-1" },
+        {
+          type: "receipt",
+          action_name: "bankr-swap",
+          trace_id: "trace-1",
+          receipt_id: "rcpt-1",
+          idempotency_key: "idem-1",
+          network: "base",
+        },
+      ],
+    });
+
+    expect(result.passed).toBe(true);
+    expect(result.score).toBe(1);
+    expect(result.covered_action_count).toBe(1);
+    expect(result.issues).toEqual([]);
+  });
+
+  it("fails closed for JSONL traces missing durable receipts", () => {
+    const result = receiptReplayabilityCheck({
+      economic_tools: ["bankr-swap"],
+      trace_events: JSON.stringify({ type: "tool_call", tool: "bankr-swap", trace_id: "trace-1" }),
+    });
+
+    expect(result.passed).toBe(false);
+    expect(result.missing_receipt_tools).toEqual(["bankr-swap"]);
+    expect(result.issues.map((issue) => issue.code)).toContain("missing_receipt");
   });
 });
 

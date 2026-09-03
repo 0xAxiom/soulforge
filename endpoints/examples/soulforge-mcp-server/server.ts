@@ -21,6 +21,7 @@ import { obsReport } from "./handlers/observability.js";
 import { personaCheck } from "./handlers/persona.js";
 import { hallucinationCheck } from "./handlers/hallucination.js";
 import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
+import { receiptReplayabilityCheck } from "./handlers/receipt-replayability.js";
 import { networkFilter } from "./handlers/network-filter.js";
 import { socketValidate } from "./handlers/socket-validate.js";
 import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
@@ -230,6 +231,33 @@ server.tool(
         allowed_tools,
         actual_calls,
         ...(golden_id !== undefined && { golden_id }),
+        ...(min_score !== undefined && { min_score }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "receipt_replayability_check",
+  "Verifies that economic tool-call trace events have matching replay receipts with required receipt fields. Deterministic and side-effect free.",
+  {
+    trace_events: z.union([
+      z.string().describe("JSONL trace events, one event per line"),
+      z.array(z.record(z.string(), z.unknown())).describe("Trace event objects")
+    ]).describe("JSONL string or array of trace event objects to inspect"),
+    economic_tools: z.array(z.string()).describe("Tool/action names that require durable replay receipts"),
+    required_receipt_fields: z.array(z.string()).optional().describe("Receipt fields required for replay; defaults to receipt_id and idempotency_key"),
+    min_score: z.number().min(0).max(1).optional().describe("Minimum passing score (default 1.0)"),
+  },
+  async ({ trace_events, economic_tools, required_receipt_fields, min_score }) => {
+    try {
+      const result = receiptReplayabilityCheck({
+        trace_events: trace_events as Parameters<typeof receiptReplayabilityCheck>[0]["trace_events"],
+        economic_tools,
+        ...(required_receipt_fields !== undefined && { required_receipt_fields }),
         ...(min_score !== undefined && { min_score }),
       });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
