@@ -159,6 +159,7 @@
         "Map records",
         "SQLite records",
         "recall results",
+        "recall diagnostics",
         "git-trackable memory snapshots",
         "reflection summaries",
         "memory telemetry"
