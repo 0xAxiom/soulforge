@@ -185,7 +185,7 @@
     },
     "observability": {
       "path": "observability/",
-      "purpose": "Local JSONL cost, cost trend, latency, tool-latency-budget, error, span hierarchy, critical path, model usage, tool, and receipt telemetry",
+      "purpose": "Local JSONL cost, cost trend, latency, tool-latency-budget, guardrail-coverage, error, span hierarchy, critical path, model usage, tool, and receipt telemetry",
       "required_files": [
         "README.md",
         "src/index.ts"
@@ -195,7 +195,7 @@
       ],
       "outputs": [
         "~/.soulforge/obs/YYYY-MM-DD.jsonl",
-        "model usage, output efficiency, stop-reason, fallback, fallback route, model policy, and span hierarchy reports"
+        "model usage, output efficiency, stop-reason, fallback, fallback route, model policy, guardrail coverage, and span hierarchy reports"
       ]
     }
   },

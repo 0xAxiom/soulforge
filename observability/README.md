@@ -35,6 +35,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
 | Tool latency budgets | `src/tool-latency-budget.ts` | Checks per-tool latency budgets with p50/p95/max timing, over-budget call counts, missing-call detection, and untimed-call warnings. |
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
+| Guardrail coverage | `src/guardrail-coverage.ts` | Audits guardrail telemetry against expected safety checks, block receipts, malformed events, and missing enforcement. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
 | Availability SLO | `src/availability-slo.ts` | Computes success-rate and latency-SLO status plus error-budget remaining by standard operator dimensions. |
 | Cost per success | `src/cost-per-success.ts` | Ranks spend against successful outcome counts so operators can spot paid loops with zero useful receipts. |
@@ -412,6 +413,29 @@ npx tsx observability/examples/telemetry-coverage.ts
 ```
 
 Failure behavior: duplicate expected kinds, empty expectations, invalid `minEvents`, and invalid limits throw synchronously; missing session or trace IDs are grouped into stable `unknown-*` buckets instead of disappearing.
+
+## Guardrail coverage
+
+Use `auditGuardrailCoverage` when an agent emits `kind: "guardrail"` telemetry and operators need to prove expected safety checks ran, blocked calls produced block receipts, and malformed guardrail events did not masquerade as enforcement:
+```ts
+import { auditGuardrailCoverage, formatGuardrailCoverage } from "./src/index.js";
+
+const report = auditGuardrailCoverage(events, {
+  expected: [
+    { name: "spend-cap", tool: "bankr-swap" },
+    { name: "domain-allowlist", tool: "bankr-swap", require_block_receipt: true }
+  ]
+});
+console.log(formatGuardrailCoverage(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/guardrail-coverage.ts
+```
+
+Failure behavior: invalid expected guardrail declarations and duplicate expectations throw synchronously. Missing checks, malformed timestamps/names, failed guardrails, and missing required block receipts surface as bucket statuses.
 
 ## Throughput dashboard
 

@@ -166,6 +166,15 @@ export type {
   TelemetryCoverageStatus,
   TelemetryKindCoverage
 } from "./telemetry-coverage.js";
+export { auditGuardrailCoverage, formatGuardrailCoverage } from "./guardrail-coverage.js";
+export type {
+  ExpectedGuardrail,
+  GuardrailCoverageBucket,
+  GuardrailCoverageDimension,
+  GuardrailCoverageOptions,
+  GuardrailCoverageReport,
+  GuardrailCoverageStatus
+} from "./guardrail-coverage.js";
 export { buildThroughputDashboard, formatThroughputDashboard } from "./throughput-dashboard.js";
 export type {
   ThroughputBucket,
