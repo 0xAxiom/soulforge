@@ -23,6 +23,7 @@
     "endpoints/src/**/*.ts",
     "endpoints/examples/url-inspector-with-memory/**/*.ts",
     "endpoints/examples/soulforge-mcp-server/**/*.ts",
+    "endpoints/examples/x402-gated-agent/**/*.ts",
     "vitest.config.ts"
   ],
   "exclude": ["node_modules"]

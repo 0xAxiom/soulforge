@@ -148,6 +148,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `generator/` | Optional scaffold accelerator and six structure examples | `npm run scaffold:smoke` |
 | `endpoints/` | Endpoint contracts, startup readiness checks for manifests/credentials/tools, output-validation retry boundary for schema-shaped provider responses, A2A contracts + Agent Card discovery + handler boundaries, endpoint-as-tool adapter, webhook verifier + receiver dispatcher, API-key verifier, idempotency boundary, rate-limit boundary, x402 receipt verifier, MCP HTTP auth boundary, MCP soul/tool/eval-scorer discovery resources, MCP receipt replayability check, x402 template, URL inspector examples | `npm run test -- endpoints` |
 | `endpoints/examples/personal-ops/` | Full-lifecycle personal assistant: plan, discover, execute, evaluate, remember | `npm run test -- endpoints/examples/personal-ops` |
+| `endpoints/examples/x402-gated-agent/` | Copyable x402-paid handler with payment verification, idempotency replay, payer rate limits, and safe receipts | `npm run test -- endpoints/examples/x402-gated-agent` |
 
 Quality gates:
 

@@ -41,6 +41,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Webhook receiver template | `templates/webhook-receiver.md` | Signed callback endpoint pattern with raw-body verification, event dispatch, and safe receipts. |
 | Idempotent endpoint template | `templates/idempotent-endpoint.md` | Side-effecting endpoint pattern with `Idempotency-Key` reservation, conflict rejection, and replayed committed responses. |
 | URL inspector | `examples/url-inspector/` | Paid x402 endpoint example. |
+| x402 gated agent | `examples/x402-gated-agent/` | Copyable paid-agent handler that composes x402 receipt verification, idempotency, payer rate limits, and replay-safe receipts. |
 | URL inspector with memory | `examples/url-inspector-with-memory/` | Local memory-backed endpoint reference. |
 
 ## Endpoint Kinds

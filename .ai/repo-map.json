@@ -130,6 +130,7 @@
         "endpoints/examples/social-channel-ingress",
         "endpoints/examples/soulforge-launch",
         "endpoints/examples/soulforge-mcp-server",
+        "endpoints/examples/x402-gated-agent",
         "endpoints/examples/idempotency-boundary.ts",
         "endpoints/examples/validation-retry.ts"
       ],
