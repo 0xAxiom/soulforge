@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, beforeEach } from "vitest";
 import { ExecutionFilter, compileFilterConfigFromSoulFrontmatter, formatFilterConfigCompilation } from "./index.js";
 import { DEFAULT_PII_PATTERNS, checkDomainAllowlist, checkPiiPatterns, checkRateLimit, checkSpendingCap } from "./checks.js";
@@ -137,6 +138,20 @@ describe("compileFilterConfigFromSoulFrontmatter", () => {
       "invalid_post_execution_checks",
     ]);
     expect(formatFilterConfigCompilation(result)).toContain("invalid_limit");
+  });
+});
+
+describe("README live-money policy sentinels", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+
+  it("documents Coinbase Advanced Trade preview before order creation", () => {
+    expect(readme).toContain("Coinbase Advanced Trade live-money policy");
+    expect(readme).toContain("orders_preview");
+    expect(readme).toContain("orders_create");
+    expect(readme).toContain("beforeToolCall()");
+    expect(readme).toContain("portfolio_id");
+    expect(readme).toContain("product_id");
+    expect(readme).toContain("preview_receipt_id");
   });
 });
 

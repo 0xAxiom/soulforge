@@ -91,6 +91,40 @@ post_execution_checks: [pii_output, schema_validation, cost_accounting]
 
 All checks are **synchronous, deterministic rule evaluation** — no LLM calls. Per the soul spec: "a filter that adds more latency than the call it wraps is misconfigured."
 
+## Coinbase Advanced Trade live-money policy
+
+When an agent exposes Coinbase Advanced Trade actions through this filter, treat order creation as a live-money tool and make the preview receipt mandatory. The filter boundary should block `orders_create` until the call context proves all of the following:
+
+- portfolio identity is explicit: `portfolio_id` or a configured portfolio name, never a model-guessed default account
+- market identity is explicit: `product_id` such as `ETH-USD`, plus `side`, `order_type`, and a concrete sizing field
+- `orders_preview` already ran for the same portfolio, product, side, order type, and sizing tuple
+- the preview returned an accepted receipt, including fee and total estimates, and the agent kept that receipt in the trace
+- `beforeToolCall()` performs the final policy verdict before any `orders_create` dispatch
+
+Recommended wrapper shape:
+
+```typescript
+const preview = await coinbase.orders_preview(orderIntent);
+const before = filter.beforeToolCall({
+  traceId,
+  toolName: "coinbase.orders_create",
+  toolInputs: {
+    portfolio_id: "portfolio-main-readonly-until-approved",
+    product_id: "ETH-USD",
+    side: "BUY",
+    order_type: "limit_limit_gtc",
+    base_size: "0.01",
+    preview_receipt_id: preview.preview_id,
+    preview_fee_total: preview.commission_total,
+  },
+});
+
+if (!before.ok) throw new Error(`FILTER_BLOCKED: ${before.reasonCategory}`);
+await coinbase.orders_create({ ...orderIntent, preview_id: preview.preview_id });
+```
+
+No raw signer custody or exchange credential material belongs in model-visible tool inputs. Host-injected account handles and OAuth/session credentials stay outside the prompt-visible schema.
+
 ## Post-call capture
 
 After every call (blocked calls do NOT reach after):
