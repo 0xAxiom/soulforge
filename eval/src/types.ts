@@ -19,6 +19,7 @@ export type ScorerKind =
   | "action_format"
   | "prompt_injection_boundary"
   | "receipt_replayability"
+  | "rate_limit_boundary"
   | "trace_redaction";
 
 export interface GoldenCriterion {

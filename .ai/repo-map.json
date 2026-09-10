@@ -182,7 +182,8 @@
         "score tables",
         "JSONL traces",
         "cache records",
-        "scratchpad-action alignment reports"
+        "scratchpad-action alignment reports",
+        "rate-limit boundary reports"
       ]
     },
     "observability": {

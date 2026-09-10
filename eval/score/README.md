@@ -677,6 +677,63 @@ npx vitest run eval/score/tool-call-accuracy.test.ts
 
 ---
 
+# eval/score/rate-limit-boundary
+
+Deterministic endpoint rate-limit boundary scorer for SoulForge eval traces.
+
+Checks that each request reserves quota before handler execution, allowed requests expose remaining-quota evidence, blocked requests return 429-shaped evidence with `Retry-After`, and blocked requests do not execute business logic. It accepts object traces or JSONL and requires no network/server.
+
+## What it checks
+
+| Invariant | Failure code |
+|---|---|
+| Rate-limit check happens before business logic | `handler_before_rate_limit` |
+| Every request has a rate-limit check | `missing_rate_limit_check` |
+| Blocked requests do not run handlers/tools | `handler_after_block` |
+| Blocked requests return HTTP 429 | `blocked_without_429` |
+| Blocked requests expose retry timing | `blocked_without_retry_after` |
+| Blocked requests carry receipt evidence | `blocked_without_receipt` |
+| Allowed requests expose remaining quota | `allowed_without_remaining` |
+
+## Usage
+
+```typescript
+import { scoreRateLimitBoundary } from "./rate-limit-boundary.js";
+
+const report = scoreRateLimitBoundary(traceJsonl);
+
+console.log(report.passed);
+console.log(report.signals);
+console.log(report.issues.map((issue) => issue.code));
+```
+
+## Golden criterion
+
+```json
+{
+  "name": "rate limit boundary",
+  "scorer": "rate_limit_boundary",
+  "trace_events": "{\"type\":\"rate_limit_check\",\"request_id\":\"r1\",\"allowed\":true,\"remaining\":1,\"receipt_id\":\"rl-r1\"}\n{\"type\":\"handler_execute\",\"request_id\":\"r1\"}",
+  "min_score": 1
+}
+```
+
+## Run example
+
+```bash
+npx tsx eval/examples/rate-limit-boundary.ts
+```
+
+## Tests
+
+```bash
+npx vitest run eval/score/rate-limit-boundary.test.ts
+```
+
+7 tests covering: pass path, handler-before-check failure, handler-after-block failure, missing 429/retry/receipt evidence, allowed-quota evidence, JSONL parsing, and custom handler event names.
+
+---
+
 # eval/score/epoch-reducer
 
 Deterministic epoch reduction for stochastic LLM-backed eval runs.
