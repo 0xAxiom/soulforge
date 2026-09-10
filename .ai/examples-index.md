@@ -2,10 +2,21 @@
 
 Working examples:
 
-- `endpoints/examples/url-inspector/`: x402 endpoint demo.
+- `endpoints/examples/url-inspector/`: minimal x402 endpoint demo.
 - `endpoints/examples/url-inspector-with-memory/`: memory-backed URL inspector.
-- `memory/examples/reflect-session.ts`: reflection pipeline demo.
+- `endpoints/examples/x402-gated-agent/`: paid brief endpoint with x402 verification, idempotency replay, payer rate limits, and safe receipts.
+- `endpoints/examples/soulforge-mcp-server/`: stdio MCP server example with soul/tool/eval-scorer resources and receipt replay checks.
+- `endpoints/examples/personal-ops/`: full-lifecycle personal assistant with planning, discovery, execution, evaluation, and memory.
+- `endpoints/examples/a2a-wallet-analyst/`: A2A-facing wallet analysis endpoint with structured contracts and safety boundaries.
+- `endpoints/examples/social-channel-ingress/`: external social-event ingress with webhook/dispatch boundaries.
 - `tools/bankr/examples/dry-run-swap.ts`: Bankr dry-run receipt demo.
+- `tools/registry-scanner/examples/static-brief.ts`: manifest scan, access check, and pre-invocation plan briefing.
+- `tools/execution-filter/examples/filter-demo.ts`: compiled soul pre/post execution checks around tool calls.
+- `tools/fanout-runner/examples/code-review-fanout.ts`: independent specialist fan-out with briefing hygiene checks.
+- `tools/workflow-runner/examples/text-pipeline.ts`: checkpointed multi-step workflow execution.
+- `memory/examples/reflect-session.ts`: reflection pipeline demo.
+
+Use this list as the first candidate pool before copying a scaffold. If the chosen example does not already cover the requested endpoint/tool/memory/eval/observability shape, keep `example_selection_status` blocked until the receipt names the missing capabilities, adaptation plan, and focused verification command.
 
 Optional scaffold templates:
 
