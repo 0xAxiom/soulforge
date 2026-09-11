@@ -31,6 +31,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Cost trend | `src/cost-trend.ts` | Compares current spend against the previous matched window by tool, soul, session, trace, or event name. |
 | Turn cost | `src/turn-cost.ts` | Groups cost telemetry by trace/session/turn and flags over-budget turns. |
 | Receipt completeness | `src/receipt-completeness.ts` | Audits economic actions for matching receipt telemetry and required receipt fields. |
+| Receipt latency | `src/receipt-latency.ts` | Measures delay from economic tool calls to matching receipt events and flags late or missing receipts. |
 | Session health | `src/session-health.ts` | Summarizes per-session failures, p95 latency, SLO violations, and spend into an operator health score. |
 | Tool coverage | `src/tool-coverage.ts` | Audits expected tool-call telemetry so operators can see missing, failed, and unexpected tool usage before replay. |
 | Tool latency budgets | `src/tool-latency-budget.ts` | Checks per-tool latency budgets with p50/p95/max timing, over-budget call counts, missing-call detection, and untimed-call warnings. |
@@ -345,6 +346,28 @@ npx tsx observability/examples/receipt-completeness.ts
 ```
 
 Failure behavior: invalid thresholds throw synchronously; malformed receipt fields are reported as structured issues while still separately measuring whether each action had any matching receipt.
+
+## Receipt latency
+
+Use `auditReceiptLatency` when a paid or otherwise economic action needs a receipt quickly enough for serverless replay safety. It matches economic `tool_call` events to later `kind: "receipt"` events by `receipt_id` or `idempotency_key`, then flags missing or late receipts.
+
+```ts
+import { auditReceiptLatency, formatReceiptLatency } from "./src/index.js";
+
+const report = auditReceiptLatency(events, {
+  budgetMs: 500,
+  economicToolNames: ["bankr", "x402-charge"]
+});
+console.log(formatReceiptLatency(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/receipt-latency.ts
+```
+
+Failure behavior: invalid budgets or limits throw synchronously; malformed timestamps are ignored rather than manufacturing receipt timing, and unmatched economic actions are reported as missing receipts.
 
 ## Session health
 

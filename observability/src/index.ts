@@ -77,6 +77,13 @@ export type {
   ReceiptCompletenessOptions,
   ReceiptCompletenessReport
 } from "./receipt-completeness.js";
+export { auditReceiptLatency, formatReceiptLatency } from "./receipt-latency.js";
+export type {
+  ReceiptLatencyBucket,
+  ReceiptLatencyOptions,
+  ReceiptLatencyReport,
+  ReceiptLatencyStatus
+} from "./receipt-latency.js";
 export { buildTraceTimeline, formatTraceTimeline } from "./trace-timeline.js";
 export type {
   TraceTimeline,
