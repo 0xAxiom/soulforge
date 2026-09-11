@@ -7,6 +7,7 @@ import { soulState, soulIntro, rawSoul, listSouls, soulIndex } from "../handlers
 import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
 import { obsReport } from "../handlers/observability.js";
 import { evalScorerDoc, evalScorerIndex } from "../handlers/eval-scorer-index.js";
+import { observabilityModuleDoc, observabilityModuleIndex } from "../handlers/observability-index.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
@@ -138,6 +139,30 @@ describe("eval scorer discovery handlers", () => {
     expect(doc.readme_section).toContain("# eval/score/planning-trace");
     expect(doc.description).toContain("scratchpad");
     expect(() => evalScorerDoc("../planning-trace")).toThrow(/kebab-case/);
+  });
+});
+
+// ── observability module discovery handlers ───────────────────────────────────
+
+describe("observability module discovery handlers", () => {
+  it("observabilityModuleIndex returns module metadata with stable resource URIs", () => {
+    const modules = observabilityModuleIndex();
+    const receiptCompleteness = modules.find((module) => module.slug === "receipt-completeness");
+    expect(receiptCompleteness).toBeDefined();
+    expect(receiptCompleteness?.resource_uri).toBe("soulforge://observability/modules/receipt-completeness");
+    expect(receiptCompleteness?.source_file).toBe("observability/src/receipt-completeness.ts");
+    expect(receiptCompleteness?.test_file).toBe("observability/src/receipt-completeness.test.ts");
+    expect(receiptCompleteness?.example_command).toBe("npx tsx observability/examples/receipt-completeness.ts");
+    expect(receiptCompleteness?.verification).toBe("npx vitest run observability/src/receipt-completeness.test.ts");
+    expect(modules.map((module) => module.slug)).toEqual([...modules.map((module) => module.slug)].sort());
+  });
+
+  it("observabilityModuleDoc returns README row and exported symbols, rejecting unsafe names", () => {
+    const doc = observabilityModuleDoc("latency-dashboard");
+    expect(doc.readme_row).toContain("Latency dashboard");
+    expect(doc.exported_symbols).toContain("buildLatencyDashboard");
+    expect(doc.example_command).toBe("npx tsx observability/examples/latency-dashboard.ts");
+    expect(() => observabilityModuleDoc("../latency-dashboard")).toThrow(/kebab-case/);
   });
 });
 

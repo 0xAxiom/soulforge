@@ -31,6 +31,8 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Resource | `soulforge://tools/{name}/README.md` | Raw README markdown for a tool primitive |
 | Resource | `soulforge://eval/scorers` | JSON index of deterministic eval scorers with source, test, example, and verification metadata |
 | Resource | `soulforge://eval/scorers/{name}` | JSON documentation bundle for one eval scorer |
+| Resource | `soulforge://observability/modules` | JSON index of observability primitives with source, test, example, and verification metadata |
+| Resource | `soulforge://observability/modules/{name}` | JSON documentation bundle for one observability primitive, including README row and exported symbols |
 | Prompt | `soulforge_intro` | ≤200-word plain-text agent introduction |
 | Prompt | `inspect_soul` | Delegation preflight for identity, scope, refusals, voice, and state contract |
 | Prompt | `run_eval_before_handoff` | Bounded eval checklist before trusting or handing work to a soul |
@@ -80,6 +82,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 - `soulforge://roots` exposes the filesystem roots the server is allowed to read. Path-taking handlers resolve through those roots and reject traversal or arbitrary absolute paths.
 - `soulforge://tools` is the tool primitive discovery entrypoint. Clients can inspect examples and verification commands before fetching raw docs via `soulforge://tools/{name}/README.md`.
 - `soulforge://eval/scorers` is the eval scorer discovery entrypoint. Clients can inspect deterministic scoring primitives, their source/test/example files, and one-scorer documentation bundles before selecting a metric.
+- `soulforge://observability/modules` is the telemetry primitive discovery entrypoint. Clients can inspect available audit/dashboard modules, exact verification commands, and exported API symbols before choosing what to run against JSONL traces.
 - `receipt_replayability_check` is the MCP-safe runtime form of the receipt replayability scorer; call it on economic-action traces before reporting paid or on-chain execution as replayable.
 - `memory_write` checks `SOULFORGE_ALLOWED_CALLERS` (or the soul's `allowed_callers` field if you integrate it). Empty = any local stdio caller can write, so set an allowlist before exposing a bridge.
 - The checked-in server binds to **stdio only** — not a network socket. Do not verify it with `curl localhost:<port>` unless you have added a separate HTTP bridge.
@@ -110,6 +113,7 @@ soulforge-mcp-server/
 │   ├── state-schema.ts     ← state_schema_validate
 │   ├── tool-index.ts       ← soulforge://tools index + tool README resources
 │   ├── eval-scorer-index.ts ← soulforge://eval/scorers index + scorer doc bundles
+│   ├── observability-index.ts ← soulforge://observability/modules index + module doc bundles
 │   ├── workflow.ts         ← workflow_validate
 │   ├── observability.ts    ← obs_report
 │   ├── socket-validate.ts  ← socket_validate

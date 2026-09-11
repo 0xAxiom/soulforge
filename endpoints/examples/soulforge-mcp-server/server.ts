@@ -26,6 +26,7 @@ import { networkFilter } from "./handlers/network-filter.js";
 import { socketValidate } from "./handlers/socket-validate.js";
 import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
 import { evalScorerDoc, evalScorerIndex } from "./handlers/eval-scorer-index.js";
+import { observabilityModuleDoc, observabilityModuleIndex } from "./handlers/observability-index.js";
 import { configuredMcpRoots } from "./handlers/roots.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
@@ -375,6 +376,29 @@ server.resource(
       return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
     } catch (err) {
       throw new Error(`Eval scorer '${name}' not found: ${(err as Error).message}`);
+    }
+  }
+);
+
+server.resource(
+  "observability-modules-index",
+  "soulforge://observability/modules",
+  async (uri) => {
+    const modules = observabilityModuleIndex();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ modules }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "observability-module-doc",
+  "soulforge://observability/modules/{name}",
+  async (uri) => {
+    const name = uri.pathname.replace(/^\/observability\/modules\//, "");
+    try {
+      const bundle = observabilityModuleDoc(name);
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+    } catch (err) {
+      throw new Error(`Observability module '${name}' not found: ${(err as Error).message}`);
     }
   }
 );

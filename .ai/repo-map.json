@@ -142,7 +142,8 @@
         "payment manifests",
         "tool calls",
         "payment receipts",
-        "idempotency receipts"
+        "idempotency receipts",
+        "observability module indexes"
       ]
     },
     "memory": {
