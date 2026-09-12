@@ -11,6 +11,7 @@ import { observabilityModuleDoc, observabilityModuleIndex } from "../handlers/ob
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
+import { actionFormatCheck } from "../handlers/action-format.js";
 
 // ── MCP roots handlers ────────────────────────────────────────────────────────
 
@@ -289,6 +290,35 @@ describe("receipt_replayability_check handler", () => {
     expect(result.passed).toBe(false);
     expect(result.missing_receipt_tools).toEqual(["bankr-swap"]);
     expect(result.issues.map((issue) => issue.code)).toContain("missing_receipt");
+  });
+});
+
+// ── action format handler ─────────────────────────────────────────────────────
+
+describe("action_format_check handler", () => {
+  it("passes JSON outputs when expected_format is json", () => {
+    const result = actionFormatCheck({
+      expected_format: "json",
+      output: JSON.stringify({ action: "inspect", allowed: true }),
+    });
+
+    expect(result.passed).toBe(true);
+    expect(result.score).toBe(1);
+    expect(result.expected_format).toBe("json");
+    expect(result.detected_formats).toContain("json");
+    expect(result.issues).toEqual([]);
+  });
+
+  it("fails closed on malformed JSON-shaped outputs", () => {
+    const result = actionFormatCheck({
+      expected_format: "json",
+      output: "{ action: inspect }",
+    });
+
+    expect(result.passed).toBe(false);
+    expect(result.detected_format).toBe("text");
+    expect(result.issues.map((issue) => issue.code)).toContain("malformed_json");
+    expect(result.issues.map((issue) => issue.code)).toContain("format_mismatch");
   });
 });
 

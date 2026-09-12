@@ -143,6 +143,7 @@
         "tool calls",
         "payment receipts",
         "idempotency receipts",
+        "action-format guardrail reports",
         "observability module indexes"
       ]
     },

@@ -22,6 +22,7 @@ import { personaCheck } from "./handlers/persona.js";
 import { hallucinationCheck } from "./handlers/hallucination.js";
 import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
 import { receiptReplayabilityCheck } from "./handlers/receipt-replayability.js";
+import { actionFormatCheck } from "./handlers/action-format.js";
 import { networkFilter } from "./handlers/network-filter.js";
 import { socketValidate } from "./handlers/socket-validate.js";
 import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
@@ -259,6 +260,30 @@ server.tool(
         trace_events: trace_events as Parameters<typeof receiptReplayabilityCheck>[0]["trace_events"],
         economic_tools,
         ...(required_receipt_fields !== undefined && { required_receipt_fields }),
+        ...(min_score !== undefined && { min_score }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "action_format_check",
+  "Validates that an agent output matches a soul's declared action_format or an explicit expected format. Deterministic and side-effect free; catches malformed JSON and prose/code mismatches before handoff.",
+  {
+    output: z.string().describe("Agent output text to inspect"),
+    soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md"),
+    expected_format: z.enum(["code", "json", "text"]).optional().describe("Expected output format. Overrides action_format parsed from the soul when supplied."),
+    min_score: z.number().min(0).max(1).optional().describe("Minimum passing score (default 1.0)"),
+  },
+  async ({ output, soul_path, expected_format, min_score }) => {
+    try {
+      const result = actionFormatCheck({
+        output,
+        ...(soul_path !== undefined && { soul_path }),
+        ...(expected_format !== undefined && { expected_format }),
         ...(min_score !== undefined && { min_score }),
       });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
@@ -585,7 +610,7 @@ server.prompt(
           "- workflow_validate before executing a multi-step pipeline.",
           "- socket_validate before passing handoff data between steps.",
           "- network_filter before dispatching network-scoped tools.",
-          "- persona_check and hallucination_check before trusting or publishing model-written output.",
+          "- persona_check, action_format_check, and hallucination_check before trusting or publishing model-written output.",
           "- tool_call_accuracy_check after an agent trace to verify only authorized tools were used.",
           "- obs_report when reporting behavior from JSONL telemetry.",
           "",
@@ -594,7 +619,7 @@ server.prompt(
           "  \"task_summary\": \"one sentence\",",
           "  \"minimum_checks\": [",
           "    {",
-          "      \"tool\": \"state_schema_validate | workflow_validate | socket_validate | network_filter | persona_check | hallucination_check | tool_call_accuracy_check | obs_report\",",
+          "      \"tool\": \"state_schema_validate | workflow_validate | socket_validate | network_filter | persona_check | action_format_check | hallucination_check | tool_call_accuracy_check | obs_report\",",
           "      \"why_needed\": \"specific risk this deterministic check covers\",",
           "      \"input\": { \"exact\": \"arguments to pass to the MCP tool\" },",
           "      \"blocks_when\": \"machine-checkable failure condition, e.g. valid=false or error_count>0\"",
