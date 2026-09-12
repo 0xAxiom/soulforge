@@ -2,6 +2,12 @@
 
 Standalone deterministic scorers for SoulForge evals — no model or API required.
 
+## Sampling compatibility note
+
+MCP Sampling is treated as an optional legacy model-request bridge, not as the forward path for SoulForge scoring. New evals should prefer direct provider judges, local-model judges, or deterministic scorers in this directory. If a host still exposes Sampling, record it only as a capability-evidence field in the trace and keep human review or deny controls outside the sampled response.
+
+Sampling-backed evals must preserve tool-result balance, iteration caps, and explicit denial semantics. A sampled model response can suggest a score, but it does not replace the replay receipt, typed assertion result, refusal-boundary decision, or deterministic stop condition. If a runtime cannot prove those receipts, the scorer should return incomplete evidence instead of treating Sampling as authoritative.
+
 | Scorer | File | What it checks |
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, frontmatter/body refusal, scope, and explicit voice-boundary declarations |
