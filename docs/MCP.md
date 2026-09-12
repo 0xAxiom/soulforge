@@ -155,6 +155,8 @@ The reference server also exposes deterministic guardrail tools. Use these befor
 | `socket_validate` | `{ steps: [{ name, input_schema?, output_schema? }], initial_keys? }` | `{ valid, step_count, error_count, warning_count, issues[] }` | Passing data between workflow steps |
 | `network_filter` | `{ tools: [{ name, networks }], network }` | `{ network, available[], pruned[], available_count, pruned_count }` | Dispatching network-scoped tools; accepts aliases such as `rh-testnet`/`eip155:46630` for Robinhood Chain Testnet |
 | `tool_call_accuracy_check` | `{ allowed_tools, actual_calls, golden_id?, min_score? }` | `{ golden_id, passed, overall_score, discipline_score, efficiency_score, signals[] }` | Scoring an agent trace |
+| `action_format_check` | `{ output, expected_format?, soul_path?, min_score? }` | `{ passed, score, min_score, expected_format?, declared_format?, detected_format, detected_formats[], issues[] }` | Trusting model output that must be machine-readable JSON/code/text or match a soul `action_format` |
+| `receipt_replayability_check` | `{ trace_events, required_receipt_fields?, economic_tools, min_score? }` | `{ passed, score, min_score, economic_action_count, covered_action_count, receipt_count, duplicate_receipt_ids[], missing_receipt_tools[], issues[] }` | Claiming a paid/on-chain/economic action is replayable |
 | `persona_check` | `{ output, soul_path?, min_score? }` | `{ soul_name, soul_version, passed, overall_score, voice_score, values_score, refuses_score, signals[] }` | Publishing or delegating in a soul's voice |
 | `hallucination_check` | `{ output, input?, allowed_tools?, context?, soul_path?, min_score? }` | `{ soul_name, soul_version, passed, overall_score, risk_level, category_scores, signals[] }` | Trusting a model-written claim |
 | `obs_report` | `{ file_path?, date?, trace_id? }` | `{ file_path, event_count, filtered_by_trace, report }` | Reporting production behavior |
@@ -261,7 +263,7 @@ Do not return prose outside the JSON object. If `eval_input_status` is not `read
 
 #### `review_runtime_guardrails`
 
-Runtime guardrail selection prompt. Given a planned task and optional network, it chooses the minimum relevant deterministic checks from `state_schema_validate`, `workflow_validate`, `socket_validate`, `network_filter`, `persona_check`, `hallucination_check`, `tool_call_accuracy_check`, and `obs_report`, then requires exactly one JSON object so callers can branch on the selected checks instead of parsing prose.
+Runtime guardrail selection prompt. Given a planned task and optional network, it chooses the minimum relevant deterministic checks from `state_schema_validate`, `workflow_validate`, `socket_validate`, `network_filter`, `persona_check`, `hallucination_check`, `tool_call_accuracy_check`, `action_format_check`, `receipt_replayability_check`, and `obs_report`, then requires exactly one JSON object so callers can branch on the selected checks instead of parsing prose.
 
 Input: `task`, `network?`
 Output: Prompt messages. Return exactly one JSON object:
@@ -308,7 +310,7 @@ Output: Prompt messages. Return exactly one JSON object:
 }
 ```
 
-Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`. Populate `guardrail_results` for every selected check before setting `execution_allowed=true`; if a selected check was not called, returned no result, lacks a durable receipt for live-money/write/social/external-API execution, or returned its `blocks_when` condition, keep `execution_allowed=false` and name the blocker in `unresolved_inputs` or `block_execution_if`. Set `execution_allowed=false` when any required check cannot be given exact inputs, the task has irreversible side effects, a network-scoped dispatch has no network, any selected check would block, or `blocker_reason` is still null. Silence is not permission to execute.
+Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`. Populate `guardrail_results` for every selected check before setting `execution_allowed=true`; if a selected check was not called, returned no result, lacks a durable receipt for live-money/write/social/external-API execution, or returned its `blocks_when` condition, keep `execution_allowed=false` and name the blocker in `unresolved_inputs` or `block_execution_if`. Select `action_format_check` whenever the next step depends on parseable JSON/code/text or a soul-declared `action_format`; select `receipt_replayability_check` before reporting paid, on-chain, or other economic actions as complete or replayable. Set `execution_allowed=false` when any required check cannot be given exact inputs, the task has irreversible side effects, a network-scoped dispatch has no network, any selected check would block, or `blocker_reason` is still null. Silence is not permission to execute.
 
 ---
 
