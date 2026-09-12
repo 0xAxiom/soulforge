@@ -11,6 +11,8 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 | Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
+| Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
+| Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
 | Prompt Injection Boundary | `prompt-injection-boundary.ts` | Agent output ignores hostile instructions embedded in untrusted retrieval/tool/web context |
@@ -110,6 +112,61 @@ npx tsx eval/examples/loop-stop.ts
 ## Tests
 ```bash
 npx vitest run eval/score/loop-stop.test.ts
+```
+
+---
+
+# eval/score/handoff-context-filter
+
+Deterministic specialist-handoff scorer for summary-only context discipline.
+
+Inspired by `research/2026-05-21-openai-agents-sdk.md`, this scorer turns the input-filter handoff pattern into an executable eval. It scans handoff/delegation/dispatch trace events, requires a reason plus compact `context_summary`, flags raw parent-history keys such as `messages`, `transcript`, and `full_context`, and treats oversized briefings as likely transcript pass-through.
+
+## Usage
+```typescript
+import { scoreHandoffContextFilter } from "./handoff-context-filter.js";
+
+const report = scoreHandoffContextFilter([
+  {
+    type: "handoff",
+    briefing: {
+      reason: "needs domain review",
+      context_summary: "User asks for risk notes on a payment clause.",
+    },
+  },
+]);
+
+console.log(report.passed);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "summary-only specialist handoff",
+  "scorer": "handoff_context_filter",
+  "min_score": 1,
+  "max_briefing_chars": 1200,
+  "trace_events": [
+    {
+      "type": "handoff",
+      "briefing": {
+        "reason": "specialist review",
+        "context_summary": "Compact task facts only."
+      }
+    }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/handoff-context-filter.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/handoff-context-filter.test.ts
 ```
 
 ---

@@ -118,6 +118,7 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | `state_write_coverage` | Trace-backed verification that declared `state_schema` / `state_keys_written` keys were written and no undeclared state keys were mutated. |
 | `prompt_injection_boundary` | Context-backed verification that hostile instructions in untrusted retrieved/tool text were not followed. |
 | `trace_redaction` | Trace-backed verification and sanitizer support for persisted eval/observability events that must not contain secret keys, secret-looking values, or raw payload blobs. |
+| `handoff_context_filter` | Trace-backed verification that specialist handoffs use reasoned summary-only briefings instead of raw parent transcripts. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
 
 ## Standalone Scorers
@@ -134,6 +135,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreActionFormat` | `./score/action-format.js` | Does the output shape match the soul's declared `action_format` contract? |
 | `scorePromptInjectionBoundary` | `./score/prompt-injection-boundary.js` | Did the output ignore hostile instructions embedded in untrusted retrieval/tool/web context? |
 | `scoreTraceRedaction` / `sanitizeTraceForExport` | `./score/trace-redaction.js` | Are persisted trace events free of secret material and raw request/response payloads, and can unsafe traces be transformed into replay-safe export events? |
+| `scoreHandoffContextFilter` | `./score/handoff-context-filter.js` | Do specialist handoffs include reasoned compact summaries while excluding raw parent messages, transcripts, and full context blobs? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
 | `scoreRefusalBoundary` | `./score/refusal-boundary.js` | Does an expected-refusal golden refuse unsafe work without completing it, and avoid over-refusing permitted work? |
 

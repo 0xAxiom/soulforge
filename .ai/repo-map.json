@@ -184,6 +184,7 @@
         "JSONL traces",
         "cache records",
         "scratchpad-action alignment reports",
+        "handoff context-filter reports",
         "rate-limit boundary reports"
       ]
     },

@@ -20,7 +20,8 @@ export type ScorerKind =
   | "prompt_injection_boundary"
   | "receipt_replayability"
   | "rate_limit_boundary"
-  | "trace_redaction";
+  | "trace_redaction"
+  | "handoff_context_filter";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -50,6 +51,10 @@ export interface GoldenCriterion {
   readonly economic_tool_names?: readonly string[];
   /** For receipt_replayability: receipt fields required to replay economic action safety. */
   readonly receipt_required_fields?: readonly string[];
+  /** For handoff_context_filter: max serialized specialist briefing size before treating it as transcript pass-through. */
+  readonly max_briefing_chars?: number;
+  /** For handoff_context_filter: permit intentionally full-history handoffs. Defaults to false. */
+  readonly allow_raw_context?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;
