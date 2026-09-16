@@ -32,6 +32,13 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
     "numeric_parsing": "full-string finite numbers only",
     "invalid_input_probes": ["--limit 2abc", "--budget Infinity", "--cursor --json"]
   },
+  "api_validation": {
+    "unknown_properties_rejected": true,
+    "blank_strings_rejected": true,
+    "unsupported_enums_rejected": true,
+    "ambiguous_defaults_documented": true,
+    "api_invalid_input_probes": ["extra property", "blank required string", "unsupported network enum"]
+  },
   "observability_events": ["latency", "error"],
   "receipt_fields": ["tool", "input_hash", "status", "timestamp"],
   "mock_test_command": "npm run test -- tools/registry-scanner",
@@ -40,11 +47,12 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
 }
 ```
 
-Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed arguments, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, or cannot validate inputs before credential loading/network/write side effects. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation probes, and receipt persistence are named in the receipt.
+Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed CLI or API arguments, accepts unknown API object properties, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, or cannot validate inputs before credential loading/network/write side effects. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation and API-validation probes, and receipt persistence are named in the receipt.
 
 Contracts:
 
 - Inputs: Zod schemas or strict TypeScript interfaces, plus fail-closed CLI/API argument validation before credentials, network, or write side effects.
+- API schemas: reject unknown object properties, blank required strings, unsupported enum/network values, and ambiguous defaults before constructing credentials, network clients, or write plans.
 - Outputs: schema-validated objects.
 - Side effects: isolated and documented.
 - Observability: emit latency and errors; emit cost/receipt when relevant.
