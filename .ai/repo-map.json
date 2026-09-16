@@ -145,6 +145,7 @@
         "tool calls",
         "payment receipts",
         "idempotency receipts",
+        "endpoint workflow shape risk reports",
         "action-format guardrail reports",
         "observability module indexes"
       ]

@@ -104,6 +104,18 @@ When an AI coding agent receives a request, it should translate the request into
 
 The generator can accelerate this routing, but the agent must still inspect and wire the relevant primitives directly.
 
+## Endpoint Workflow Shape Selection
+
+ADK-style `Sequential`, `Parallel`, and `Loop` workflow agents map to endpoint handler shapes in SoulForge, not to a hidden runtime:
+
+| Workflow shape | Endpoint pattern | Correct when | Required boundary |
+| --- | --- | --- | --- |
+| Sequential | Chained tool calls in one endpoint | Step N reads outputs from step N-1 | Validate every read against prior named writes. |
+| Parallel | Concurrent independent calls plus deterministic join | Sibling inputs are complete before dispatch | Reject sibling reads from another sibling's writes; declare the join strategy. |
+| Loop | Poll/resume handler with bounded attempts | The same step repeats until a named condition fires | Declare retry budget, polling interval, and explicit `loop_stop` predicates. |
+
+`endpoints/src/workflow-shape.ts` turns that design choice into a deterministic plan/risk report before the handler is wired, so coding agents do not accidentally turn a sequential dependency into parallel mutable-state coupling.
+
 ## Agent Loop vs. Deterministic Step Graph
 
 Every multi-step soul faces a structural choice: does the model control the sequence, or does the developer?

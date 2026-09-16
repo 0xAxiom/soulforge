@@ -239,3 +239,13 @@ export type {
   EndpointInitializationResult,
   EndpointRequiredTool,
 } from "./initialize.js";
+
+export { formatEndpointWorkflowPlan, planEndpointWorkflow } from "./workflow-shape.js";
+export type {
+  EndpointWorkflowPlan,
+  EndpointWorkflowPlanInput,
+  EndpointWorkflowRisk,
+  EndpointWorkflowRiskCode,
+  EndpointWorkflowShape,
+  EndpointWorkflowStep,
+} from "./workflow-shape.js";

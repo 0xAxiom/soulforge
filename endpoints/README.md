@@ -30,6 +30,7 @@ Endpoint primitives define how humans, agents, services, and paid callers reach 
 | Rate-limit boundary | `src/rate-limit.ts` | Fixed-window per-route/per-subject admission control with 429-shaped failures, `RateLimit-*` headers, and safe receipts. |
 | Endpoint-as-tool adapter | `src/endpoint-tool.ts` | Wraps a validated endpoint route as a callable tool contract and typed invocation artifact without executing business logic. |
 | Agentic loop boundary | `src/agentic-loop.ts` | Runs request → structured tool calls → tool execution → resume loops with max-iteration receipts and fail-closed validation. |
+| Endpoint workflow shape planner | `src/workflow-shape.ts` | Maps ADK-style sequential, parallel, and loop workflows into SoulForge endpoint patterns with deterministic guardrail/risk reports. |
 | Output validation retry boundary | `src/validation-retry.ts` | Retries provider/application handlers against declared Zod output schemas and emits hash-only validation receipts. |
 | Endpoint startup readiness | `src/initialize.ts` | Fail-fast manifest, credential-env, and required-tool checks before an endpoint accepts traffic. |
 | MCP HTTP auth boundary | `src/mcp-http-auth.ts` | Fails closed for HTTP-adapted MCP servers with loopback-only mode, bearer verification, `WWW-Authenticate`, and protected-resource metadata. |
@@ -193,6 +194,40 @@ npx tsx endpoints/examples/agentic-loop.ts
 ```
 
 Failure behavior: malformed tool-call responses stop before execution, mismatched tool receipts fail as `tool_error`, and exhausted loops return `max_iterations` instead of spinning.
+
+## Endpoint Workflow Shapes
+
+Use `planEndpointWorkflow()` when translating a multi-agent or multi-tool design into an endpoint handler. It makes the ADK-inspired shape decision explicit before code exists:
+
+| Shape | Endpoint pattern | Main guardrail |
+| --- | --- | --- |
+| `sequential` | Chained tool calls in one handler | Later steps may only read keys written by earlier steps. |
+| `parallel` | Concurrent independent calls plus deterministic join | Sibling steps cannot read keys written by other siblings. |
+| `loop` | Poll/resume handler with bounded attempts | `loopStop`, retry budget, and polling interval must be declared. |
+
+```ts
+import { planEndpointWorkflow } from "./endpoints/src/index.js";
+
+const plan = planEndpointWorkflow({
+  shape: "parallel",
+  idempotencyKey: "run-123",
+  retryBudget: 1,
+  joinStrategy: "all",
+  steps: [
+    { id: "fetch-a", writes: ["a"] },
+    { id: "fetch-b", writes: ["b"] }
+  ]
+});
+if (!plan.ok) throw new Error(plan.risks[0]?.message);
+```
+
+Verify locally:
+```bash
+npm run test -- endpoints/src/workflow-shape.test.ts
+npx tsx endpoints/examples/workflow-shape.ts
+```
+
+Failure behavior: missing idempotency/retry controls, hidden sequential dependencies, missing join strategies, and open-ended loops return named risk codes instead of letting a coding agent wire an unsafe endpoint shape.
 
 ## Output Validation Retry Boundary
 
