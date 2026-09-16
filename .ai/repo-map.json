@@ -93,6 +93,7 @@
         "tools/state-schema-validator/",
         "tools/tool-planner/",
         "tools/tool-registry/",
+        "tools/tool-taxonomy/",
         "tools/voice-gate/",
         "tools/wallet-profiler/",
         "tools/worker-contract-validator/",
@@ -106,6 +107,7 @@
       "outputs": [
         "schema-validated tool results",
         "compiled planning directives",
+        "tool taxonomy buckets",
         "receipts",
         "observability events"
       ]

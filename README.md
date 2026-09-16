@@ -143,6 +143,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/handoff-router/` | Route-and-handoff triage primitive with entry guardrails, structured specialist briefings, and Agno-style route pass-through responses | `npx tsx tools/handoff-router/examples/demo.ts` |
 | `tools/knowledge-retriever/` | Deterministic retrieval over curated corpus documents, separate from session/user memory | `npx tsx tools/knowledge-retriever/examples/demo.ts` |
 | `tools/network-capability-filter/` | Network-scoped tool gating — canonical EVM network metadata and alias normalization for Base, Base Sepolia, and Robinhood Chain Testnet | `npx tsx tools/network-capability-filter/examples/bankr-filter.ts` |
+| `tools/tool-taxonomy/` | Deterministic domain bucketing for growing tool libraries with side-effect classes, context labels, and fail-closed network/schema readiness checks | `npx tsx tools/tool-taxonomy/examples/demo.ts` |
 | `tools/provider-context/` | Read-only Provider context injection before model calls — static instruction rendering plus dynamic time, channel, relationship data, and feature flags without tool side effects | `npx tsx tools/provider-context/examples/demo.ts` |
 | `tools/planning-contract/` | Compiles soul `planning` frontmatter into deterministic GOAP/scratchpad, explicit-schema, or interval planning directives | `npx tsx tools/planning-contract/examples/demo.ts` |
 | `generator/` | Optional scaffold accelerator and six structure examples | `npm run scaffold:smoke` |
