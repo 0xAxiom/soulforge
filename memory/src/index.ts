@@ -108,6 +108,7 @@ export type {
   MemoryPromotionSignal
 } from "./promotion.js";
 export { buildGitMemorySnapshot, writeGitMemorySnapshot } from "./git-snapshot.js";
+export { diffGitMemorySnapshots, formatGitMemorySnapshotDiff } from "./snapshot-diff.js";
 export type {
   GitMemoryRecord,
   GitMemorySnapshot,
@@ -117,3 +118,10 @@ export type {
   GitMemorySnapshotOptions,
   WriteGitMemorySnapshotReceipt
 } from "./git-snapshot.js";
+export type {
+  GitMemorySnapshotDiffIssue,
+  GitMemorySnapshotDiffIssueCode,
+  GitMemorySnapshotDiffReport,
+  GitMemorySnapshotFileChange,
+  GitMemorySnapshotNamespaceDiff
+} from "./snapshot-diff.js";

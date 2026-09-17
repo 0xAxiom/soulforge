@@ -25,6 +25,7 @@ export interface GitMemorySnapshotFile {
   readonly path: string;
   readonly record_id: string;
   readonly namespace: string;
+  readonly content_sha256: string;
   readonly sha256: string;
   readonly bytes: number;
   readonly content: string;
@@ -101,6 +102,7 @@ export function buildGitMemorySnapshot(
       path,
       record_id: id,
       namespace,
+      content_sha256: sha256(body),
       sha256: sha256(content),
       bytes: Buffer.byteLength(content, "utf8"),
       content
@@ -111,7 +113,14 @@ export function buildGitMemorySnapshot(
     schema_version: "git-memory-snapshot.v1",
     generated_at: generatedAt,
     file_count: files.length,
-    files: files.map(({ content: _content, ...file }) => file)
+    files: files.map((file) => ({
+      path: file.path,
+      record_id: file.record_id,
+      namespace: file.namespace,
+      content_sha256: file.content_sha256,
+      sha256: file.sha256,
+      bytes: file.bytes
+    }))
   };
 
   return { ok: issues.length === 0, manifest, files, issues };
@@ -161,7 +170,7 @@ function renderRecordMarkdown(record: GitMemoryRecord, id: string, namespace: st
     lines.push("", "## Metadata", "", "```json", stableJson(record.metadata), "```");
   }
   if (record.provenance !== undefined) {
-    lines.push("", "## Provenance", "", "```json", stableJson(record.provenance as JsonObject), "```");
+    lines.push("", "## Provenance", "", "```json", stableJson(record.provenance), "```");
   }
 
   return `${lines.join("\n")}\n`;
@@ -174,16 +183,15 @@ function recordBody(record: GitMemoryRecord): string {
 }
 
 function stableJson(value: JsonValue | Partial<MemoryRecordProvenance>): string {
-  return JSON.stringify(sortJson(value as JsonValue), null, 2);
+  return JSON.stringify(sortJson(value), null, 2);
 }
 
-function sortJson(value: JsonValue): JsonValue {
+function sortJson(value: JsonValue | Partial<MemoryRecordProvenance>): JsonValue {
   if (Array.isArray(value)) return value.map(sortJson);
   if (value !== null && typeof value === "object") {
     const sorted: Record<string, JsonValue> = {};
-    for (const key of Object.keys(value).sort()) {
-      const child = value[key];
-      if (child !== undefined) sorted[key] = sortJson(child);
+    for (const [key, child] of Object.entries(value).sort(([left], [right]) => left.localeCompare(right))) {
+      sorted[key] = sortJson(child);
     }
     return sorted;
   }
