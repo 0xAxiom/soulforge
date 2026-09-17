@@ -108,6 +108,7 @@
         "schema-validated tool results",
         "compiled planning directives",
         "tool taxonomy buckets",
+        "redacted endpoint request plans",
         "receipts",
         "observability events"
       ]

@@ -32,6 +32,11 @@ const server = createServer((req, res) => {
     } else if (req.url === "/api/fail") {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "internal server error" }));
+    } else if (req.url === "/api/slow") {
+      setTimeout(() => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      }, 25);
     } else {
       res.writeHead(404);
       res.end();
@@ -60,9 +65,15 @@ const echoTool = buildEndpointTool({
   }),
 });
 
-// ─── 3. Successful call ────────────────────────────────────────────────────────
+// ─── 3. Side-effect-free request plan ─────────────────────────────────────────
 
-console.log("=== Successful call ===");
+console.log("=== Dry-run request plan ===");
+const plan = echoTool.plan({ message: "hello soulforge" });
+console.log(JSON.stringify(plan, null, 2));
+
+// ─── 4. Successful call ────────────────────────────────────────────────────────
+
+console.log("\n=== Successful call ===");
 const ok = await echoTool.call({ message: "hello soulforge" });
 if (ok.ok) {
   console.log(`echo: "${ok.output.echo}" (${ok.output.length} chars)`);
@@ -104,7 +115,7 @@ console.log("\n=== Timeout (1ms budget) ===");
 const timeoutTool = buildEndpointTool({
   name: "timeout-test",
   description: "Will always time out",
-  url: `${base}/api/echo`,
+  url: `${base}/api/slow`,
   inputSchema: z.object({ message: z.string() }),
   timeoutMs: 1,
 });

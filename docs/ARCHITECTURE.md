@@ -192,6 +192,12 @@ Use memory when:
 - The value changes per user, session, wallet, or run.
 - The state is needed for reflection, recall, resume, or audit of past behavior.
 
+## Endpoint-as-Tool Request Planning
+
+A full endpoint can be wrapped as a single callable tool when an outer agent needs composition rather than delegation. `tools/endpoint-tool` owns this boundary: it validates input schemas, calls HTTP endpoints, validates output schemas, and returns a normalized observation event.
+
+Before live fetch, callers should run `tool.plan(input)` to produce a side-effect-free request plan. The plan expands GET query parameters and records method, URL, header names, and stable SHA-256 hashes of the input/body, but never returns header values or request body contents. This gives approval gates, eval goldens, and observability previews a replayable preflight artifact without leaking secrets or executing the inner endpoint.
+
 ## Provider Context Pattern
 
 Some context is needed before every model call but is not a tool and should not be stored as memory by default: current time, inbound channel, user relationship data, feature flags, live prices, or platform constraints. SoulForge calls these read-only suppliers **Providers**.

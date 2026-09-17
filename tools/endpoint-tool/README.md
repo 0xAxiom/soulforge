@@ -18,6 +18,7 @@ Uses `globalThis.fetch` (Node ≥ 18) and `zod` for schema validation. Accepts a
 | Operation | Inputs | Outputs | Side effects | Replay guarantee |
 | --- | --- | --- | --- | --- |
 | `buildEndpointTool(def)` | `EndpointToolDef` | `CallableEndpointTool` | None | Deterministic given same server response |
+| `tool.plan(input)` | Typed input (validated by `inputSchema`) | Redacted `EndpointToolCallPlan` with URL, header names, stable hashes, and issues | None | Stable preflight receipt for approvals/evals |
 | `tool.call(input)` | Typed input (validated by `inputSchema`) | `EndpointToolResult` (ok or error) | HTTP request, obs event returned in result | None (stateless caller) |
 
 ## API
@@ -41,6 +42,9 @@ const summarizer = buildEndpointTool({
   timeoutMs: 15_000,
 });
 
+const plan = summarizer.plan({ text: "The quick brown fox..." });
+console.log(plan.ok, plan.body_sha256);       // dry-run: no HTTP request, no secret header values
+
 const result = await summarizer.call({ text: "The quick brown fox..." });
 
 if (result.ok) {
@@ -51,6 +55,19 @@ if (result.ok) {
   console.error(result.error_type, result.error);
 }
 ```
+
+## Request planning
+
+Use `tool.plan(input)` before approval gates, eval replay, or irreversible outer workflows. Planning validates the input and endpoint URL, expands GET query parameters, and returns only safe request metadata: header names plus SHA-256 hashes of the input/body. Header values and request body contents are intentionally omitted.
+
+```ts
+const plan = summarizer.plan({ text: "Private payload" });
+console.log(plan.ok);           // true when validation passed
+console.log(plan.header_names); // ["Accept", "Content-Type", "x-api-key"]
+console.log(plan.body_sha256);  // stable hash for replay, not the body
+```
+
+Failure behavior: invalid input and non-HTTP(S) URLs are returned as `issues`; no fetch occurs during planning.
 
 ## Error types
 

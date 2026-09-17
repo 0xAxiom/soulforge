@@ -13,6 +13,7 @@
  * No API keys required. Pure fetch + zod validation.
  */
 
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -36,6 +37,24 @@ export interface EndpointToolObsEvent {
   readonly ok: boolean;
   readonly error_type: EndpointErrorType | null;
   readonly timestamp: string;
+}
+
+export interface EndpointToolPlanIssue {
+  readonly code: "validation_input" | "unsafe_url";
+  readonly message: string;
+}
+
+export interface EndpointToolCallPlan {
+  readonly tool_name: string;
+  readonly description: string;
+  readonly method: EndpointMethod;
+  readonly url: string;
+  readonly header_names: readonly string[];
+  readonly input_sha256: string;
+  readonly body_sha256: string | null;
+  readonly dry_run: true;
+  readonly ok: boolean;
+  readonly issues: readonly EndpointToolPlanIssue[];
 }
 
 export type EndpointToolResult<T = unknown> =
@@ -92,6 +111,8 @@ export interface CallableEndpointTool<
   readonly description: string;
   readonly inputSchema: TIn;
   readonly outputSchema: TOut | undefined;
+  /** Build a side-effect-free, redacted request plan for approval/eval before live HTTP */
+  plan(input: z.input<TIn>): EndpointToolCallPlan;
   /** Validate input and call the endpoint */
   call(input: z.input<TIn>): Promise<EndpointToolResult<z.output<TOut>>>;
 }
@@ -122,6 +143,10 @@ export function buildEndpointTool<
   const method: EndpointMethod = def.method ?? "POST";
   const timeoutMs = def.timeoutMs ?? 10_000;
   const fetchFn = def.fetchImpl ?? globalThis.fetch;
+
+  function plan(raw: z.input<TIn>): EndpointToolCallPlan {
+    return planEndpointToolCall(def, raw, method);
+  }
 
   async function call(
     raw: z.input<TIn>
@@ -272,7 +297,68 @@ export function buildEndpointTool<
     description: def.description,
     inputSchema: def.inputSchema,
     outputSchema: def.outputSchema,
+    plan,
     call,
+  };
+}
+
+/**
+ * Builds a side-effect-free request plan for approval gates, eval goldens, or
+ * observability previews. Header values and body content are never returned;
+ * callers get stable hashes and header names only.
+ */
+export function planEndpointToolCall<
+  TIn extends z.ZodTypeAny,
+  TOut extends z.ZodTypeAny,
+>(
+  def: EndpointToolDef<TIn, TOut>,
+  raw: z.input<TIn>,
+  resolvedMethod: EndpointMethod = def.method ?? "POST"
+): EndpointToolCallPlan {
+  const parsed = def.inputSchema.safeParse(raw);
+  const headerNames = Object.keys({
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...def.headers,
+  }).sort();
+
+  const issues: EndpointToolPlanIssue[] = [];
+  let url = def.url;
+  let inputForHash: unknown = raw;
+  let bodySha: string | null = null;
+
+  try {
+    // Only absolute http(s) endpoint URLs are executable by this wrapper.
+    const parsedUrl = new URL(def.url);
+    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+      issues.push({ code: "unsafe_url", message: "endpoint url must use http or https" });
+    }
+  } catch {
+    issues.push({ code: "unsafe_url", message: "endpoint url must be absolute" });
+  }
+
+  if (!parsed.success) {
+    issues.push({ code: "validation_input", message: parsed.error.message });
+  } else {
+    inputForHash = parsed.data;
+    if (resolvedMethod === "GET") {
+      url = appendQueryParams(def.url, parsed.data as Record<string, unknown>);
+    } else {
+      bodySha = sha256StableJson(parsed.data);
+    }
+  }
+
+  return {
+    tool_name: def.name,
+    description: def.description,
+    method: resolvedMethod,
+    url,
+    header_names: headerNames,
+    input_sha256: sha256StableJson(inputForHash),
+    body_sha256: bodySha,
+    dry_run: true,
+    ok: issues.length === 0,
+    issues,
   };
 }
 
@@ -310,4 +396,18 @@ function appendQueryParams(
     }
   }
   return u.toString();
+}
+
+function sha256StableJson(value: unknown): string {
+  return createHash("sha256").update(stableJson(value)).digest("hex");
+}
+
+function stableJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => stableJson(item)).join(",")}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`)
+    .join(",")}}`;
 }
