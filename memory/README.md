@@ -24,6 +24,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Long-term | `src/long-term.ts` | SQLite key/value memory with tags, optional TTL, and provenance metadata. |
 | Self-edit tool | `src/self-edit.ts` | Explicit memory mutation boundary that turns agent writes/deletes into replayable receipts. |
 | Recall | `src/recall.ts` | SQLite recall store with deterministic local hash embeddings, configurable composite scoring, and score breakdowns. |
+| Recall Context | `src/recall-context.ts` | Turns scored recall results into budgeted, provenance-carrying prompt blocks with deterministic skip receipts. |
 | Recall Diagnostics | `src/recall-diagnostics.ts` | Side-effect-free audit for recall ranking certainty: weak semantic winners, near ties, recency dominance, and importance dominance. |
 | Git Snapshot | `src/git-snapshot.ts` | Renders selected memory records into deterministic, git-trackable Markdown files plus a manifest and write receipt. |
 | Snapshot Diff | `src/snapshot-diff.ts` | Compares two git snapshot manifests and reports added, removed, modified, unchanged, and per-namespace memory drift before commit. |
@@ -59,9 +60,10 @@ npx tsx memory/examples/model-context.ts
 npx tsx memory/examples/git-snapshot.ts
 npx tsx memory/examples/snapshot-diff.ts
 npx tsx memory/examples/recall-diagnostics.ts
+npx tsx memory/examples/recall-context.ts
 ```
 
-The git-snapshot example renders selected memory records into a temporary git-trackable folder, writes deterministic Markdown plus `manifest.json`, prints the write receipt, and removes the temp folder. The snapshot-diff example compares two manifests and prints changed memory files by namespace so an operator can review memory drift before committing. The recall-diagnostics example queries two memories, prints contribution breakdowns, and flags whether ranking certainty is safe to hand to an agent.
+The git-snapshot example renders selected memory records into a temporary git-trackable folder, writes deterministic Markdown plus `manifest.json`, prints the write receipt, and removes the temp folder. The snapshot-diff example compares two manifests and prints changed memory files by namespace so an operator can review memory drift before committing. The recall-diagnostics example queries two memories, prints contribution breakdowns, and flags whether ranking certainty is safe to hand to an agent. The recall-context example converts scored recall results into a bounded prompt block with provenance headers and skip receipts.
 
 The state-schema example parses a soul frontmatter contract, prints a validation receipt for a runtime state snapshot, and validates a proposed state-write patch before a shared session mutation. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The model-context example compiles rich application memory into lean model messages with skipped-message receipts. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
@@ -80,6 +82,7 @@ npm run lint
 ```ts
 import {
   buildGitMemorySnapshot,
+  buildRecallContext,
   compileModelContext,
   diffGitMemorySnapshots,
   diagnoseRecallResults,
@@ -92,6 +95,7 @@ import {
   planMemoryPromotion,
   ReflectionPipeline,
   renderMemoryBlockPrompt,
+  renderRecallContext,
   SessionStore,
   ShortTermMemory,
   SqliteRecallStore,
@@ -149,6 +153,8 @@ const matches = recall.query("local memory storage", {
 });
 console.log(matches[0]?.score_components); // semantic/recency/importance breakdown
 console.log(diagnoseRecallResults(matches, { query: "local memory storage" }).issues);
+const recallContext = buildRecallContext(matches, { maxChars: 500, minScore: 0.2 });
+console.log(renderRecallContext(recallContext));
 
 const beforeSnapshot = buildGitMemorySnapshot([{ id: "decision", namespace: "decisions", text: "Use SQLite." }]);
 const afterSnapshot = buildGitMemorySnapshot([{ id: "decision", namespace: "decisions", text: "Use SQLite with manifests." }]);

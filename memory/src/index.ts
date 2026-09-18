@@ -86,6 +86,14 @@ export type {
   ModelContextMessage,
   ModelContextSkippedMessage
 } from "./model-context.js";
+export { buildRecallContext, renderRecallContext } from "./recall-context.js";
+export type {
+  RecallContextIssue,
+  RecallContextIssueCode,
+  RecallContextMemory,
+  RecallContextOptions,
+  RecallContextReceipt
+} from "./recall-context.js";
 export type {
   MemoryBlockContract,
   MemoryBlockDeclaration,
