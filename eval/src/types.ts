@@ -21,6 +21,7 @@ export type ScorerKind =
   | "receipt_replayability"
   | "rate_limit_boundary"
   | "trace_redaction"
+  | "context_budget"
   | "handoff_context_filter";
 
 export interface GoldenCriterion {
@@ -55,6 +56,12 @@ export interface GoldenCriterion {
   readonly max_briefing_chars?: number;
   /** For handoff_context_filter: permit intentionally full-history handoffs. Defaults to false. */
   readonly allow_raw_context?: boolean;
+  /** For context_budget: maximum prompt/model-context token budget accepted in trace events. */
+  readonly max_context_tokens?: number;
+  /** For context_budget: maximum serialized prompt/model-context character budget accepted in trace events. */
+  readonly max_context_chars?: number;
+  /** For context_budget: require compression/model-context reduction events to carry receipt evidence. Defaults to true. */
+  readonly require_compression_receipt?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

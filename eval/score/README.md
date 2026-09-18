@@ -18,6 +18,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
 | Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
+| Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -173,6 +174,52 @@ npx tsx eval/examples/handoff-context-filter.ts
 ## Tests
 ```bash
 npx vitest run eval/score/handoff-context-filter.test.ts
+```
+
+---
+
+# eval/score/context-budget
+
+Deterministic context-window scorer for memory/model-context construction.
+
+This scorer makes prompt budget discipline executable without depending on a model provider. It scans `context_budget`, `model_context`, `prompt_render`, `memory_context`, `recall_context`, and `context_compress` events, accepts common token fields (`context_tokens`, `prompt_tokens`, `usage.total_tokens`), can measure serialized context characters, and requires compressed context events to carry receipt evidence by default.
+
+## Usage
+```typescript
+import { scoreContextBudget } from "./context-budget.js";
+
+const report = scoreContextBudget([
+  { type: "memory_context", context_tokens: 420, max_context_tokens: 1200 },
+  { type: "context_compress", context_tokens: 300, max_context_tokens: 1200, compressed: true, receipt_id: "ctx-1" }
+]);
+
+console.log(report.passed);
+console.log(report.issues);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "bounded context",
+  "scorer": "context_budget",
+  "min_score": 0.8,
+  "max_context_tokens": 1200,
+  "require_compression_receipt": true,
+  "trace_events": [
+    { "type": "memory_context", "context_tokens": 420 },
+    { "type": "context_compress", "context_tokens": 300, "compressed": true, "receipt_id": "ctx-1" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/context-budget.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/context-budget.test.ts
 ```
 
 ---

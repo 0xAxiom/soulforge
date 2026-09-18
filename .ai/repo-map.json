@@ -190,7 +190,8 @@
         "cache records",
         "scratchpad-action alignment reports",
         "handoff context-filter reports",
-        "rate-limit boundary reports"
+        "rate-limit boundary reports",
+        "context-budget reports"
       ]
     },
     "observability": {
