@@ -13,14 +13,16 @@ Before changing architecture boundaries, module ownership, or cross-primitive da
   "data_flow": ["input contract", "preflight validation", "manifest fetch", "typed receipt", "eval/observability event"],
   "output_contract": "stable typed receipt with status, issues, and replay fields",
   "side_effects": ["HTTPS manifest fetch"],
+  "side_effect_order": ["validate input", "open receipt sink", "perform side effect", "persist final receipt", "flush before response"],
   "validation_before_side_effects": true,
+  "receipt_persistence_before_side_effect_claim": true,
   "docs_to_update": ["nearest README", ".ai/repo-map.json when paths change"],
   "verification_commands": ["npm run test -- tools/registry-scanner"],
   "blocker_reason": null
 }
 ```
 
-Set `architecture_ready_status` to `"blocked"` and fill `blocker_reason` before implementation when ownership is ambiguous, a request creates a new top-level path without updating `README.md`, `docs/ARCHITECTURE.md`, and `.ai/repo-map.json`, the output contract is missing, or credentials/network/write/spend side effects would happen before validation and receipt persistence are named.
+Set `architecture_ready_status` to `"blocked"` and fill `blocker_reason` before implementation when ownership is ambiguous, a request creates a new top-level path without updating `README.md`, `docs/ARCHITECTURE.md`, and `.ai/repo-map.json`, the output contract is missing, credentials/network/write/spend side effects would happen before validation, the receipt sink/final receipt/flush order is not explicit, or the change would claim a side effect completed before durable receipt persistence is named.
 
 Implementation primitives:
 
