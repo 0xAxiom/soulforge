@@ -263,6 +263,15 @@ export type {
   ModelRoutingBudgetOptions,
   ModelRoutingBudgetReport
 } from "./model-routing-budget.js";
+export { auditCompactionBoundaries, formatCompactionBoundaries } from "./compaction-boundary.js";
+export type {
+  CompactionBoundaryIssue,
+  CompactionBoundaryIssueCode,
+  CompactionBoundaryOptions,
+  CompactionBoundaryPair,
+  CompactionBoundaryReport,
+  CompactionBoundaryStatus
+} from "./compaction-boundary.js";
 export { buildHandoffQualityReport, formatHandoffQualityReport } from "./handoff-quality.js";
 export type {
   HandoffQualityBucket,

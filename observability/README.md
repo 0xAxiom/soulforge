@@ -49,6 +49,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Model fallbacks | `src/model-fallbacks.ts` | Summarizes model fallback routing by source, target, source→target route, provider, session, trace, or soul so operators can see backup-model pressure and failures. |
 | Model policy | `src/model-policy.ts` | Audits model-call telemetry against explicit allowed/denied model and required-upstream policies before shadow routers or expensive models drift unnoticed. |
 | Model routing budget | `src/model-routing-budget.ts` | Audits subagent role/name model allocation against per-role allowed-model and per-call cost budgets. |
+| Compaction boundary | `src/compaction-boundary.ts` | Audits context-compaction telemetry for matching memory checkpoint receipts before session resume relies on lossy summaries. |
 | Handoff quality | `src/handoff-quality.ts` | Summarizes `kind: "handoff"` telemetry by source→target route, success/failure rate, briefing/receipt gaps, and average cost. |
 
 ## Event contract
@@ -82,6 +83,25 @@ npx tsx observability/examples/span-hierarchy.ts
 ```
 
 Failure behavior: span events (`trace`, `agent`, `generation`, `tool_call`, `handoff`, `guardrail`) fail closed when missing `span_id`; orphan parents, cross-trace parents, self-parenting, and cycles are errors. Missing root trace spans are warnings when explicitly required.
+
+## Compaction boundary
+
+Use `auditCompactionBoundaries` when a runtime compacts model context and operators need proof that a durable memory checkpoint landed before resume depends on a lossy summary:
+
+```ts
+import { auditCompactionBoundaries, formatCompactionBoundaries } from "./src/index.js";
+
+const report = auditCompactionBoundaries(events, { maxCheckpointDelayMs: 10_000 });
+console.log(formatCompactionBoundaries(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/compaction-boundary.ts
+```
+
+Failure behavior: compaction events without `attributes.compaction_id` are malformed errors, missing later checkpoint receipts fail closed, late checkpoints warn, and orphan checkpoint receipts warn without fabricating coverage.
 
 ## Default path
 
