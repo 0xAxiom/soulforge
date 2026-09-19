@@ -125,6 +125,35 @@ await coinbase.orders_create({ ...orderIntent, preview_id: preview.preview_id })
 
 No raw signer custody or exchange credential material belongs in model-visible tool inputs. Host-injected account handles and OAuth/session credentials stay outside the prompt-visible schema.
 
+## Base transaction finality receipts
+
+Base-native tools must not treat a submitted transaction hash as irreversible completion. The execution filter should pass a tool result through only as far as its receipt stage proves, then let downstream evaluators score that stage explicitly.
+
+Recommended stages:
+
+| Stage | Minimum receipt evidence | Completion claim |
+|---|---|---|
+| `submitted` | tx hash, chain id `eip155:8453`, submit timestamp, and sender or tool trace id | Intent entered the network path |
+| `preconfirmed_or_ordered` | sequencer, preconfirmation, or ordered-bundle evidence plus block candidate data when available | The action is likely ordered, not final |
+| `confirmed` | Base receipt with block number, status, gas used, and event/output match for the requested effect | The L2 effect executed |
+| `anchored` | L1 anchor, batch, output root, or finalization reference when available | The result has L1 backing evidence |
+
+Policy should require `confirmed` before scoring a user-visible effect as complete, and require `anchored` for irreversible-completion language when the product promise depends on finality rather than fast L2 execution. Missing L1 anchor data is not neutral: record `l1_anchor_status: "missing"` or `"unavailable"` and keep the claim at the lower stage. Provider confidence, receipt source, block number, and anchor reference belong in the trace so eval replay can distinguish flight from landing.
+
+Example result shape for Base action tools:
+
+```json
+{
+  "network": "eip155:8453",
+  "tx_hash": "0x...",
+  "finality_stage": "confirmed",
+  "provider_confidence": "confirmed",
+  "base_receipt": { "block_number": 123, "status": "success" },
+  "l1_anchor_status": "unavailable",
+  "completion_claim": "effect_executed_not_irreversible"
+}
+```
+
 ## Post-call capture
 
 After every call (blocked calls do NOT reach after):

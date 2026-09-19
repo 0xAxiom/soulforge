@@ -153,6 +153,16 @@ describe("README live-money policy sentinels", () => {
     expect(readme).toContain("product_id");
     expect(readme).toContain("preview_receipt_id");
   });
+
+  it("documents Base finality stages before irreversible completion claims", () => {
+    expect(readme).toContain("Base transaction finality receipts");
+    expect(readme).toContain("submitted");
+    expect(readme).toContain("preconfirmed_or_ordered");
+    expect(readme).toContain("confirmed");
+    expect(readme).toContain("anchored");
+    expect(readme).toContain("l1_anchor_status");
+    expect(readme).toContain("effect_executed_not_irreversible");
+  });
 });
 
 // ─── Integration: ExecutionFilter ─────────────────────────────────────────────
