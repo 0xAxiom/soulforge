@@ -41,13 +41,18 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
   },
   "observability_events": ["latency", "error"],
   "receipt_fields": ["tool", "input_hash", "status", "timestamp"],
+  "receipt_redaction": {
+    "raw_prompt_or_secret_fields_allowed": false,
+    "forbidden_fields": ["authorization", "api_key", "private_key", "payment_header", "raw_prompt", "secret_env"],
+    "allowed_payload_shapes": ["input_hash", "stable enum", "bucketed amount", "error code"]
+  },
   "mock_test_command": "npm run test -- tools/registry-scanner",
   "live_test_command": null,
   "blocker_reason": null
 }
 ```
 
-Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed CLI or API arguments, accepts unknown API object properties, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, or cannot validate inputs before credential loading/network/write side effects. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation and API-validation probes, and receipt persistence are named in the receipt.
+Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, keep `receipt_redaction.raw_prompt_or_secret_fields_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed CLI or API arguments, accepts unknown API object properties, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, cannot validate inputs before credential loading/network/write side effects, or would persist raw prompts, authorization headers, API keys, payment headers, private keys, or secret environment values in receipts/telemetry. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation and API-validation probes, receipt redaction, and receipt persistence are named in the receipt.
 
 Contracts:
 
