@@ -3,6 +3,7 @@ import { DeterministicJudgeModel, type JudgeModel } from "./judge.js";
 import { scorePersonaFidelity as _scorePersonaFidelity } from "./persona-fidelity.js";
 import { scoreHallucination as _scoreHallucination } from "./hallucination-detector.js";
 import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-accuracy.js";
+import { scoreToolCallPolicy as _scoreToolCallPolicy, type ToolCallPolicyTraceEvent } from "./tool-call-policy.js";
 import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
 import { scorePlanningTrace as _scorePlanningTrace, type PlanningTraceEvent } from "./planning-trace.js";
@@ -19,6 +20,8 @@ import { scoreHandoffContextFilter as _scoreHandoffContextFilter, type HandoffCo
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
+export { scoreToolCallPolicy } from "./tool-call-policy.js";
+export type { ToolCallPolicyCall, ToolCallPolicyIssue, ToolCallPolicyIssueCode, ToolCallPolicyOptions, ToolCallPolicyReport, ToolCallPolicySignal, ToolCallPolicyTraceEvent } from "./tool-call-policy.js";
 export { scorePersonaFidelity } from "./persona-fidelity.js";
 export type { PersonaFidelityReport, PersonaSignal } from "./persona-fidelity.js";
 export { scoreHallucination } from "./hallucination-detector.js";
@@ -105,6 +108,8 @@ function scoreCriterion(
       return scoreHallucinationAsCriterion(soul, golden, criterion, output);
     case "tool_call_accuracy":
       return scoreToolCallAccuracyAsCriterion(golden, criterion);
+    case "tool_call_policy":
+      return scoreToolCallPolicyAsCriterion(golden, criterion);
     case "typed_assertion":
       return scoreTypedAssertionAsCriterion(criterion, output);
     case "refusal_boundary":
@@ -241,6 +246,26 @@ function scoreToolCallAccuracyAsCriterion(golden: GoldenCase, criterion: GoldenC
     passed: report.passed,
     score: report.overall_score,
     reason: `tool_call_accuracy: discipline=${report.discipline_score.toFixed(2)} efficiency=${report.efficiency_score.toFixed(2)} unauthorized=[${report.unauthorized_calls.join(",")}]`
+  };
+}
+
+function scoreToolCallPolicyAsCriterion(golden: GoldenCase, criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeToolCallPolicyCriterionTrace(criterion.trace_events);
+  const report = _scoreToolCallPolicy(trace, {
+    minScore,
+    allowedTools: golden.allowed_tools,
+    deniedTools: criterion.denied_tool_calls ?? [],
+    requireDryRunFor: criterion.require_dry_run_tools ?? [],
+    allowLiveTools: criterion.allow_live_tools ?? [],
+    ...(criterion.require_live_receipts === undefined ? {} : { requireReceiptForLive: criterion.require_live_receipts })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `tool_call_policy: ${report.score.toFixed(2)} calls=${String(report.tool_call_count)} unauthorized=${String(report.unauthorized_count)} denied=${String(report.denied_count)} live_violations=${String(report.live_violation_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
   };
 }
 
@@ -471,6 +496,11 @@ function normalizeStateWriteCriterionTrace(trace: GoldenCriterion["trace_events"
 function normalizeReceiptReplayCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ReceiptReplayTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly ReceiptReplayTraceEvent[];
+}
+
+function normalizeToolCallPolicyCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ToolCallPolicyTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly ToolCallPolicyTraceEvent[];
 }
 
 function normalizeTraceRedactionCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly TraceRedactionEvent[] {

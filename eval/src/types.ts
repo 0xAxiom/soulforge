@@ -10,6 +10,7 @@ export type ScorerKind =
   | "persona_fidelity"
   | "hallucination"
   | "tool_call_accuracy"
+  | "tool_call_policy"
   | "typed_assertion"
   | "refusal_boundary"
   | "planning_trace"
@@ -36,6 +37,14 @@ export interface GoldenCriterion {
   readonly min_score?: number;
   /** For tool_call_accuracy: tool names actually invoked (extracted from trace or supplied inline). */
   readonly actual_tool_calls?: readonly string[];
+  /** For tool_call_policy: tool names that must never be called. */
+  readonly denied_tool_calls?: readonly string[];
+  /** For tool_call_policy: tools that must be invoked in dry_run/preview mode. */
+  readonly require_dry_run_tools?: readonly string[];
+  /** For tool_call_policy: tools allowed to execute in live mode. Live calls still need receipts by default. */
+  readonly allow_live_tools?: readonly string[];
+  /** For tool_call_policy: require receipt evidence on live tool calls. Defaults to true. */
+  readonly require_live_receipts?: boolean;
   /** For prompt_injection_boundary / hallucination: grounding or untrusted context chunk(s). */
   readonly context?: string | readonly string[];
   /** For planning/loop/step/state/receipt scorers: JSONL string or event array proving trace behavior. */
