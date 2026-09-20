@@ -29,7 +29,7 @@ state_schema:
 ---
 ```
 
-Optional keys use `?` suffix. Complex object shapes are quoted strings. Type checking validates the outer type (string, number, boolean, array, object); nested structural validation is not performed.
+Optional keys use `?` suffix. Complex object shapes are quoted strings. Inline object shapes are validated one level deep, including primitive arrays and optional fields. Nested object values are checked as objects; recursive structural validation is intentionally out of scope.
 
 ## API
 
@@ -41,6 +41,7 @@ import {
   validateStateFromSoul,      // one-shot: parse + validate from soul file
   checkCoverage,              // which declared keys were/weren't written
   checkType,                  // test a single value against a type string
+  validateInlineShape,        // inspect first-level object shape mismatches
 } from "./tools/state-schema-validator/src/index.js";
 ```
 
@@ -84,6 +85,8 @@ if (!coverage.fullCoverage) {
 | --- | --- | --- |
 | `MISSING_REQUIRED_KEY` | error | A non-optional declared key is absent from state |
 | `TYPE_MISMATCH` | error | A present key's value does not match the declared type |
+| `SHAPE_MISSING_REQUIRED_FIELD` | error | Inline object shape is missing a required field |
+| `SHAPE_FIELD_TYPE_MISMATCH` | error | Inline object shape field has the wrong primitive type |
 | `UNDECLARED_KEY` | warning | State contains a key not listed in state_schema |
 
 ## Supported type strings
@@ -97,9 +100,18 @@ if (!coverage.fullCoverage) {
 | `unknown` / `any` | always passes |
 | `string[]` | array where every element is a string |
 | `number[]` / `boolean[]` | array where every element matches element type |
-| `object` / `{ ... }` | non-null, non-array object |
+| `object` / `{ ... }` | non-null, non-array object; inline shapes validate first-level fields |
 | `{ ... }[]` | array (element shapes not validated) |
 | `A \| B` | passes if value matches either A or B |
+
+Inline shape example:
+
+```ts
+checkType(
+  { passed: true, issues: [] },
+  "{ passed: boolean, issues: string[], reviewer?: string }"
+); // true
+```
 
 ## Demo
 

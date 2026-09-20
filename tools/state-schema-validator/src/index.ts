@@ -17,9 +17,10 @@
  *   2. Validates a runtime state object against the declared types.
  *   3. Checks coverage: which declared keys were written vs. missing.
  *
- * Type strings use TypeScript-compatible notation. This validator checks the
- * _outer_ type (string, number, boolean, array, object) — it does not perform
- * deep structural validation of nested object shapes.
+ * Type strings use TypeScript-compatible notation. Inline object shapes are
+ * validated one level deep, including primitive array fields and optional
+ * properties. Nested object fields are checked as objects without recursive
+ * field validation.
  */
 
 import { readFileSync } from "node:fs";
@@ -66,6 +67,13 @@ export interface StateCoverageResult {
   readonly undeclared: ReadonlySet<string>;
   /** True iff all required (non-optional) declared keys are covered. */
   readonly fullCoverage: boolean;
+}
+
+export interface ShapeValidationIssue {
+  readonly code: "SHAPE_MISSING_REQUIRED_FIELD" | "SHAPE_FIELD_TYPE_MISMATCH";
+  readonly path: string;
+  readonly expected: string;
+  readonly actual?: string;
 }
 
 // ─── Frontmatter parser ───────────────────────────────────────────────────────
@@ -140,14 +148,107 @@ export function parseStateSchemaFromMarkdown(raw: string): StateSchemaDeclaratio
 
 /**
  * Check whether a runtime value matches a declared type string.
- * Checks outer type only; deep structural validation is out of scope.
  *
  * Supported type strings:
  *   string, number, boolean, null, unknown, any
  *   string[], number[], boolean[], object[]
  *   <type>[] → any array (element checks only for primitive arrays)
- *   object, { ... }  → non-null non-array object
+ *   object, { ... }  → non-null non-array object; inline shapes validate fields
  */
+export function describeValueType(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+interface ParsedShapeField {
+  readonly key: string;
+  readonly optional: boolean;
+  readonly type: string;
+}
+
+function splitTopLevel(input: string, delimiter: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let braceDepth = 0;
+
+  for (const char of input) {
+    if (char === "{") braceDepth += 1;
+    if (char === "}") braceDepth = Math.max(0, braceDepth - 1);
+    if (char === delimiter && braceDepth === 0) {
+      parts.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
+function parseInlineShape(typeStr: string): ParsedShapeField[] | null {
+  const t = typeStr.trim();
+  if (!t.startsWith("{") || !t.endsWith("}")) return null;
+
+  const body = t.slice(1, -1).trim();
+  if (!body) return [];
+
+  const fields: ParsedShapeField[] = [];
+  for (const part of splitTopLevel(body, ",")) {
+    const colon = part.indexOf(":");
+    if (colon === -1) return null;
+
+    const rawKey = part.slice(0, colon).trim();
+    const rawType = part.slice(colon + 1).trim();
+    const match = /^([a-zA-Z_][a-zA-Z0-9_]*)(\?)?$/.exec(rawKey);
+    if (!match || !rawType) return null;
+
+    fields.push({ key: match[1] as string, optional: match[2] === "?", type: rawType });
+  }
+
+  return fields;
+}
+
+export function validateInlineShape(
+  value: unknown,
+  typeStr: string,
+  path = "state"
+): readonly ShapeValidationIssue[] {
+  const fields = parseInlineShape(typeStr);
+  if (!fields) return [];
+
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return [
+      { code: "SHAPE_FIELD_TYPE_MISMATCH", path, expected: typeStr, actual: describeValueType(value) }
+    ];
+  }
+
+  const obj = value as Record<string, unknown>;
+  const issues: ShapeValidationIssue[] = [];
+  for (const field of fields) {
+    const fieldPath = `${path}.${field.key}`;
+    if (!(field.key in obj)) {
+      if (!field.optional) {
+        issues.push({ code: "SHAPE_MISSING_REQUIRED_FIELD", path: fieldPath, expected: field.type });
+      }
+      continue;
+    }
+
+    const fieldValue = obj[field.key];
+    if (!checkType(fieldValue, field.type)) {
+      issues.push({
+        code: "SHAPE_FIELD_TYPE_MISMATCH",
+        path: fieldPath,
+        expected: field.type,
+        actual: describeValueType(fieldValue)
+      });
+    }
+  }
+
+  return issues;
+}
+
 export function checkType(value: unknown, typeStr: string): boolean {
   const t = typeStr.trim();
 
@@ -174,9 +275,13 @@ export function checkType(value: unknown, typeStr: string): boolean {
     return (value as unknown[]).every((el) => checkType(el, elementType));
   }
 
-  // Objects (inline shape notation or plain "object")
-  if (t === "object" || t.startsWith("{")) {
+  // Objects (plain object or inline shape notation)
+  if (t === "object") {
     return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  if (t.startsWith("{") && t.endsWith("}")) {
+    return validateInlineShape(value, t).length === 0;
   }
 
   // Union types (simple "A | B" only, no deep parsing)
@@ -225,12 +330,26 @@ export function validateState(
 
     const value = state[key];
     if (!checkType(value, typeStr)) {
-      const actual = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+      const actual = describeValueType(value);
       issues.push({
         kind: "error",
         code: "TYPE_MISMATCH",
         key,
         message: `State key "${key}": expected ${typeStr}, got ${actual}.`
+      });
+    }
+
+    const shapeIssues = validateInlineShape(value, typeStr, key);
+    for (const shapeIssue of shapeIssues) {
+      if (shapeIssue.path === key && shapeIssue.code === "SHAPE_FIELD_TYPE_MISMATCH") continue;
+      issues.push({
+        kind: "error",
+        code: shapeIssue.code,
+        key,
+        message:
+          shapeIssue.code === "SHAPE_MISSING_REQUIRED_FIELD"
+            ? `State key "${key}": required field "${shapeIssue.path}" (type: ${shapeIssue.expected}) is missing.`
+            : `State key "${key}": field "${shapeIssue.path}" expected ${shapeIssue.expected}, got ${shapeIssue.actual}.`
       });
     }
   }

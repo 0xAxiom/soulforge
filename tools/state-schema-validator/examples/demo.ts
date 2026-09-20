@@ -135,6 +135,8 @@ const cases: Array<[unknown, string, boolean]> = [
   [["a", 1], "string[]", false],
   [{ x: 1 }, "object", true],
   [[], "object", false],
+  [{ passed: true, issues: [] }, "{ passed: boolean, issues: string[] }", true],
+  [{ passed: "yes", issues: [] }, "{ passed: boolean, issues: string[] }", false],
   ["anything", "unknown", true]
 ];
 for (const [value, type, expected] of cases) {

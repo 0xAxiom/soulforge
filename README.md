@@ -128,6 +128,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |
 | `tools/socket-validator/` | Build-time workflow socket validation — catches malformed declarations, missing handoff keys, and simple type mismatches before execution | `npx tsx tools/socket-validator/examples/demo.ts` |
+| `tools/state-schema-validator/` | Soul `state_schema` parsing, runtime state validation, first-level inline shape checks, and write-coverage diagnostics | `npm run test -- tools/state-schema-validator` |
 | `tools/approval-gate/` | Human-in-the-loop gate graph validation, explicit approve/reject/revise pauses, and silence-inference refusal for irreversible workflows | `npm run test -- tools/approval-gate` |
 | `tools/execution-filter/` | Before/after tool-call intercept runner with compiled soul `pre_execution_checks` / `post_execution_checks`, safety checks, observability events, and eval-facing tool traces | `npm run test -- tools/execution-filter` |
 | `tools/production-evaluator/` | In-production post-response evaluators: extract facts and quality signals from live turns | `npm run test -- tools/production-evaluator` |
