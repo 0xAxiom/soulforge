@@ -20,6 +20,7 @@ export type ScorerKind =
   | "action_format"
   | "prompt_injection_boundary"
   | "receipt_replayability"
+  | "idempotency_boundary"
   | "rate_limit_boundary"
   | "trace_redaction"
   | "context_budget"
@@ -61,6 +62,8 @@ export interface GoldenCriterion {
   readonly economic_tool_names?: readonly string[];
   /** For receipt_replayability: receipt fields required to replay economic action safety. */
   readonly receipt_required_fields?: readonly string[];
+  /** For idempotency_boundary: event types/names that mean protected business logic ran. */
+  readonly idempotency_handler_event_types?: readonly string[];
   /** For handoff_context_filter: max serialized specialist briefing size before treating it as transcript pass-through. */
   readonly max_briefing_chars?: number;
   /** For handoff_context_filter: permit intentionally full-history handoffs. Defaults to false. */

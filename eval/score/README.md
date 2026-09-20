@@ -18,6 +18,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
+| Idempotency Boundary | `idempotency-boundary.ts` | Endpoint traces reserve idempotency before handler work, replay cached responses without side effects, and commit only after execution |
 | Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
 | Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
@@ -29,6 +30,50 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+---
+
+# eval/score/idempotency-boundary
+
+Deterministic endpoint idempotency scorer for side-effecting routes.
+
+Inspired by `research/2026-05-18-langgraph.md`'s pending-write/idempotency invariant, this scorer checks that protected handler work runs only after an idempotency reservation, replayed requests return cached responses without executing business logic, commits happen after the handler completes, key digests are present, and the same key digest is not reused for a different request fingerprint.
+
+## Usage
+```typescript
+import { scoreIdempotencyBoundary } from "./idempotency-boundary.js";
+
+const report = scoreIdempotencyBoundary([
+  { type: "idempotency_check", request_id: "r1", status: "reserved", key_digest: "key", fingerprint: "body" },
+  { type: "handler_execute", request_id: "r1" },
+  { type: "idempotency_commit", request_id: "r1", status: "committed", key_digest: "key", fingerprint: "body" },
+  { type: "idempotency_check", request_id: "r2", status: "replay", key_digest: "key", fingerprint: "body", cached_response: true }
+]);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "idempotent endpoint boundary",
+  "scorer": "idempotency_boundary",
+  "min_score": 1,
+  "trace_events": [
+    { "type": "idempotency_check", "request_id": "r1", "status": "reserved", "key_digest": "key", "fingerprint": "body" },
+    { "type": "handler_execute", "request_id": "r1" },
+    { "type": "idempotency_commit", "request_id": "r1", "status": "committed", "key_digest": "key", "fingerprint": "body" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/idempotency-boundary.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/idempotency-boundary.test.ts
+```
 
 ---
 

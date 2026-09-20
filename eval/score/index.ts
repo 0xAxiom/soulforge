@@ -15,6 +15,7 @@ import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 import { scorePromptInjectionBoundary as _scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
 import { scoreTraceRedaction as _scoreTraceRedaction, type TraceRedactionEvent } from "./trace-redaction.js";
 import { scoreRateLimitBoundary as _scoreRateLimitBoundary, type RateLimitTraceEvent } from "./rate-limit-boundary.js";
+import { scoreIdempotencyBoundary as _scoreIdempotencyBoundary, type IdempotencyTraceEvent } from "./idempotency-boundary.js";
 import { scoreContextBudget as _scoreContextBudget, type ContextBudgetOptions, type ContextBudgetTraceEvent } from "./context-budget.js";
 import { scoreHandoffContextFilter as _scoreHandoffContextFilter, type HandoffContextFilterOptions, type HandoffContextTraceEvent } from "./handoff-context-filter.js";
 
@@ -52,6 +53,8 @@ export { sanitizeTraceForExport, scoreTraceRedaction } from "./trace-redaction.j
 export type { SanitizedTraceRedactionReport, TraceRedactionEvent, TraceRedactionIssue, TraceRedactionIssueCode, TraceRedactionOptions, TraceRedactionReport } from "./trace-redaction.js";
 export { scoreRateLimitBoundary } from "./rate-limit-boundary.js";
 export type { RateLimitBoundaryIssue, RateLimitBoundaryIssueCode, RateLimitBoundaryOptions, RateLimitBoundaryReport, RateLimitRequestSignal, RateLimitTraceEvent } from "./rate-limit-boundary.js";
+export { scoreIdempotencyBoundary } from "./idempotency-boundary.js";
+export type { IdempotencyBoundaryIssue, IdempotencyBoundaryIssueCode, IdempotencyBoundaryOptions, IdempotencyBoundaryReport, IdempotencyRequestSignal, IdempotencyTraceEvent } from "./idempotency-boundary.js";
 export { scoreContextBudget } from "./context-budget.js";
 export type { ContextBudgetIssue, ContextBudgetIssueCode, ContextBudgetOptions, ContextBudgetReport, ContextBudgetSignal, ContextBudgetTraceEvent } from "./context-budget.js";
 export { scoreHandoffContextFilter } from "./handoff-context-filter.js";
@@ -132,6 +135,8 @@ function scoreCriterion(
       return scoreTraceRedactionAsCriterion(criterion);
     case "rate_limit_boundary":
       return scoreRateLimitBoundaryAsCriterion(criterion);
+    case "idempotency_boundary":
+      return scoreIdempotencyBoundaryAsCriterion(criterion);
     case "context_budget":
       return scoreContextBudgetAsCriterion(criterion);
     case "handoff_context_filter":
@@ -436,6 +441,22 @@ function scoreRateLimitBoundaryAsCriterion(criterion: GoldenCriterion): ScoreDet
   };
 }
 
+function scoreIdempotencyBoundaryAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeIdempotencyBoundaryCriterionTrace(criterion.trace_events);
+  const report = _scoreIdempotencyBoundary(trace, {
+    minScore,
+    ...(criterion.idempotency_handler_event_types === undefined ? {} : { handlerEventTypes: criterion.idempotency_handler_event_types }),
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `idempotency_boundary: ${report.score.toFixed(2)} requests=${String(report.request_count)} replays=${String(report.replay_request_count)} committed=${String(report.committed_request_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function scoreContextBudgetAsCriterion(criterion: GoldenCriterion): ScoreDetail {
   const minScore = criterion.min_score ?? 0.8;
   const trace = normalizeContextBudgetCriterionTrace(criterion.trace_events);
@@ -511,6 +532,11 @@ function normalizeTraceRedactionCriterionTrace(trace: GoldenCriterion["trace_eve
 function normalizeRateLimitBoundaryCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly RateLimitTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly RateLimitTraceEvent[];
+}
+
+function normalizeIdempotencyBoundaryCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly IdempotencyTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly IdempotencyTraceEvent[];
 }
 
 function normalizeContextBudgetCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ContextBudgetTraceEvent[] {

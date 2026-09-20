@@ -190,6 +190,7 @@
         "cache records",
         "scratchpad-action alignment reports",
         "handoff context-filter reports",
+        "idempotency boundary reports",
         "rate-limit boundary reports",
         "context-budget reports"
       ]
