@@ -28,6 +28,7 @@ import { socketValidate } from "./handlers/socket-validate.js";
 import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
 import { evalScorerDoc, evalScorerIndex } from "./handlers/eval-scorer-index.js";
 import { observabilityModuleDoc, observabilityModuleIndex } from "./handlers/observability-index.js";
+import { memoryModuleDoc, memoryModuleIndex } from "./handlers/memory-index.js";
 import { configuredMcpRoots } from "./handlers/roots.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
@@ -424,6 +425,29 @@ server.resource(
       return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
     } catch (err) {
       throw new Error(`Observability module '${name}' not found: ${(err as Error).message}`);
+    }
+  }
+);
+
+server.resource(
+  "memory-modules-index",
+  "soulforge://memory/modules",
+  async (uri) => {
+    const modules = memoryModuleIndex();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ modules }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "memory-module-doc",
+  "soulforge://memory/modules/{name}",
+  async (uri) => {
+    const name = uri.pathname.replace(/^\/memory\/modules\//, "");
+    try {
+      const bundle = memoryModuleDoc(name);
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+    } catch (err) {
+      throw new Error(`Memory module '${name}' not found: ${(err as Error).message}`);
     }
   }
 );

@@ -8,6 +8,7 @@ import { memoryRecall, memoryWrite, recentMemory } from "../handlers/memory.js";
 import { obsReport } from "../handlers/observability.js";
 import { evalScorerDoc, evalScorerIndex } from "../handlers/eval-scorer-index.js";
 import { observabilityModuleDoc, observabilityModuleIndex } from "../handlers/observability-index.js";
+import { memoryModuleDoc, memoryModuleIndex } from "../handlers/memory-index.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
@@ -183,6 +184,30 @@ describe("observability module discovery handlers", () => {
     expect(doc.exported_symbols).toContain("buildLatencyDashboard");
     expect(doc.example_command).toBe("npx tsx observability/examples/latency-dashboard.ts");
     expect(() => observabilityModuleDoc("../latency-dashboard")).toThrow(/kebab-case/);
+  });
+});
+
+// ── memory module discovery handlers ─────────────────────────────────────────
+
+describe("memory module discovery handlers", () => {
+  it("memoryModuleIndex returns module metadata with stable resource URIs", () => {
+    const modules = memoryModuleIndex();
+    const recall = modules.find((module) => module.slug === "recall");
+    expect(recall).toBeDefined();
+    expect(recall?.resource_uri).toBe("soulforge://memory/modules/recall");
+    expect(recall?.source_file).toBe("memory/src/recall.ts");
+    expect(recall?.test_file).toBe("memory/src/recall.test.ts");
+    expect(recall?.example_command).toBeNull();
+    expect(recall?.verification).toBe("npx vitest run memory/src/recall.test.ts");
+    expect(modules.map((module) => module.slug)).toEqual([...modules.map((module) => module.slug)].sort());
+  });
+
+  it("memoryModuleDoc returns README row and exported symbols, rejecting unsafe names", () => {
+    const doc = memoryModuleDoc("model-context");
+    expect(doc.readme_row).toContain("Model Context");
+    expect(doc.exported_symbols).toContain("compileModelContext");
+    expect(doc.example_command).toBe("npx tsx memory/examples/model-context.ts");
+    expect(() => memoryModuleDoc("../model-context")).toThrow(/kebab-case/);
   });
 });
 

@@ -199,6 +199,10 @@ Expected shape: `valid: false` with an `issues[]` entry for the missing `canonic
 | `soulforge://tools/{name}/README.md` | Markdown | Raw README for a tool primitive by slug |
 | `soulforge://eval/scorers` | JSON object | Index of deterministic eval scorers with source, test, example, verification, and resource URIs |
 | `soulforge://eval/scorers/{name}` | JSON object | Documentation bundle for one eval scorer, derived from `eval/score/README.md` plus canonical source metadata |
+| `soulforge://observability/modules` | JSON object | Index of observability primitives with source, test, example, verification, and resource URIs |
+| `soulforge://observability/modules/{name}` | JSON object | Documentation bundle for one observability primitive, derived from `observability/README.md` plus exported symbols |
+| `soulforge://memory/modules` | JSON object | Index of memory primitives with source, test, example, verification, and resource URIs |
+| `soulforge://memory/modules/{name}` | JSON object | Documentation bundle for one memory primitive, derived from `memory/README.md` plus exported symbols |
 | `soulforge://memory/recent?limit=N` | JSON array | Most recent N memory records |
 | `soulforge://eval/last-run` | JSON | Results of most recent eval run |
 | `soulforge://observability/cost?since=7d` | JSON | Cost ledger for last N days |
@@ -390,7 +394,9 @@ endpoints/examples/soulforge-mcp-server/
 │   ├── hallucination.ts        ← hallucination_check
 │   ├── observability.ts        ← obs_report
 │   ├── tool-index.ts           ← soulforge://tools resources
-│   └── eval-scorer-index.ts    ← soulforge://eval/scorers resources
+│   ├── eval-scorer-index.ts    ← soulforge://eval/scorers resources
+│   ├── observability-index.ts  ← soulforge://observability/modules resources
+│   └── memory-index.ts         ← soulforge://memory/modules resources
 └── __tests__/
     └── handlers.test.ts        ← unit coverage for exposed handlers/resources
 ```
