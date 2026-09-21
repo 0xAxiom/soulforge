@@ -23,6 +23,7 @@ export type ScorerKind =
   | "idempotency_boundary"
   | "rate_limit_boundary"
   | "trace_redaction"
+  | "trace_integrity"
   | "context_budget"
   | "handoff_context_filter";
 

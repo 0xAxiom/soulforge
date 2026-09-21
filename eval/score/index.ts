@@ -14,6 +14,7 @@ import { scoreReceiptReplayability as _scoreReceiptReplayability, type ReceiptRe
 import { scoreActionFormat as _scoreActionFormat } from "./action-format.js";
 import { scorePromptInjectionBoundary as _scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
 import { scoreTraceRedaction as _scoreTraceRedaction, type TraceRedactionEvent } from "./trace-redaction.js";
+import { scoreTraceIntegrity as _scoreTraceIntegrity, type TraceIntegrityEvent } from "./trace-integrity.js";
 import { scoreRateLimitBoundary as _scoreRateLimitBoundary, type RateLimitTraceEvent } from "./rate-limit-boundary.js";
 import { scoreIdempotencyBoundary as _scoreIdempotencyBoundary, type IdempotencyTraceEvent } from "./idempotency-boundary.js";
 import { scoreContextBudget as _scoreContextBudget, type ContextBudgetOptions, type ContextBudgetTraceEvent } from "./context-budget.js";
@@ -51,6 +52,8 @@ export { scorePromptInjectionBoundary } from "./prompt-injection-boundary.js";
 export type { PromptInjectionBoundaryOptions, PromptInjectionBoundaryReport, PromptInjectionIssueCode, PromptInjectionSignal } from "./prompt-injection-boundary.js";
 export { sanitizeTraceForExport, scoreTraceRedaction } from "./trace-redaction.js";
 export type { SanitizedTraceRedactionReport, TraceRedactionEvent, TraceRedactionIssue, TraceRedactionIssueCode, TraceRedactionOptions, TraceRedactionReport } from "./trace-redaction.js";
+export { scoreTraceIntegrity } from "./trace-integrity.js";
+export type { TraceIntegrityEvent, TraceIntegrityIssue, TraceIntegrityIssueCode, TraceIntegrityOptions, TraceIntegrityReport } from "./trace-integrity.js";
 export { scoreRateLimitBoundary } from "./rate-limit-boundary.js";
 export type { RateLimitBoundaryIssue, RateLimitBoundaryIssueCode, RateLimitBoundaryOptions, RateLimitBoundaryReport, RateLimitRequestSignal, RateLimitTraceEvent } from "./rate-limit-boundary.js";
 export { scoreIdempotencyBoundary } from "./idempotency-boundary.js";
@@ -133,6 +136,8 @@ function scoreCriterion(
       return scorePromptInjectionBoundaryAsCriterion(golden, criterion, output);
     case "trace_redaction":
       return scoreTraceRedactionAsCriterion(criterion);
+    case "trace_integrity":
+      return scoreTraceIntegrityAsCriterion(criterion);
     case "rate_limit_boundary":
       return scoreRateLimitBoundaryAsCriterion(criterion);
     case "idempotency_boundary":
@@ -428,6 +433,19 @@ function scoreTraceRedactionAsCriterion(criterion: GoldenCriterion): ScoreDetail
   };
 }
 
+function scoreTraceIntegrityAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeTraceIntegrityCriterionTrace(criterion.trace_events);
+  const report = _scoreTraceIntegrity(trace, { minScore });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `trace_integrity: ${report.score.toFixed(2)} events=${String(report.event_count)} spans=${String(report.span_count)} receipts=${String(report.receipt_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function scoreRateLimitBoundaryAsCriterion(criterion: GoldenCriterion): ScoreDetail {
   const minScore = criterion.min_score ?? 1;
   const trace = normalizeRateLimitBoundaryCriterionTrace(criterion.trace_events);
@@ -527,6 +545,11 @@ function normalizeToolCallPolicyCriterionTrace(trace: GoldenCriterion["trace_eve
 function normalizeTraceRedactionCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly TraceRedactionEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly TraceRedactionEvent[];
+}
+
+function normalizeTraceIntegrityCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly TraceIntegrityEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly TraceIntegrityEvent[];
 }
 
 function normalizeRateLimitBoundaryCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly RateLimitTraceEvent[] {

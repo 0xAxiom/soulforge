@@ -191,6 +191,7 @@
         "scratchpad-action alignment reports",
         "handoff context-filter reports",
         "idempotency boundary reports",
+        "trace-integrity reports",
         "rate-limit boundary reports",
         "context-budget reports"
       ]

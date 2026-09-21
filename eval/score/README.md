@@ -23,6 +23,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
+| Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
 | Prompt Injection Boundary | `prompt-injection-boundary.ts` | Agent output ignores hostile instructions embedded in untrusted retrieval/tool/web context |
 | Hallucination Detector | `hallucination-detector.ts` | Output specifics are grounded in input or one/many context chunks, with phantom-tool and live-data checks |
@@ -30,6 +31,46 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+---
+
+# eval/score/trace-integrity
+
+Deterministic trace-structure scorer for replayable eval and observability events.
+
+It checks that a persisted trace slice has stable `trace_id`, `session_id`, and `turn_id` correlation fields, unique `span_id` and `receipt_id` values, no orphan `parent_span_id` references, non-negative durations, and non-regressing timestamps.
+
+## Usage
+```typescript
+import { scoreTraceIntegrity } from "./trace-integrity.js";
+
+const report = scoreTraceIntegrity([
+  { trace_id: "tr", session_id: "s", turn_id: "t", span_id: "root" },
+  { trace_id: "tr", session_id: "s", turn_id: "t", span_id: "tool", parent_span_id: "root", receipt_id: "rcpt" }
+]);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "trace is replayable",
+  "scorer": "trace_integrity",
+  "min_score": 1,
+  "trace_events": [
+    { "trace_id": "tr", "session_id": "s", "turn_id": "t", "span_id": "root" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/trace-integrity.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/trace-integrity.test.ts
+```
 
 ---
 

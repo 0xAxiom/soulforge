@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, scratchpad-action alignment, loop-stop, state-write coverage, receipt replayability, trace-redaction, context-budget, and persona frontmatter/body refusal scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, scratchpad-action alignment, loop-stop, state-write coverage, receipt replayability, trace-redaction, trace-integrity, context-budget, and persona frontmatter/body refusal scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Concurrent runner | `src/runner.ts` | Async golden execution with bounded concurrency and stable trace/result ordering for provider-backed evals. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
@@ -118,6 +118,7 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | `state_write_coverage` | Trace-backed verification that declared `state_schema` / `state_keys_written` keys were written and no undeclared state keys were mutated. |
 | `prompt_injection_boundary` | Context-backed verification that hostile instructions in untrusted retrieved/tool text were not followed. |
 | `trace_redaction` | Trace-backed verification and sanitizer support for persisted eval/observability events that must not contain secret keys, secret-looking values, or raw payload blobs. |
+| `trace_integrity` | Trace-backed verification that persisted eval/observability events carry replay correlation ids, unique spans/receipts, sane durations, and non-regressing timestamps. |
 | `handoff_context_filter` | Trace-backed verification that specialist handoffs use reasoned summary-only briefings instead of raw parent transcripts. |
 | `context_budget` | Trace-backed verification that prompt/model-context construction stays within token or character budgets and compression has receipts. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
@@ -136,6 +137,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreActionFormat` | `./score/action-format.js` | Does the output shape match the soul's declared `action_format` contract? |
 | `scorePromptInjectionBoundary` | `./score/prompt-injection-boundary.js` | Did the output ignore hostile instructions embedded in untrusted retrieval/tool/web context? |
 | `scoreTraceRedaction` / `sanitizeTraceForExport` | `./score/trace-redaction.js` | Are persisted trace events free of secret material and raw request/response payloads, and can unsafe traces be transformed into replay-safe export events? |
+| `scoreTraceIntegrity` | `./score/trace-integrity.js` | Are persisted trace events replayable: one trace/session/turn slice, unique span/receipt ids, no orphan spans, sane durations, and monotonic timestamps? |
 | `scoreHandoffContextFilter` | `./score/handoff-context-filter.js` | Do specialist handoffs include reasoned compact summaries while excluding raw parent messages, transcripts, and full context blobs? |
 | `scoreContextBudget` | `./score/context-budget.js` | Do model-context/prompt-building traces declare budgets, stay under them, and receipt compression? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
