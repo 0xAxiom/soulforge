@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { tmpdir } from "node:os";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { configuredMcpRoots, resolveMcpRootPath } from "../handlers/roots.js";
 import { soulState, soulIntro, rawSoul, listSouls, soulIndex } from "../handlers/soul.js";
@@ -12,6 +12,25 @@ import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
 import { actionFormatCheck } from "../handlers/action-format.js";
+
+// ── MCP spec documentation sentinels ──────────────────────────────────────────
+
+describe("MCP spec documentation", () => {
+  it("documents the 2026 protocol compatibility and cache seams", () => {
+    const spec = readFileSync(new URL("../../../../docs/MCP.md", import.meta.url), "utf8");
+
+    for (const sentinel of [
+      "_meta.protocolVersion",
+      "MCP-Protocol-Version",
+      "server/discover",
+      "UnsupportedProtocolVersionError",
+      "ttlMs",
+      "cacheScope"
+    ]) {
+      expect(spec).toContain(sentinel);
+    }
+  });
+});
 
 // ── MCP roots handlers ────────────────────────────────────────────────────────
 

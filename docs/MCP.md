@@ -346,6 +346,16 @@ Do **not** expect `localhost:PORT` to answer unless a future HTTP transport is a
 
 MCP liveness is a protocol check, not a port check. For the checked-in stdio server, the consumer smoke path is: start the server through an MCP client, complete `initialize`, then call the SDK client's `ping()` method. A successful ping proves the JSON-RPC transport is alive and request/response routing works; it does not prove any SoulForge tool, resource, or eval handler is healthy.
 
+## MCP 2026-07-28 Compatibility Notes
+
+The reference server stays stdio-first, but client adapters should preserve the 2026-07-28 MCP compatibility seams so the same handlers can be exported through future HTTP transports without rewriting discovery or cache behavior.
+
+- Treat the negotiated protocol as data. Record the accepted MCP protocol version in `_meta.protocolVersion` on initialize receipts and mirror the value in HTTP adapters with the `MCP-Protocol-Version` request/response header. Do not infer compatibility from package version alone.
+- Expose `server/discover` from any network adapter that fronts this server. Its result should include server identity, supported protocol versions, transport names, auth boundary, root policy, and cache policy. For stdio-only launches, the equivalent discovery object can be returned as a read-only resource before remote HTTP exists.
+- If a client requests an unsupported protocol version, fail with `UnsupportedProtocolVersionError`. Do not silently downgrade and do not continue with an unversioned handler path.
+- Cache hints are advisory and per surface. Return `ttlMs` and `cacheScope` on list/read discovery responses only when the value is safe for the caller to reuse. Recommended scopes are `connection` for negotiated capabilities and roots, `workspace` for static tool/soul indexes, and `none` for memory, eval, observability, paid, or policy-sensitive reads.
+- Progress and cancellation remain absent until request-scoped abort wiring exists. Do not document a long-running MCP process as cancellable merely because the underlying Node process can be killed.
+
 Use this claim boundary:
 
 | Probe | Proves | Does not prove |
