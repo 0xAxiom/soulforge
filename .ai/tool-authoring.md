@@ -39,6 +39,13 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
     "ambiguous_defaults_documented": true,
     "api_invalid_input_probes": ["extra property", "blank required string", "unsupported network enum"]
   },
+  "transport_validation": {
+    "applies_to": ["cli", "http", "mcp"],
+    "unknown_methods_rejected": true,
+    "malformed_json_rejected": true,
+    "method_allowlist_named": true,
+    "transport_invalid_input_probes": ["unknown MCP method", "malformed JSON body", "HTTP method not in allowlist"]
+  },
   "observability_events": ["latency", "error"],
   "receipt_fields": ["tool", "input_hash", "status", "timestamp"],
   "receipt_redaction": {
@@ -52,12 +59,13 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
 }
 ```
 
-Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, keep `receipt_redaction.raw_prompt_or_secret_fields_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed CLI or API arguments, accepts unknown API object properties, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, cannot validate inputs before credential loading/network/write side effects, or would persist raw prompts, authorization headers, API keys, payment headers, private keys, or secret environment values in receipts/telemetry. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation and API-validation probes, receipt redaction, and receipt persistence are named in the receipt.
+Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, keep `receipt_redaction.raw_prompt_or_secret_fields_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed CLI or API arguments, accepts unknown API object properties, accepts unknown MCP/HTTP methods or malformed transport payloads, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, cannot validate inputs before credential loading/network/write side effects, or would persist raw prompts, authorization headers, API keys, payment headers, private keys, or secret environment values in receipts/telemetry. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation, API-validation, and transport-validation probes, receipt redaction, and receipt persistence are named in the receipt.
 
 Contracts:
 
 - Inputs: Zod schemas or strict TypeScript interfaces, plus fail-closed CLI/API argument validation before credentials, network, or write side effects.
 - API schemas: reject unknown object properties, blank required strings, unsupported enum/network values, and ambiguous defaults before constructing credentials, network clients, or write plans.
+- Transport schemas: reject unknown MCP methods, malformed JSON bodies, unsupported HTTP methods, and unallowlisted routes before dispatching a handler or loading credentials.
 - Outputs: schema-validated objects.
 - Side effects: isolated and documented.
 - Observability: emit latency and errors; emit cost/receipt when relevant.
