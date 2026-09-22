@@ -39,6 +39,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Guardrail coverage | `src/guardrail-coverage.ts` | Audits guardrail telemetry against expected safety checks, block receipts, malformed events, and missing enforcement. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
 | Availability SLO | `src/availability-slo.ts` | Computes success-rate and latency-SLO status plus error-budget remaining by standard operator dimensions. |
+| Error budget burn | `src/error-budget-burn.ts` | Compares short and long failure windows against an availability error budget and ranks paging/watch buckets by burn rate. |
 | Cost per success | `src/cost-per-success.ts` | Ranks spend against successful outcome counts so operators can spot paid loops with zero useful receipts. |
 | Model usage | `src/model-usage.ts` | Summarizes prompt, completion, reasoning, cached-input tokens, and model-call cost by model, provider, session, trace, or soul. |
 | Model cache efficiency | `src/model-cache-efficiency.ts` | Ranks uncached prompt pressure and cache hit rates by model, provider, session, trace, or soul. |
@@ -278,6 +279,30 @@ npx tsx observability/examples/error-dashboard.ts
 ```
 
 Failure behavior: invalid limits throw synchronously; `kind: "error"` events without an error payload are counted as `unknown_error`, and non-error events with `ok: false` are counted as `failed_event` so silent failures still affect the rate.
+
+## Error budget burn
+
+Use `buildErrorBudgetBurnReport` when an availability SLO is breached or drifting and operators need alert-oriented burn-rate math, not just remaining budget. It compares a short detection window and a longer confirmation window against the allowed error rate from `targetSuccessRate`.
+
+```ts
+import { buildErrorBudgetBurnReport, formatErrorBudgetBurnReport } from "./src/index.js";
+
+const report = buildErrorBudgetBurnReport(events, {
+  dimension: "tool",
+  targetSuccessRate: 0.99,
+  pageBurnRate: 14.4,
+  watchBurnRate: 2
+});
+console.log(formatErrorBudgetBurnReport(report, "today"));
+```
+
+Runnable demo:
+
+```bash
+npx tsx observability/examples/error-budget-burn.ts
+```
+
+Failure behavior: invalid windows, impossible SLOs, and inverted watch/page thresholds throw synchronously; malformed timestamps and outside-window events are counted separately so bad clocks cannot create fake burn.
 
 ## Budget burn rate
 

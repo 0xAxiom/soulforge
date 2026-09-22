@@ -286,6 +286,14 @@ export type {
   AvailabilitySloOptions,
   AvailabilitySloReport
 } from "./availability-slo.js";
+export { buildErrorBudgetBurnReport, formatErrorBudgetBurnReport } from "./error-budget-burn.js";
+export type {
+  ErrorBudgetBurnBucket,
+  ErrorBudgetBurnDimension,
+  ErrorBudgetBurnOptions,
+  ErrorBudgetBurnReport,
+  ErrorBudgetBurnStatus
+} from "./error-budget-burn.js";
 export { BatchingSinkProcessor, ProcessedObservabilitySink } from "./sink-processor.js";
 export type {
   BatchExporter,
