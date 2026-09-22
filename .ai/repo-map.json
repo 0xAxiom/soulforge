@@ -193,7 +193,8 @@
         "idempotency boundary reports",
         "trace-integrity reports",
         "rate-limit boundary reports",
-        "context-budget reports"
+        "context-budget reports",
+        "artifact-handoff reports"
       ]
     },
     "observability": {

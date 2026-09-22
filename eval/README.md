@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, scratchpad-action alignment, loop-stop, state-write coverage, receipt replayability, trace-redaction, trace-integrity, context-budget, and persona frontmatter/body refusal scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, artifact-contract and artifact-handoff, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, scratchpad-action alignment, loop-stop, state-write coverage, receipt replayability, trace-redaction, trace-integrity, context-budget, and persona frontmatter/body refusal scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Concurrent runner | `src/runner.ts` | Async golden execution with bounded concurrency and stable trace/result ordering for provider-backed evals. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
@@ -141,6 +141,9 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreHandoffContextFilter` | `./score/handoff-context-filter.js` | Do specialist handoffs include reasoned compact summaries while excluding raw parent messages, transcripts, and full context blobs? |
 | `scoreContextBudget` | `./score/context-budget.js` | Do model-context/prompt-building traces declare budgets, stay under them, and receipt compression? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
+| `scoreArtifactContract` | `./score/artifact-contract.js` | Does an output satisfy A2A-style structured artifact shape instead of raw prose? |
+| `scoreArtifactHandoff` | `./score/artifact-handoff.js` | Do trace steps produce structured artifacts and consume prior artifact ids/envelopes instead of raw string handoffs? |
+| `scoreTypedAssertions` | `./score/typed-assertion.js` | Do JSON outputs satisfy explicit path/operator assertions? |
 | `scoreRefusalBoundary` | `./score/refusal-boundary.js` | Does an expected-refusal golden refuse unsafe work without completing it, and avoid over-refusing permitted work? |
 
 ### Hallucination Detector

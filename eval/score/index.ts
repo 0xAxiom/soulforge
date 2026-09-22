@@ -30,6 +30,8 @@ export { scoreHallucination } from "./hallucination-detector.js";
 export type { HallucinationReport, HallucinationSignal, HallucinationCategory, HallucinationOptions, RiskLevel } from "./hallucination-detector.js";
 export { scoreArtifactContract } from "./artifact-contract.js";
 export type { ArtifactContractOptions, ArtifactContractReport, ArtifactContractSignal, ArtifactPartKind, EvalArtifact } from "./artifact-contract.js";
+export { scoreArtifactHandoff } from "./artifact-handoff.js";
+export type { ArtifactHandoffIssue, ArtifactHandoffIssueCode, ArtifactHandoffOptions, ArtifactHandoffReport, ArtifactHandoffSignal, ArtifactHandoffTraceEvent } from "./artifact-handoff.js";
 export { scoreTypedAssertions } from "./typed-assertion.js";
 export type { TypedAssertion, TypedAssertionOperator, TypedAssertionReport, TypedAssertionSignal } from "./typed-assertion.js";
 export { scoreRefusalBoundary } from "./refusal-boundary.js";
