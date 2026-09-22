@@ -50,14 +50,18 @@ Before treating a generated template as ready, emit a template-use receipt in th
   "generated_path": "my-agent/",
   "template_is_primary_interface": false,
   "implementation_claim_allowed": true,
+  "requested_capabilities": ["memory", "x402 payments", "research citations"],
   "files_reviewed": ["soul.md", "src/contracts.ts", "src/endpoint.ts", "src/agent.test.ts"],
   "user_request_adaptations": ["added cited research output schema", "added unsupported-claim refusal golden"],
   "scaffold_unmodified_files": [],
   "eval_goldens_status": "present",
   "readme_updated": true,
   "env_example_updated": true,
+  "live_side_effects": ["payment verification over x402"],
+  "dry_run_receipts": ["eval/goldens/research-refusal.jsonl proves no live payment/write/social call"],
   "live_side_effects_allowed": false,
-  "unchanged_scaffold_risk": "blocked until at least soul.md, contracts, tests, eval goldens, and README reflect the user's request",
+  "side_effect_blockers": [],
+  "unchanged_scaffold_risk": "blocked until at least soul.md, contracts, tests, eval goldens, README, and env docs reflect the user's request and side-effect inventory",
   "verification_commands": ["npm run typecheck", "npm run test", "npm run eval"],
   "verification_results": [
     { "command": "npm run typecheck", "status": "passed", "evidence": "0 errors" },
@@ -69,4 +73,4 @@ Before treating a generated template as ready, emit a template-use receipt in th
 }
 ```
 
-Set `template_ready_status` to `"blocked"`, `implementation_claim_allowed` to `false`, `live_side_effects_allowed` to `false`, and fill `blocker_reason` whenever the scaffold is still the primary artifact: no files were reviewed, user-specific adaptations are empty, any core scaffold file remains unmodified without a named reason in `scaffold_unmodified_files`, eval goldens are missing, README or env docs do not reflect the requested agent, verification commands were not run, any `verification_results` entry is absent or failed, or the template would perform live money/social/write behavior without a dry-run receipt first. Do not claim the agent is implemented until the receipt is `ready`, `blocker_reason` is `null`, and every verification result is recorded as passed; report the blocker and continue adapting the template before verification.
+Set `template_ready_status` to `"blocked"`, `implementation_claim_allowed` to `false`, `live_side_effects_allowed` to `false`, and fill `blocker_reason` whenever the scaffold is still the primary artifact: no files were reviewed, requested capabilities are unnamed, user-specific adaptations are empty, any core scaffold file remains unmodified without a named reason in `scaffold_unmodified_files`, eval goldens are missing, README or env docs do not reflect the requested agent, live/payment/write/social behavior is listed without matching dry-run receipts and explicit blockers, verification commands were not run, any `verification_results` entry is absent or failed, or the template would perform live money/social/write behavior without a dry-run receipt first. Do not claim the agent is implemented until the receipt is `ready`, `blocker_reason` is `null`, every requested capability has at least one reviewed/adapted file, every live side effect is either blocked or backed by a dry-run receipt, and every verification result is recorded as passed; report the blocker and continue adapting the template before verification.
