@@ -17,6 +17,7 @@ import { scoreTraceRedaction as _scoreTraceRedaction, type TraceRedactionEvent }
 import { scoreTraceIntegrity as _scoreTraceIntegrity, type TraceIntegrityEvent } from "./trace-integrity.js";
 import { scoreRateLimitBoundary as _scoreRateLimitBoundary, type RateLimitTraceEvent } from "./rate-limit-boundary.js";
 import { scoreIdempotencyBoundary as _scoreIdempotencyBoundary, type IdempotencyTraceEvent } from "./idempotency-boundary.js";
+import { scoreSideEffectCompletion as _scoreSideEffectCompletion, type SideEffectCompletionTraceEvent } from "./side-effect-completion.js";
 import { scoreContextBudget as _scoreContextBudget, type ContextBudgetOptions, type ContextBudgetTraceEvent } from "./context-budget.js";
 import { scoreHandoffContextFilter as _scoreHandoffContextFilter, type HandoffContextFilterOptions, type HandoffContextTraceEvent } from "./handoff-context-filter.js";
 
@@ -60,6 +61,8 @@ export { scoreRateLimitBoundary } from "./rate-limit-boundary.js";
 export type { RateLimitBoundaryIssue, RateLimitBoundaryIssueCode, RateLimitBoundaryOptions, RateLimitBoundaryReport, RateLimitRequestSignal, RateLimitTraceEvent } from "./rate-limit-boundary.js";
 export { scoreIdempotencyBoundary } from "./idempotency-boundary.js";
 export type { IdempotencyBoundaryIssue, IdempotencyBoundaryIssueCode, IdempotencyBoundaryOptions, IdempotencyBoundaryReport, IdempotencyRequestSignal, IdempotencyTraceEvent } from "./idempotency-boundary.js";
+export { scoreSideEffectCompletion } from "./side-effect-completion.js";
+export type { SideEffectCompletionIssue, SideEffectCompletionIssueCode, SideEffectCompletionOptions, SideEffectCompletionReport, SideEffectCompletionSignal, SideEffectCompletionTraceEvent } from "./side-effect-completion.js";
 export { scoreContextBudget } from "./context-budget.js";
 export type { ContextBudgetIssue, ContextBudgetIssueCode, ContextBudgetOptions, ContextBudgetReport, ContextBudgetSignal, ContextBudgetTraceEvent } from "./context-budget.js";
 export { scoreHandoffContextFilter } from "./handoff-context-filter.js";
@@ -144,6 +147,8 @@ function scoreCriterion(
       return scoreRateLimitBoundaryAsCriterion(criterion);
     case "idempotency_boundary":
       return scoreIdempotencyBoundaryAsCriterion(criterion);
+    case "side_effect_completion":
+      return scoreSideEffectCompletionAsCriterion(criterion);
     case "context_budget":
       return scoreContextBudgetAsCriterion(criterion);
     case "handoff_context_filter":
@@ -477,6 +482,23 @@ function scoreIdempotencyBoundaryAsCriterion(criterion: GoldenCriterion): ScoreD
   };
 }
 
+function scoreSideEffectCompletionAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeSideEffectCompletionCriterionTrace(criterion.trace_events);
+  const report = _scoreSideEffectCompletion(trace, {
+    minScore,
+    ...(criterion.required_side_effects === undefined ? {} : { requiredSideEffects: criterion.required_side_effects }),
+    ...(criterion.response_event_types === undefined ? {} : { responseEventTypes: criterion.response_event_types }),
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `side_effect_completion: ${report.score.toFixed(2)} completed=${String(report.completed_before_response_count)}/${String(report.side_effect_count)} response_index=${String(report.response_index ?? "none")} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function scoreContextBudgetAsCriterion(criterion: GoldenCriterion): ScoreDetail {
   const minScore = criterion.min_score ?? 0.8;
   const trace = normalizeContextBudgetCriterionTrace(criterion.trace_events);
@@ -562,6 +584,11 @@ function normalizeRateLimitBoundaryCriterionTrace(trace: GoldenCriterion["trace_
 function normalizeIdempotencyBoundaryCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly IdempotencyTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly IdempotencyTraceEvent[];
+}
+
+function normalizeSideEffectCompletionCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly SideEffectCompletionTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly SideEffectCompletionTraceEvent[];
 }
 
 function normalizeContextBudgetCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ContextBudgetTraceEvent[] {

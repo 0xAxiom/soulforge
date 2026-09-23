@@ -20,6 +20,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
 | Idempotency Boundary | `idempotency-boundary.ts` | Endpoint traces reserve idempotency before handler work, replay cached responses without side effects, and commit only after execution |
 | Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
+| Side-Effect Completion | `side-effect-completion.ts` | Endpoint traces prove required persistence, telemetry, or dispatch side effects completed before response |
 | Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
@@ -309,6 +310,48 @@ npx tsx eval/examples/handoff-context-filter.ts
 ## Tests
 ```bash
 npx vitest run eval/score/handoff-context-filter.test.ts
+```
+
+---
+
+# eval/score/side-effect-completion
+
+Deterministic endpoint/serverless scorer for the "await side effects that matter" boundary. It verifies that required receipt persistence, telemetry export, logging, charging, or webhook dispatch completes before a `response_sent`-style event.
+
+## Usage
+```typescript
+import { scoreSideEffectCompletion } from "./side-effect-completion.js";
+
+const report = scoreSideEffectCompletion([
+  { type: "side_effect_start", side_effect: "receipt_persist" },
+  { type: "side_effect_complete", side_effect: "receipt_persist" },
+  { type: "response_sent", status: 200 }
+], { requiredSideEffects: ["receipt_persist"] });
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "awaits durable side effects",
+  "scorer": "side_effect_completion",
+  "min_score": 1,
+  "required_side_effects": ["receipt_persist", "obs_event"],
+  "trace_events": [
+    { "type": "side_effect_complete", "side_effect": "receipt_persist" },
+    { "type": "side_effect_complete", "side_effect": "obs_event" },
+    { "type": "response_sent", "status": 200 }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/side-effect-completion.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/side-effect-completion.test.ts
 ```
 
 ---

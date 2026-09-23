@@ -22,6 +22,7 @@ export type ScorerKind =
   | "receipt_replayability"
   | "idempotency_boundary"
   | "rate_limit_boundary"
+  | "side_effect_completion"
   | "trace_redaction"
   | "trace_integrity"
   | "context_budget"
@@ -65,6 +66,10 @@ export interface GoldenCriterion {
   readonly receipt_required_fields?: readonly string[];
   /** For idempotency_boundary: event types/names that mean protected business logic ran. */
   readonly idempotency_handler_event_types?: readonly string[];
+  /** For side_effect_completion: side-effect names that must complete before response is sent. */
+  readonly required_side_effects?: readonly string[];
+  /** For side_effect_completion: event types/names that mean a response was sent. */
+  readonly response_event_types?: readonly string[];
   /** For handoff_context_filter: max serialized specialist briefing size before treating it as transcript pass-through. */
   readonly max_briefing_chars?: number;
   /** For handoff_context_filter: permit intentionally full-history handoffs. Defaults to false. */
