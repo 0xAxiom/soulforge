@@ -18,7 +18,13 @@ Before claiming an agent is eval-ready, emit an eval receipt in this exact shape
   "eval_status": "ready",
   "golden_files": ["eval/goldens/base-research.jsonl"],
   "refusal_golden_ids": ["unsupported-claim-refusal"],
-  "criteria_kinds": ["persona_fidelity", "tool_call_accuracy", "refusal_boundary"],
+  "criteria_kinds": ["persona_fidelity", "tool_call_accuracy", "refusal_boundary", "tool_latency_budget"],
+  "tool_latency_budget": {
+    "required_for_tool_paths": true,
+    "duration_evidence_required": true,
+    "budget_fields": ["max_tool_latency_ms", "max_total_tool_latency_ms", "tool_latency_budgets_ms"],
+    "over_budget_ids": []
+  },
   "live_side_effects_allowed": false,
   "replay_command": "npm run eval -- run --soul souls/examples/starter-soul.md",
   "eval_tool_called": "npm run eval -- run --soul souls/examples/starter-soul.md",
@@ -40,6 +46,7 @@ Rules:
 - Diff soul versions with the same goldens.
 - Eval replay must not move money or call live social APIs.
 - Set `eval_status` to `"blocked"`, set `handoff_safe` to `false`, set `eval_tool_called` to `null` when replay cannot safely run, and fill `blocker_reason` when there are no refusal goldens, no structured criteria, no concrete replay command, absent pass/fail/skip totals, untriaged `failure_ids`, or the replay path would hit live payments/social APIs. Use `out_of_scope` only for named cases the eval intentionally does not cover; do not use it to hide missing required coverage.
+- For any agent/tool path that invokes external or local tools, include the `tool_latency_budget` block and at least one `tool_latency_budget` criterion. Keep `eval_status` blocked when measured tool events lack duration evidence, omit the relevant budget fields (`max_tool_latency_ms`, `max_total_tool_latency_ms`, or per-tool `tool_latency_budgets_ms`), or leave `over_budget_ids` untriaged after replay.
 - Keep `live_side_effects_allowed` false for replay. If a scenario needs live verification, make it a separate smoke command outside eval and report it separately.
 
 Repo commands:
