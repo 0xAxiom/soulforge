@@ -23,6 +23,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Side-Effect Completion | `side-effect-completion.ts` | Endpoint traces prove required persistence, telemetry, or dispatch side effects completed before response |
 | Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
+| Tool Latency Budget | `tool-latency-budget.ts` | Tool-call telemetry carries duration evidence and stays within per-tool / total latency budgets |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -207,6 +208,48 @@ npx tsx eval/examples/tool-call-policy.ts
 ## Tests
 ```bash
 npx vitest run eval/score/tool-call-policy.test.ts
+```
+
+---
+
+# eval/score/tool-latency-budget
+
+Deterministic scorer for tool-call latency budgets in eval traces.
+
+It checks that tool-like events include duration evidence (`duration_ms`, `latency_ms`, elapsed fields, or start/end timestamps), each measured tool stays inside a default or per-tool budget, and the aggregate tool latency stays under an optional total budget.
+
+## Usage
+```typescript
+import { scoreToolLatencyBudget } from "./tool-latency-budget.js";
+
+const report = scoreToolLatencyBudget([
+  { type: "tool_result", tool: "registry-scanner", duration_ms: 120 },
+  { type: "tool_result", tool: "manifest-fetch", latency_ms: 60 }
+], { maxToolLatencyMs: 150, maxTotalToolLatencyMs: 250 });
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "tool latency stays bounded",
+  "scorer": "tool_latency_budget",
+  "min_score": 1,
+  "max_tool_latency_ms": 150,
+  "max_total_tool_latency_ms": 250,
+  "trace_events": [
+    { "type": "tool_result", "tool": "registry-scanner", "duration_ms": 120 }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/tool-latency-budget.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/tool-latency-budget.test.ts
 ```
 
 ---

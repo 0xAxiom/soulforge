@@ -26,7 +26,8 @@ export type ScorerKind =
   | "trace_redaction"
   | "trace_integrity"
   | "context_budget"
-  | "handoff_context_filter";
+  | "handoff_context_filter"
+  | "tool_latency_budget";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -80,6 +81,14 @@ export interface GoldenCriterion {
   readonly max_context_chars?: number;
   /** For context_budget: require compression/model-context reduction events to carry receipt evidence. Defaults to true. */
   readonly require_compression_receipt?: boolean;
+  /** For tool_latency_budget: maximum latency accepted for any measured tool call. */
+  readonly max_tool_latency_ms?: number;
+  /** For tool_latency_budget: maximum aggregate latency accepted across measured tool calls. */
+  readonly max_total_tool_latency_ms?: number;
+  /** For tool_latency_budget: per-tool latency budgets keyed by tool name. */
+  readonly tool_latency_budgets_ms?: Readonly<Record<string, number>>;
+  /** For tool_latency_budget: require every tool-like event to include duration evidence. Defaults to true. */
+  readonly require_tool_latency_duration?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

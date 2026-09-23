@@ -20,6 +20,7 @@ import { scoreIdempotencyBoundary as _scoreIdempotencyBoundary, type Idempotency
 import { scoreSideEffectCompletion as _scoreSideEffectCompletion, type SideEffectCompletionTraceEvent } from "./side-effect-completion.js";
 import { scoreContextBudget as _scoreContextBudget, type ContextBudgetOptions, type ContextBudgetTraceEvent } from "./context-budget.js";
 import { scoreHandoffContextFilter as _scoreHandoffContextFilter, type HandoffContextFilterOptions, type HandoffContextTraceEvent } from "./handoff-context-filter.js";
+import { scoreToolLatencyBudget as _scoreToolLatencyBudget, type ToolLatencyBudgetOptions, type ToolLatencyTraceEvent } from "./tool-latency-budget.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -67,6 +68,8 @@ export { scoreContextBudget } from "./context-budget.js";
 export type { ContextBudgetIssue, ContextBudgetIssueCode, ContextBudgetOptions, ContextBudgetReport, ContextBudgetSignal, ContextBudgetTraceEvent } from "./context-budget.js";
 export { scoreHandoffContextFilter } from "./handoff-context-filter.js";
 export type { HandoffContextFilterOptions, HandoffContextFilterReport, HandoffContextIssue, HandoffContextIssueCode, HandoffContextSignal, HandoffContextTraceEvent } from "./handoff-context-filter.js";
+export { scoreToolLatencyBudget } from "./tool-latency-budget.js";
+export type { ToolLatencyBudgetIssue, ToolLatencyBudgetIssueCode, ToolLatencyBudgetOptions, ToolLatencyBudgetReport, ToolLatencyBudgetSignal, ToolLatencyObservation, ToolLatencyTraceEvent } from "./tool-latency-budget.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -153,6 +156,8 @@ function scoreCriterion(
       return scoreContextBudgetAsCriterion(criterion);
     case "handoff_context_filter":
       return scoreHandoffContextFilterAsCriterion(criterion);
+    case "tool_latency_budget":
+      return scoreToolLatencyBudgetAsCriterion(criterion);
   }
 }
 
@@ -536,6 +541,26 @@ function scoreHandoffContextFilterAsCriterion(criterion: GoldenCriterion): Score
   };
 }
 
+function scoreToolLatencyBudgetAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeToolLatencyBudgetCriterionTrace(criterion.trace_events);
+  const options: ToolLatencyBudgetOptions = {
+    minScore,
+    ...(criterion.max_tool_latency_ms === undefined ? {} : { maxToolLatencyMs: criterion.max_tool_latency_ms }),
+    ...(criterion.max_total_tool_latency_ms === undefined ? {} : { maxTotalToolLatencyMs: criterion.max_total_tool_latency_ms }),
+    ...(criterion.tool_latency_budgets_ms === undefined ? {} : { budgetsByTool: criterion.tool_latency_budgets_ms }),
+    ...(criterion.require_tool_latency_duration === undefined ? {} : { requireEveryToolCallDuration: criterion.require_tool_latency_duration }),
+  };
+  const report = _scoreToolLatencyBudget(trace, options);
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `tool_latency_budget: ${report.score.toFixed(2)} measured=${String(report.measured_tool_count)}/${String(report.tool_event_count)} total_ms=${String(report.total_latency_ms)} over_budget=${String(report.over_budget_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -599,4 +624,9 @@ function normalizeContextBudgetCriterionTrace(trace: GoldenCriterion["trace_even
 function normalizeHandoffContextFilterCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly HandoffContextTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly HandoffContextTraceEvent[];
+}
+
+function normalizeToolLatencyBudgetCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ToolLatencyTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly ToolLatencyTraceEvent[];
 }
