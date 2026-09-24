@@ -9,6 +9,7 @@ import { obsReport } from "../handlers/observability.js";
 import { evalScorerDoc, evalScorerIndex } from "../handlers/eval-scorer-index.js";
 import { observabilityModuleDoc, observabilityModuleIndex } from "../handlers/observability-index.js";
 import { memoryModuleDoc, memoryModuleIndex } from "../handlers/memory-index.js";
+import { endpointPrimitiveDoc, endpointPrimitiveIndex } from "../handlers/endpoint-index.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
@@ -208,6 +209,36 @@ describe("memory module discovery handlers", () => {
     expect(doc.exported_symbols).toContain("compileModelContext");
     expect(doc.example_command).toBe("npx tsx memory/examples/model-context.ts");
     expect(() => memoryModuleDoc("../model-context")).toThrow(/kebab-case/);
+  });
+});
+
+// ── endpoint primitive discovery handlers ────────────────────────────────────
+
+describe("endpoint primitive discovery handlers", () => {
+  it("endpointPrimitiveIndex returns source, example, and template metadata with stable resource URIs", () => {
+    const primitives = endpointPrimitiveIndex();
+    const rateLimit = primitives.find((primitive) => primitive.slug === "rate-limit" && primitive.kind === "src");
+    const x402 = primitives.find((primitive) => primitive.slug === "x402-gated-agent" && primitive.kind === "example");
+    const webhookTemplate = primitives.find((primitive) => primitive.slug === "webhook-receiver" && primitive.kind === "template");
+
+    expect(rateLimit).toBeDefined();
+    expect(rateLimit?.resource_uri).toBe("soulforge://endpoints/primitives/rate-limit");
+    expect(rateLimit?.path).toBe("endpoints/src/rate-limit.ts");
+    expect(rateLimit?.test_file).toBe("endpoints/src/rate-limit.test.ts");
+    expect(rateLimit?.example_command).toBeNull();
+
+    expect(x402).toBeDefined();
+    expect(x402?.verification).toBe("npx vitest run endpoints/examples/x402-gated-agent");
+    expect(webhookTemplate).toBeDefined();
+    expect(primitives.map((primitive) => `${primitive.slug}:${primitive.kind}`)).toEqual([...primitives.map((primitive) => `${primitive.slug}:${primitive.kind}`)].sort());
+  });
+
+  it("endpointPrimitiveDoc returns README context and exported symbols, rejecting unsafe names", () => {
+    const doc = endpointPrimitiveDoc("api-key");
+    expect(doc.readme_row).toContain("API-key verifier");
+    expect(doc.exported_symbols).toContain("verifyApiKeyRequest");
+    expect(doc.files).toContain("endpoints/src/api-key.ts");
+    expect(() => endpointPrimitiveDoc("../api-key")).toThrow(/kebab-case/);
   });
 });
 

@@ -29,6 +29,7 @@ import { rawToolReadme, toolIndex } from "./handlers/tool-index.js";
 import { evalScorerDoc, evalScorerIndex } from "./handlers/eval-scorer-index.js";
 import { observabilityModuleDoc, observabilityModuleIndex } from "./handlers/observability-index.js";
 import { memoryModuleDoc, memoryModuleIndex } from "./handlers/memory-index.js";
+import { endpointPrimitiveDoc, endpointPrimitiveIndex } from "./handlers/endpoint-index.js";
 import { configuredMcpRoots } from "./handlers/roots.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
@@ -448,6 +449,29 @@ server.resource(
       return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
     } catch (err) {
       throw new Error(`Memory module '${name}' not found: ${(err as Error).message}`);
+    }
+  }
+);
+
+server.resource(
+  "endpoint-primitives-index",
+  "soulforge://endpoints/primitives",
+  async (uri) => {
+    const primitives = endpointPrimitiveIndex();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ primitives }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "endpoint-primitive-doc",
+  "soulforge://endpoints/primitives/{name}",
+  async (uri) => {
+    const name = uri.pathname.replace(/^\/endpoints\/primitives\//, "");
+    try {
+      const bundle = endpointPrimitiveDoc(name);
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+    } catch (err) {
+      throw new Error(`Endpoint primitive '${name}' not found: ${(err as Error).message}`);
     }
   }
 );

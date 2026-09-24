@@ -148,7 +148,9 @@
         "idempotency receipts",
         "endpoint workflow shape risk reports",
         "action-format guardrail reports",
-        "observability module indexes"
+        "observability module indexes",
+        "memory module indexes",
+        "endpoint primitive indexes"
       ]
     },
     "memory": {
