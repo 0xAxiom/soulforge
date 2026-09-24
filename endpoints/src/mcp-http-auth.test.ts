@@ -4,6 +4,7 @@ import {
   buildMcpProtectedResourceMetadata,
   mcpBearerChallenge,
   verifyMcpHttpAuth,
+  verifyMcpOAuthProxyCallback,
 } from "./mcp-http-auth.js";
 
 const now = new Date("2026-07-14T09:10:00.000Z");
@@ -107,5 +108,79 @@ describe("mcp http auth boundary", () => {
         now,
       })
     ).toMatchObject({ ok: false, code: "invalid-key", status: 401 });
+  });
+
+  it("verifies OAuth proxy callbacks without leaking code or state", () => {
+    const result = verifyMcpOAuthProxyCallback({
+      callbackUrl: "https://mcp.example.com/oauth/callback?code=auth-code-123&state=state-abc",
+      registeredRedirectUri: "https://mcp.example.com/oauth/callback",
+      expectedState: "state-abc",
+      now,
+      traceId: "trace-oauth-mcp",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.receipt).toMatchObject({
+      provider: "mcp-oauth-proxy",
+      verified_at: "2026-07-14T09:10:00.000Z",
+      redirect_uri: "https://mcp.example.com/oauth/callback",
+      code_present: true,
+      trace_id: "trace-oauth-mcp",
+    });
+    expect(result.receipt.state_sha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(JSON.stringify(result.receipt)).not.toContain("state-abc");
+    expect(JSON.stringify(result.receipt)).not.toContain("auth-code-123");
+  });
+
+  it("rejects OAuth callbacks that do not match the registered redirect exactly", () => {
+    expect(
+      verifyMcpOAuthProxyCallback({
+        callbackUrl: "https://mcp.example.com/oauth/other?code=auth-code-123&state=state-abc",
+        registeredRedirectUri: "https://mcp.example.com/oauth/callback",
+        expectedState: "state-abc",
+        now,
+      })
+    ).toMatchObject({ ok: false, code: "redirect-mismatch", status: 400 });
+  });
+
+  it("rejects OAuth callbacks with missing or invalid state", () => {
+    expect(
+      verifyMcpOAuthProxyCallback({
+        callbackUrl: "https://mcp.example.com/oauth/callback?code=auth-code-123",
+        registeredRedirectUri: "https://mcp.example.com/oauth/callback",
+        expectedState: "state-abc",
+        now,
+      })
+    ).toMatchObject({ ok: false, code: "missing-state", status: 400 });
+
+    expect(
+      verifyMcpOAuthProxyCallback({
+        callbackUrl: "https://mcp.example.com/oauth/callback?code=auth-code-123&state=wrong",
+        registeredRedirectUri: "https://mcp.example.com/oauth/callback",
+        expectedState: "state-abc",
+        now,
+      })
+    ).toMatchObject({ ok: false, code: "invalid-state", status: 400 });
+  });
+
+  it("rejects OAuth callbacks that try to pass tokens through to MCP handlers", () => {
+    expect(
+      verifyMcpOAuthProxyCallback({
+        callbackUrl: "https://mcp.example.com/oauth/callback?access_token=secret&state=state-abc&code=auth-code-123",
+        registeredRedirectUri: "https://mcp.example.com/oauth/callback",
+        expectedState: "state-abc",
+        now,
+      })
+    ).toMatchObject({ ok: false, code: "token-passthrough", status: 400 });
+
+    expect(
+      verifyMcpOAuthProxyCallback({
+        callbackUrl: "https://mcp.example.com/oauth/callback?state=state-abc&code=auth-code-123#access_token=secret",
+        registeredRedirectUri: "https://mcp.example.com/oauth/callback",
+        expectedState: "state-abc",
+        now,
+      })
+    ).toMatchObject({ ok: false, code: "token-passthrough", status: 400 });
   });
 });

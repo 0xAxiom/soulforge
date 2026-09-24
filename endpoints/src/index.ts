@@ -118,18 +118,25 @@ export type {
 export {
   McpHttpAuthErrorCodeSchema,
   McpHttpAuthReceiptSchema,
+  McpOAuthProxyCallbackReceiptSchema,
+  McpOAuthProxyErrorCodeSchema,
   McpProtectedResourceMetadataSchema,
   buildMcpProtectedResourceMetadata,
   mcpBearerChallenge,
   verifyMcpHttpAuth,
+  verifyMcpOAuthProxyCallback,
 } from "./mcp-http-auth.js";
 export type {
   BuildMcpProtectedResourceMetadataInput,
   McpHttpAuthErrorCode,
   McpHttpAuthReceipt,
+  McpOAuthProxyCallbackReceipt,
+  McpOAuthProxyErrorCode,
   McpProtectedResourceMetadata,
   VerifyMcpHttpAuthInput,
   VerifyMcpHttpAuthResult,
+  VerifyMcpOAuthProxyCallbackInput,
+  VerifyMcpOAuthProxyCallbackResult,
 } from "./mcp-http-auth.js";
 
 export {

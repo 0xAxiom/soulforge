@@ -297,6 +297,23 @@ if (!auth.ok) {
 // auth.receipt is safe to persist before dispatching the MCP handler.
 ```
 
+OAuth is not built into the stdio reference server. If a remote HTTP adapter adds an OAuth proxy, validate the callback before minting any MCP bearer/API-key credential. `verifyMcpOAuthProxyCallback()` requires HTTPS, an exact registered redirect URI after removing only OAuth response fields, exact state, an authorization code, and no access, refresh, ID, or fragment tokens in the callback URL. Its receipt hashes state and records only `code_present`, never raw token or code material.
+
+```ts
+import { verifyMcpOAuthProxyCallback } from "./endpoints/src/index.js";
+
+const callback = verifyMcpOAuthProxyCallback({
+  callbackUrl: request.url,
+  registeredRedirectUri: "https://mcp.example.com/oauth/callback",
+  expectedState: session.expectedState,
+});
+
+if (!callback.ok) {
+  return Response.json({ error: callback.code }, { status: callback.status });
+}
+// callback.receipt is safe to persist before exchanging the authorization code outside MCP handler context.
+```
+
 Verify locally:
 ```bash
 npm run test -- endpoints/src/mcp-http-auth.test.ts
