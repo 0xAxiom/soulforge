@@ -27,7 +27,8 @@ export type ScorerKind =
   | "trace_integrity"
   | "context_budget"
   | "handoff_context_filter"
-  | "tool_latency_budget";
+  | "tool_latency_budget"
+  | "telemetry_kind_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -89,6 +90,12 @@ export interface GoldenCriterion {
   readonly tool_latency_budgets_ms?: Readonly<Record<string, number>>;
   /** For tool_latency_budget: require every tool-like event to include duration evidence. Defaults to true. */
   readonly require_tool_latency_duration?: boolean;
+  /** For telemetry_kind_coverage: expected observability event kinds per trace/session/turn scope. */
+  readonly expected_telemetry_kinds?: readonly (string | { readonly kind: string; readonly minEvents?: number; readonly description?: string })[];
+  /** For telemetry_kind_coverage: group events by trace_id, session_id, or turn_id. Defaults to trace_id. */
+  readonly telemetry_coverage_dimension?: "trace_id" | "session_id" | "turn_id";
+  /** For telemetry_kind_coverage: scopes that must exist even if no events were observed. */
+  readonly required_telemetry_scopes?: readonly string[];
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

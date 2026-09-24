@@ -21,6 +21,7 @@ import { scoreSideEffectCompletion as _scoreSideEffectCompletion, type SideEffec
 import { scoreContextBudget as _scoreContextBudget, type ContextBudgetOptions, type ContextBudgetTraceEvent } from "./context-budget.js";
 import { scoreHandoffContextFilter as _scoreHandoffContextFilter, type HandoffContextFilterOptions, type HandoffContextTraceEvent } from "./handoff-context-filter.js";
 import { scoreToolLatencyBudget as _scoreToolLatencyBudget, type ToolLatencyBudgetOptions, type ToolLatencyTraceEvent } from "./tool-latency-budget.js";
+import { scoreTelemetryKindCoverage as _scoreTelemetryKindCoverage, type TelemetryKindTraceEvent } from "./telemetry-kind-coverage.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -70,6 +71,8 @@ export { scoreHandoffContextFilter } from "./handoff-context-filter.js";
 export type { HandoffContextFilterOptions, HandoffContextFilterReport, HandoffContextIssue, HandoffContextIssueCode, HandoffContextSignal, HandoffContextTraceEvent } from "./handoff-context-filter.js";
 export { scoreToolLatencyBudget } from "./tool-latency-budget.js";
 export type { ToolLatencyBudgetIssue, ToolLatencyBudgetIssueCode, ToolLatencyBudgetOptions, ToolLatencyBudgetReport, ToolLatencyBudgetSignal, ToolLatencyObservation, ToolLatencyTraceEvent } from "./tool-latency-budget.js";
+export { scoreTelemetryKindCoverage } from "./telemetry-kind-coverage.js";
+export type { ExpectedTelemetryKind, TelemetryCoverageDimension, TelemetryKind, TelemetryKindCoverageIssue, TelemetryKindCoverageIssueCode, TelemetryKindCoverageOptions, TelemetryKindCoverageReport, TelemetryKindCoverageSignal, TelemetryKindTraceEvent } from "./telemetry-kind-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -158,6 +161,8 @@ function scoreCriterion(
       return scoreHandoffContextFilterAsCriterion(criterion);
     case "tool_latency_budget":
       return scoreToolLatencyBudgetAsCriterion(criterion);
+    case "telemetry_kind_coverage":
+      return scoreTelemetryKindCoverageAsCriterion(criterion);
   }
 }
 
@@ -561,6 +566,24 @@ function scoreToolLatencyBudgetAsCriterion(criterion: GoldenCriterion): ScoreDet
   };
 }
 
+function scoreTelemetryKindCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeTelemetryKindCoverageCriterionTrace(criterion.trace_events);
+  const report = _scoreTelemetryKindCoverage(trace, {
+    minScore,
+    expectedKinds: criterion.expected_telemetry_kinds ?? [],
+    ...(criterion.telemetry_coverage_dimension === undefined ? {} : { dimension: criterion.telemetry_coverage_dimension }),
+    ...(criterion.required_telemetry_scopes === undefined ? {} : { requiredScopes: criterion.required_telemetry_scopes }),
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `telemetry_kind_coverage: ${report.score.toFixed(2)} scopes=${String(report.covered_scope_count)}/${String(report.scope_count)} expected_kinds=${String(report.expected_kind_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -629,4 +652,9 @@ function normalizeHandoffContextFilterCriterionTrace(trace: GoldenCriterion["tra
 function normalizeToolLatencyBudgetCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ToolLatencyTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly ToolLatencyTraceEvent[];
+}
+
+function normalizeTelemetryKindCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly TelemetryKindTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly TelemetryKindTraceEvent[];
 }

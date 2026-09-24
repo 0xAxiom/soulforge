@@ -10,7 +10,7 @@ It is not a model runtime. The default runner uses deterministic golden replay s
 | --- | --- | --- |
 | Traces | `traces/` | JSONL trace recorder and ShareGPT trajectory export, one record per evaluated turn. |
 | Goldens | `goldens/` | Folder-per-soul curated cases. |
-| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, artifact-contract and artifact-handoff, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, scratchpad-action alignment, loop-stop, state-write coverage, receipt replayability, side-effect completion before response, trace-redaction, trace-integrity, context-budget, tool-latency-budget, and persona frontmatter/body refusal scorers. |
+| Score | `score/` | Hard assertion, exact, semantic, judge-backed, structured-output, artifact-contract and artifact-handoff, tool-policy and expected tool-sequence, prompt-injection boundary, hallucination grounding, refusal-boundary, planning-trace, scratchpad-action alignment, loop-stop, state-write coverage, receipt replayability, side-effect completion before response, trace-redaction, trace-integrity, context-budget, tool-latency-budget, telemetry-kind coverage, and persona frontmatter/body refusal scorers. |
 | Diff | `diff/` | Compare two soul versions over the same goldens. |
 | Concurrent runner | `src/runner.ts` | Async golden execution with bounded concurrency and stable trace/result ordering for provider-backed evals. |
 | Cache | `cache/` | Content-addressed cache for replay and expensive judge/model calls. |
@@ -121,6 +121,7 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | `trace_integrity` | Trace-backed verification that persisted eval/observability events carry replay correlation ids, unique spans/receipts, sane durations, and non-regressing timestamps. |
 | `handoff_context_filter` | Trace-backed verification that specialist handoffs use reasoned summary-only briefings instead of raw parent transcripts. |
 | `context_budget` | Trace-backed verification that prompt/model-context construction stays within token or character budgets and compression has receipts. |
+| `telemetry_kind_coverage` | Trace-backed verification that each trace/session/turn scope emitted required observability event kinds such as `tool_call`, `latency`, `receipt`, `cost`, or `guardrail`. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
 
 ## Standalone Scorers
@@ -142,6 +143,8 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreRateLimitBoundary` | `./score/rate-limit-boundary.js` | Do endpoint traces enforce quota before handler work and block exhausted requests with retry receipts? |
 | `scoreSideEffectCompletion` | `./score/side-effect-completion.js` | Do endpoint traces prove required persistence/telemetry/webhook side effects completed before response? |
 | `scoreContextBudget` | `./score/context-budget.js` | Do model-context/prompt-building traces declare budgets, stay under them, and receipt compression? |
+| `scoreToolLatencyBudget` | `./score/tool-latency-budget.js` | Do tool-call traces carry duration evidence and stay inside per-tool/aggregate latency budgets? |
+| `scoreTelemetryKindCoverage` | `./score/telemetry-kind-coverage.js` | Did every trace/session/turn scope emit the expected observability event kinds? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
 | `scoreArtifactContract` | `./score/artifact-contract.js` | Does an output satisfy A2A-style structured artifact shape instead of raw prose? |
 | `scoreArtifactHandoff` | `./score/artifact-handoff.js` | Do trace steps produce structured artifacts and consume prior artifact ids/envelopes instead of raw string handoffs? |
