@@ -27,10 +27,17 @@ describe("MCP spec documentation", () => {
       "server/discover",
       "UnsupportedProtocolVersionError",
       "ttlMs",
-      "cacheScope"
+      "cacheScope",
+      "public",
+      "private",
+      "input-required"
     ]) {
       expect(spec).toContain(sentinel);
     }
+
+    expect(spec).not.toContain("Recommended scopes are `connection`");
+    expect(spec).not.toContain("`workspace` for static tool/soul indexes");
+    expect(spec).not.toContain("`none` for memory");
   });
 });
 
