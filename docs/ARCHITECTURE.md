@@ -174,6 +174,18 @@ Broadcast coordination needs a different boundary from point-to-point handoff. `
 
 When a coordinator needs to know who should receive an event, use `planTopicDelivery()` before dispatch. Subscribers self-register exact topics such as `document.extracted` or namespace topics such as `document.*`; inactive, invalid, or version-lagging subscribers become structured issues. The plan is deterministic and side-effect free, so routing can be evaluated or replayed without invoking handlers.
 
+## Memory Write Queue Pattern
+
+CrewAI-style background memory saves are useful only when they are still accountable. `memory/src/write-queue.ts` owns the SoulForge version: `enqueue()` returns a queued receipt without blocking the hot path, and `drain()` must be awaited at an explicit safe boundary so failed writes become receipts rather than silent loss.
+
+Use a memory write queue when:
+
+- The current turn should not wait on slow durable storage.
+- The caller can keep an in-process queue alive until a checkpoint, response boundary, or worker shutdown.
+- Write success/failure must be replayable through job ids, trace/session/turn ids, and final receipts.
+
+Do not use it to hide critical side effects after a serverless response. If persistence changes user-visible truth, drain before responding.
+
 ## Knowledge Retrieval vs Memory
 
 Curated reference material is **knowledge**, not memory. Knowledge retrieval reads operator-maintained corpora such as product docs, policies, manuals, schemas, and source-of-truth reference pages. Memory stores interaction-derived facts: user preferences, session summaries, prior tool receipts, and state needed to resume work.

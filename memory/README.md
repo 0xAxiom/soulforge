@@ -31,6 +31,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Promotion Planner | `src/promotion.ts` | Deterministically maps explicit tier-promotion signals into replayable memory actions before callers mutate storage. |
 | Session | `src/session-store.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history; `lineage()` returns available parent→child ancestry across compression or fork boundaries. |
+| Memory Write Queue | `src/write-queue.ts` | Non-blocking memory write queue that returns queued receipts immediately, drains writes at safe boundaries, and records failures without losing later jobs. |
 | Memory Blocks | `src/memory-blocks.ts` | Parse soul `memory_blocks` frontmatter, validate runtime snapshots against required/char-limit/tier declarations, and render deterministic prompt blocks. |
 | State Schema | `src/state-schema.ts` | Parse soul `state_schema` frontmatter, validate runtime state snapshots before persistence/resume, and fail closed on invalid state-write patches before shared-state mutation. |
 | Procedural Memory | `src/procedural.ts` | Parse skill-shaped procedure documents into structured memory records and deterministic prompt blocks. |
@@ -61,9 +62,10 @@ npx tsx memory/examples/git-snapshot.ts
 npx tsx memory/examples/snapshot-diff.ts
 npx tsx memory/examples/recall-diagnostics.ts
 npx tsx memory/examples/recall-context.ts
+npx tsx memory/examples/write-queue.ts
 ```
 
-The git-snapshot example renders selected memory records into a temporary git-trackable folder, writes deterministic Markdown plus `manifest.json`, prints the write receipt, and removes the temp folder. The snapshot-diff example compares two manifests and prints changed memory files by namespace so an operator can review memory drift before committing. The recall-diagnostics example queries two memories, prints contribution breakdowns, and flags whether ranking certainty is safe to hand to an agent. The recall-context example converts scored recall results into a bounded prompt block with provenance headers and skip receipts.
+The git-snapshot example renders selected memory records into a temporary git-trackable folder, writes deterministic Markdown plus `manifest.json`, prints the write receipt, and removes the temp folder. The snapshot-diff example compares two manifests and prints changed memory files by namespace so an operator can review memory drift before committing. The recall-diagnostics example queries two memories, prints contribution breakdowns, and flags whether ranking certainty is safe to hand to an agent. The recall-context example converts scored recall results into a bounded prompt block with provenance headers and skip receipts. The write-queue example queues a long-term memory write, drains it at a safe boundary, and prints queued/written receipts.
 
 The state-schema example parses a soul frontmatter contract, prints a validation receipt for a runtime state snapshot, and validates a proposed state-write patch before a shared session mutation. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The model-context example compiles rich application memory into lean model messages with skipped-message receipts. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf.
 
@@ -89,6 +91,7 @@ import {
   executeSelfEditMemoryTool,
   formatGitMemorySnapshotDiff,
   LongTermMemoryStore,
+  MemoryWriteQueue,
   parseSoulMemoryBlocks,
   parseSoulStateSchema,
   parseProceduralMemoryDocument,

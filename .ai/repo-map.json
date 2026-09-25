@@ -169,6 +169,7 @@
         "SQLite records",
         "recall results",
         "recall diagnostics",
+        "memory write queue receipts",
         "git-trackable memory snapshots",
         "reflection summaries",
         "memory telemetry"

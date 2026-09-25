@@ -31,6 +31,15 @@ export type {
 } from "./reflect.js";
 export { JsonlMemoryTelemetrySink, NoopMemoryTelemetrySink } from "./telemetry.js";
 export type { MemoryTelemetryEvent, MemoryTelemetrySink } from "./telemetry.js";
+export { MemoryWriteQueue } from "./write-queue.js";
+export type {
+  DrainMemoryWriteQueueReport,
+  EnqueueMemoryWriteOptions,
+  MemoryWriteJob,
+  MemoryWriteQueueOptions,
+  MemoryWriteReceipt,
+  MemoryWriteStatus
+} from "./write-queue.js";
 export type { Clock, JsonObject, JsonPrimitive, JsonValue, MemoryRecordProvenance } from "./types.js";
 export { SessionStore } from "./session-store.js";
 export type {
