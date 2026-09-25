@@ -28,7 +28,8 @@ export type ScorerKind =
   | "context_budget"
   | "handoff_context_filter"
   | "tool_latency_budget"
-  | "telemetry_kind_coverage";
+  | "telemetry_kind_coverage"
+  | "guardrail_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -96,6 +97,10 @@ export interface GoldenCriterion {
   readonly telemetry_coverage_dimension?: "trace_id" | "session_id" | "turn_id";
   /** For telemetry_kind_coverage: scopes that must exist even if no events were observed. */
   readonly required_telemetry_scopes?: readonly string[];
+  /** For guardrail_coverage: required guardrail receipts in the trace. */
+  readonly expected_guardrails?: readonly (string | { readonly name: string; readonly minEvents?: number; readonly allowBlock?: boolean; readonly requireReasonOnBlock?: boolean })[];
+  /** For guardrail_coverage: permit block receipts from non-required guardrails. Defaults to true. */
+  readonly allow_unexpected_guardrail_blocks?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

@@ -22,6 +22,7 @@ import { scoreContextBudget as _scoreContextBudget, type ContextBudgetOptions, t
 import { scoreHandoffContextFilter as _scoreHandoffContextFilter, type HandoffContextFilterOptions, type HandoffContextTraceEvent } from "./handoff-context-filter.js";
 import { scoreToolLatencyBudget as _scoreToolLatencyBudget, type ToolLatencyBudgetOptions, type ToolLatencyTraceEvent } from "./tool-latency-budget.js";
 import { scoreTelemetryKindCoverage as _scoreTelemetryKindCoverage, type TelemetryKindTraceEvent } from "./telemetry-kind-coverage.js";
+import { scoreGuardrailCoverage as _scoreGuardrailCoverage, type GuardrailTraceEvent } from "./guardrail-coverage.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -73,6 +74,8 @@ export { scoreToolLatencyBudget } from "./tool-latency-budget.js";
 export type { ToolLatencyBudgetIssue, ToolLatencyBudgetIssueCode, ToolLatencyBudgetOptions, ToolLatencyBudgetReport, ToolLatencyBudgetSignal, ToolLatencyObservation, ToolLatencyTraceEvent } from "./tool-latency-budget.js";
 export { scoreTelemetryKindCoverage } from "./telemetry-kind-coverage.js";
 export type { ExpectedTelemetryKind, TelemetryCoverageDimension, TelemetryKind, TelemetryKindCoverageIssue, TelemetryKindCoverageIssueCode, TelemetryKindCoverageOptions, TelemetryKindCoverageReport, TelemetryKindCoverageSignal, TelemetryKindTraceEvent } from "./telemetry-kind-coverage.js";
+export { scoreGuardrailCoverage } from "./guardrail-coverage.js";
+export type { ExpectedGuardrail, GuardrailCoverageBucket, GuardrailCoverageIssue, GuardrailCoverageIssueCode, GuardrailCoverageOptions, GuardrailCoverageReport, GuardrailCoverageSignal, GuardrailTraceEvent } from "./guardrail-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -163,6 +166,8 @@ function scoreCriterion(
       return scoreToolLatencyBudgetAsCriterion(criterion);
     case "telemetry_kind_coverage":
       return scoreTelemetryKindCoverageAsCriterion(criterion);
+    case "guardrail_coverage":
+      return scoreGuardrailCoverageAsCriterion(criterion);
   }
 }
 
@@ -584,6 +589,23 @@ function scoreTelemetryKindCoverageAsCriterion(criterion: GoldenCriterion): Scor
   };
 }
 
+function scoreGuardrailCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeGuardrailCoverageCriterionTrace(criterion.trace_events);
+  const report = _scoreGuardrailCoverage(trace, {
+    minScore,
+    expectedGuardrails: criterion.expected_guardrails ?? [],
+    ...(criterion.allow_unexpected_guardrail_blocks === undefined ? {} : { allowUnexpectedBlocks: criterion.allow_unexpected_guardrail_blocks })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `guardrail_coverage: ${report.score.toFixed(2)} covered=${String(report.covered_guardrail_count)}/${String(report.expected_guardrail_count)} guardrail_events=${String(report.guardrail_event_count)} blocks=${String(report.blocked_event_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -657,4 +679,9 @@ function normalizeToolLatencyBudgetCriterionTrace(trace: GoldenCriterion["trace_
 function normalizeTelemetryKindCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly TelemetryKindTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly TelemetryKindTraceEvent[];
+}
+
+function normalizeGuardrailCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly GuardrailTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly GuardrailTraceEvent[];
 }
