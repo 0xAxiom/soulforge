@@ -27,6 +27,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Telemetry Kind Coverage | `telemetry-kind-coverage.ts` | Required observability event kinds are present per trace/session/turn scope |
 | Guardrail Coverage | `guardrail-coverage.ts` | Required safety/guardrail checks emitted replayable receipts, including block reasons |
 | Availability SLO | `availability-slo.ts` | Request/endpoint/tool-call traces meet success-rate and latency SLOs per trace/session/turn/global scope |
+| Event Routing Coverage | `event-routing-coverage.ts` | Type-declared soul event graphs have schemas, single handlers, terminal events, and no undeclared emissions |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -118,6 +119,48 @@ npx tsx eval/examples/availability-slo.ts
 ## Tests
 ```bash
 npx vitest run eval/score/availability-slo.test.ts
+```
+
+---
+
+# eval/score/event-routing-coverage
+
+Deterministic scorer for type-declared soul event graphs. It checks that declared/emitted event types have schema evidence, exactly one downstream handler unless marked terminal, and no soul emits event types outside its `output_event_types` contract.
+
+## Usage
+```typescript
+import { scoreEventRoutingCoverage } from "./event-routing-coverage.js";
+
+const report = scoreEventRoutingCoverage([
+  { type: "event_schema", event_type: "DocumentExtracted" },
+  { type: "soul_contract", soul: "extractor", output_event_types: ["DocumentExtracted"] },
+  { type: "soul_contract", soul: "summarizer", input_event_types: ["DocumentExtracted"] },
+  { type: "event_emit", soul: "extractor", event_type: "DocumentExtracted" }
+]);
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "event graph is routable",
+  "scorer": "event_routing_coverage",
+  "min_score": 1,
+  "terminal_event_types": ["DocumentUploaded", "DocumentSummarized"],
+  "trace_events": [
+    { "type": "event_schema", "event_type": "DocumentExtracted" },
+    { "type": "soul_contract", "soul": "summarizer", "input_event_types": ["DocumentExtracted"] }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/event-routing-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/event-routing-coverage.test.ts
 ```
 
 ---

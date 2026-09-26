@@ -30,7 +30,8 @@ export type ScorerKind =
   | "tool_latency_budget"
   | "telemetry_kind_coverage"
   | "guardrail_coverage"
-  | "availability_slo";
+  | "availability_slo"
+  | "event_routing_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -112,6 +113,12 @@ export interface GoldenCriterion {
   readonly required_availability_scopes?: readonly string[];
   /** For availability_slo: require every request-like event to carry duration evidence. Defaults true when max_latency_ms is set. */
   readonly require_availability_duration?: boolean;
+  /** For event_routing_coverage: event types allowed to terminate without a downstream handler. */
+  readonly terminal_event_types?: readonly string[];
+  /** For event_routing_coverage: event types expected to appear in the routing graph. Defaults to declared/emitted events. */
+  readonly required_event_types?: readonly string[];
+  /** For event_routing_coverage: require schema/registry evidence for non-terminal event types. Defaults true. */
+  readonly require_event_schemas?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

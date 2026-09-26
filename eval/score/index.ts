@@ -24,6 +24,7 @@ import { scoreToolLatencyBudget as _scoreToolLatencyBudget, type ToolLatencyBudg
 import { scoreTelemetryKindCoverage as _scoreTelemetryKindCoverage, type TelemetryKindTraceEvent } from "./telemetry-kind-coverage.js";
 import { scoreGuardrailCoverage as _scoreGuardrailCoverage, type GuardrailTraceEvent } from "./guardrail-coverage.js";
 import { scoreAvailabilitySlo as _scoreAvailabilitySlo, type AvailabilitySloTraceEvent } from "./availability-slo.js";
+import { scoreEventRoutingCoverage as _scoreEventRoutingCoverage, type EventRoutingTraceEvent } from "./event-routing-coverage.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -79,6 +80,8 @@ export { scoreGuardrailCoverage } from "./guardrail-coverage.js";
 export type { ExpectedGuardrail, GuardrailCoverageBucket, GuardrailCoverageIssue, GuardrailCoverageIssueCode, GuardrailCoverageOptions, GuardrailCoverageReport, GuardrailCoverageSignal, GuardrailTraceEvent } from "./guardrail-coverage.js";
 export { scoreAvailabilitySlo } from "./availability-slo.js";
 export type { AvailabilitySloBucket, AvailabilitySloDimension, AvailabilitySloIssue, AvailabilitySloIssueCode, AvailabilitySloOptions, AvailabilitySloReport, AvailabilitySloSignal, AvailabilitySloTraceEvent } from "./availability-slo.js";
+export { scoreEventRoutingCoverage } from "./event-routing-coverage.js";
+export type { EventRoutingCoverageIssue, EventRoutingCoverageIssueCode, EventRoutingCoverageOptions, EventRoutingCoverageReport, EventRoutingTraceEvent } from "./event-routing-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -173,6 +176,8 @@ function scoreCriterion(
       return scoreGuardrailCoverageAsCriterion(criterion);
     case "availability_slo":
       return scoreAvailabilitySloAsCriterion(criterion);
+    case "event_routing_coverage":
+      return scoreEventRoutingCoverageAsCriterion(criterion);
   }
 }
 
@@ -631,6 +636,24 @@ function scoreAvailabilitySloAsCriterion(criterion: GoldenCriterion): ScoreDetai
   };
 }
 
+function scoreEventRoutingCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeEventRoutingCoverageCriterionTrace(criterion.trace_events);
+  const report = _scoreEventRoutingCoverage(trace, {
+    minScore,
+    ...(criterion.terminal_event_types === undefined ? {} : { terminalEventTypes: criterion.terminal_event_types }),
+    ...(criterion.required_event_types === undefined ? {} : { requiredEventTypes: criterion.required_event_types }),
+    ...(criterion.require_event_schemas === undefined ? {} : { requireSchemas: criterion.require_event_schemas })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `event_routing_coverage: ${report.score.toFixed(2)} covered=${String(report.covered_event_types.length)}/${String(report.declared_event_types.length)} emitted=${String(report.emitted_event_types.length)} handlers=${String(report.handled_event_types.length)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -714,4 +737,9 @@ function normalizeGuardrailCoverageCriterionTrace(trace: GoldenCriterion["trace_
 function normalizeAvailabilitySloCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly AvailabilitySloTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly AvailabilitySloTraceEvent[];
+}
+
+function normalizeEventRoutingCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly EventRoutingTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly EventRoutingTraceEvent[];
 }

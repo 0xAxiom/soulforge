@@ -198,6 +198,7 @@
         "trace-integrity reports",
         "rate-limit boundary reports",
         "context-budget reports",
+        "event-routing coverage reports",
         "artifact-handoff reports"
       ]
     },
