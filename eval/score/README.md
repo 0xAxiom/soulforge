@@ -26,6 +26,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Tool Latency Budget | `tool-latency-budget.ts` | Tool-call telemetry carries duration evidence and stays within per-tool / total latency budgets |
 | Telemetry Kind Coverage | `telemetry-kind-coverage.ts` | Required observability event kinds are present per trace/session/turn scope |
 | Guardrail Coverage | `guardrail-coverage.ts` | Required safety/guardrail checks emitted replayable receipts, including block reasons |
+| Availability SLO | `availability-slo.ts` | Request/endpoint/tool-call traces meet success-rate and latency SLOs per trace/session/turn/global scope |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -76,6 +77,47 @@ npx tsx eval/examples/guardrail-coverage.ts
 ## Tests
 ```bash
 npx vitest run eval/score/guardrail-coverage.test.ts
+```
+
+---
+
+# eval/score/availability-slo
+
+Deterministic scorer for proving endpoint or tool-call traces meet availability expectations before a golden run is considered healthy. It checks request-like events for success/failure evidence, optional duration evidence, per-scope success-rate SLOs, latency limits, and required scopes.
+
+## Usage
+```typescript
+import { scoreAvailabilitySlo } from "./availability-slo.js";
+
+const report = scoreAvailabilitySlo([
+  { kind: "endpoint_request", trace_id: "paid-agent", ok: true, duration_ms: 88 },
+  { kind: "tool_call", trace_id: "wallet-profiler", status: "success", latency_ms: 72 }
+], { minSuccessRate: 1, maxLatencyMs: 150 });
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "endpoint stayed available",
+  "scorer": "availability_slo",
+  "min_score": 1,
+  "min_success_rate": 1,
+  "max_latency_ms": 150,
+  "required_availability_scopes": ["paid-agent"],
+  "trace_events": [
+    { "kind": "endpoint_request", "trace_id": "paid-agent", "ok": true, "duration_ms": 88 }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/availability-slo.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/availability-slo.test.ts
 ```
 
 ---

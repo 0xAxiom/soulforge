@@ -23,6 +23,7 @@ import { scoreHandoffContextFilter as _scoreHandoffContextFilter, type HandoffCo
 import { scoreToolLatencyBudget as _scoreToolLatencyBudget, type ToolLatencyBudgetOptions, type ToolLatencyTraceEvent } from "./tool-latency-budget.js";
 import { scoreTelemetryKindCoverage as _scoreTelemetryKindCoverage, type TelemetryKindTraceEvent } from "./telemetry-kind-coverage.js";
 import { scoreGuardrailCoverage as _scoreGuardrailCoverage, type GuardrailTraceEvent } from "./guardrail-coverage.js";
+import { scoreAvailabilitySlo as _scoreAvailabilitySlo, type AvailabilitySloTraceEvent } from "./availability-slo.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -76,6 +77,8 @@ export { scoreTelemetryKindCoverage } from "./telemetry-kind-coverage.js";
 export type { ExpectedTelemetryKind, TelemetryCoverageDimension, TelemetryKind, TelemetryKindCoverageIssue, TelemetryKindCoverageIssueCode, TelemetryKindCoverageOptions, TelemetryKindCoverageReport, TelemetryKindCoverageSignal, TelemetryKindTraceEvent } from "./telemetry-kind-coverage.js";
 export { scoreGuardrailCoverage } from "./guardrail-coverage.js";
 export type { ExpectedGuardrail, GuardrailCoverageBucket, GuardrailCoverageIssue, GuardrailCoverageIssueCode, GuardrailCoverageOptions, GuardrailCoverageReport, GuardrailCoverageSignal, GuardrailTraceEvent } from "./guardrail-coverage.js";
+export { scoreAvailabilitySlo } from "./availability-slo.js";
+export type { AvailabilitySloBucket, AvailabilitySloDimension, AvailabilitySloIssue, AvailabilitySloIssueCode, AvailabilitySloOptions, AvailabilitySloReport, AvailabilitySloSignal, AvailabilitySloTraceEvent } from "./availability-slo.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -168,6 +171,8 @@ function scoreCriterion(
       return scoreTelemetryKindCoverageAsCriterion(criterion);
     case "guardrail_coverage":
       return scoreGuardrailCoverageAsCriterion(criterion);
+    case "availability_slo":
+      return scoreAvailabilitySloAsCriterion(criterion);
   }
 }
 
@@ -606,6 +611,26 @@ function scoreGuardrailCoverageAsCriterion(criterion: GoldenCriterion): ScoreDet
   };
 }
 
+function scoreAvailabilitySloAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeAvailabilitySloCriterionTrace(criterion.trace_events);
+  const report = _scoreAvailabilitySlo(trace, {
+    minScore,
+    ...(criterion.min_success_rate === undefined ? {} : { minSuccessRate: criterion.min_success_rate }),
+    ...(criterion.max_latency_ms === undefined ? {} : { maxLatencyMs: criterion.max_latency_ms }),
+    ...(criterion.availability_slo_dimension === undefined ? {} : { dimension: criterion.availability_slo_dimension }),
+    ...(criterion.required_availability_scopes === undefined ? {} : { requiredScopes: criterion.required_availability_scopes }),
+    ...(criterion.require_availability_duration === undefined ? {} : { requireDuration: criterion.require_availability_duration })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `availability_slo: ${report.score.toFixed(2)} success=${String(report.success_count)}/${String(report.request_event_count)} failures=${String(report.failure_count)} latency_samples=${String(report.latency_sample_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -684,4 +709,9 @@ function normalizeTelemetryKindCoverageCriterionTrace(trace: GoldenCriterion["tr
 function normalizeGuardrailCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly GuardrailTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly GuardrailTraceEvent[];
+}
+
+function normalizeAvailabilitySloCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly AvailabilitySloTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly AvailabilitySloTraceEvent[];
 }

@@ -29,7 +29,8 @@ export type ScorerKind =
   | "handoff_context_filter"
   | "tool_latency_budget"
   | "telemetry_kind_coverage"
-  | "guardrail_coverage";
+  | "guardrail_coverage"
+  | "availability_slo";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -101,6 +102,16 @@ export interface GoldenCriterion {
   readonly expected_guardrails?: readonly (string | { readonly name: string; readonly minEvents?: number; readonly allowBlock?: boolean; readonly requireReasonOnBlock?: boolean })[];
   /** For guardrail_coverage: permit block receipts from non-required guardrails. Defaults to true. */
   readonly allow_unexpected_guardrail_blocks?: boolean;
+  /** For availability_slo: minimum successful request ratio per scope. Defaults to 0.99. */
+  readonly min_success_rate?: number;
+  /** For availability_slo: maximum duration/latency/elapsed milliseconds per request-like event. */
+  readonly max_latency_ms?: number;
+  /** For availability_slo: group request events by trace/session/turn/global. Defaults to trace_id. */
+  readonly availability_slo_dimension?: "trace_id" | "session_id" | "turn_id" | "global";
+  /** For availability_slo: scopes that must contain request-like events. */
+  readonly required_availability_scopes?: readonly string[];
+  /** For availability_slo: require every request-like event to carry duration evidence. Defaults true when max_latency_ms is set. */
+  readonly require_availability_duration?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;
