@@ -26,6 +26,7 @@ import { scoreTelemetryKindCoverage as _scoreTelemetryKindCoverage, type Telemet
 import { scoreGuardrailCoverage as _scoreGuardrailCoverage, type GuardrailTraceEvent } from "./guardrail-coverage.js";
 import { scoreAvailabilitySlo as _scoreAvailabilitySlo, type AvailabilitySloTraceEvent } from "./availability-slo.js";
 import { scoreEventRoutingCoverage as _scoreEventRoutingCoverage, type EventRoutingTraceEvent } from "./event-routing-coverage.js";
+import { scoreModelFallbackCoverage as _scoreModelFallbackCoverage, type ModelFallbackTraceEvent } from "./model-fallback-coverage.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -85,6 +86,8 @@ export { scoreAvailabilitySlo } from "./availability-slo.js";
 export type { AvailabilitySloBucket, AvailabilitySloDimension, AvailabilitySloIssue, AvailabilitySloIssueCode, AvailabilitySloOptions, AvailabilitySloReport, AvailabilitySloSignal, AvailabilitySloTraceEvent } from "./availability-slo.js";
 export { scoreEventRoutingCoverage } from "./event-routing-coverage.js";
 export type { EventRoutingCoverageIssue, EventRoutingCoverageIssueCode, EventRoutingCoverageOptions, EventRoutingCoverageReport, EventRoutingTraceEvent } from "./event-routing-coverage.js";
+export { scoreModelFallbackCoverage } from "./model-fallback-coverage.js";
+export type { ExpectedModelFallbackRoute, ModelFallbackCoverageIssue, ModelFallbackCoverageIssueCode, ModelFallbackCoverageOptions, ModelFallbackCoverageReport, ModelFallbackCoverageSignal, ModelFallbackTraceEvent } from "./model-fallback-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -183,6 +186,8 @@ function scoreCriterion(
       return scoreAvailabilitySloAsCriterion(criterion);
     case "event_routing_coverage":
       return scoreEventRoutingCoverageAsCriterion(criterion);
+    case "model_fallback_coverage":
+      return scoreModelFallbackCoverageAsCriterion(criterion);
   }
 }
 
@@ -676,6 +681,26 @@ function scoreEventRoutingCoverageAsCriterion(criterion: GoldenCriterion): Score
   };
 }
 
+function scoreModelFallbackCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeModelFallbackCoverageCriterionTrace(criterion.trace_events);
+  const report = _scoreModelFallbackCoverage(trace, {
+    minScore,
+    ...(criterion.expected_model_fallback_routes === undefined ? {} : { expectedRoutes: criterion.expected_model_fallback_routes }),
+    ...(criterion.require_model_fallback_reason === undefined ? {} : { requireReason: criterion.require_model_fallback_reason }),
+    ...(criterion.require_model_fallback_receipt === undefined ? {} : { requireReceipt: criterion.require_model_fallback_receipt }),
+    ...(criterion.require_model_fallback_recovery === undefined ? {} : { requireRecovery: criterion.require_model_fallback_recovery }),
+    ...(criterion.allow_unexpected_model_fallback_routes === undefined ? {} : { allowUnexpectedRoutes: criterion.allow_unexpected_model_fallback_routes })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `model_fallback_coverage: ${report.score.toFixed(2)} recovered=${String(report.recovered_event_count)}/${String(report.fallback_event_count)} routes=${String(report.covered_route_count)}/${String(report.expected_route_count)} unexpected=${String(report.unexpected_route_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -769,4 +794,9 @@ function normalizeAvailabilitySloCriterionTrace(trace: GoldenCriterion["trace_ev
 function normalizeEventRoutingCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly EventRoutingTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly EventRoutingTraceEvent[];
+}
+
+function normalizeModelFallbackCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ModelFallbackTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly ModelFallbackTraceEvent[];
 }

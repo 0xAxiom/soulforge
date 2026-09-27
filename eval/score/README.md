@@ -29,6 +29,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Guardrail Coverage | `guardrail-coverage.ts` | Required safety/guardrail checks emitted replayable receipts, including block reasons |
 | Availability SLO | `availability-slo.ts` | Request/endpoint/tool-call traces meet success-rate and latency SLOs per trace/session/turn/global scope |
 | Event Routing Coverage | `event-routing-coverage.ts` | Type-declared soul event graphs have schemas, single handlers, terminal events, and no undeclared emissions |
+| Model Fallback Coverage | `model-fallback-coverage.ts` | Provider/model fallback traces declare source→target routes, reasons, receipts, and recovery evidence |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -1270,4 +1271,56 @@ console.log(report.summaries);  // pass_rate, variance, min/max per golden
 
 ```bash
 npx vitest run eval/score/epoch-reducer.test.ts
+```
+
+---
+
+# eval/score/model-fallback-coverage
+
+Deterministic scorer for proving provider/model failover is replayable instead of silent best effort. It checks fallback events for source→target model routes, reason/error evidence, receipt ids, recovery success, and optional allowlisted routes.
+
+## Usage
+```typescript
+import { scoreModelFallbackCoverage } from "./model-fallback-coverage.js";
+
+const report = scoreModelFallbackCoverage([
+  {
+    kind: "model_fallback",
+    source_model: "primary-large",
+    target_model: "backup-small",
+    reason: "primary timeout",
+    receipt_id: "fallback-001",
+    recovered: true
+  }
+], { expectedRoutes: ["primary-large->backup-small"] });
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "provider fallback is replayable",
+  "scorer": "model_fallback_coverage",
+  "min_score": 1,
+  "expected_model_fallback_routes": ["primary-large->backup-small"],
+  "trace_events": [
+    {
+      "kind": "model_fallback",
+      "source_model": "primary-large",
+      "target_model": "backup-small",
+      "reason": "primary timeout",
+      "receipt_id": "fallback-001",
+      "recovered": true
+    }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/model-fallback-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/model-fallback-coverage.test.ts
 ```

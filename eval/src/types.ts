@@ -32,7 +32,8 @@ export type ScorerKind =
   | "telemetry_kind_coverage"
   | "guardrail_coverage"
   | "availability_slo"
-  | "event_routing_coverage";
+  | "event_routing_coverage"
+  | "model_fallback_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -124,6 +125,16 @@ export interface GoldenCriterion {
   readonly required_event_types?: readonly string[];
   /** For event_routing_coverage: require schema/registry evidence for non-terminal event types. Defaults true. */
   readonly require_event_schemas?: boolean;
+  /** For model_fallback_coverage: model fallback routes that must appear, as source->target strings or typed route objects. */
+  readonly expected_model_fallback_routes?: readonly (string | { readonly source: string; readonly target: string; readonly minEvents?: number; readonly description?: string })[];
+  /** For model_fallback_coverage: require a reason/error on every fallback event. Defaults true. */
+  readonly require_model_fallback_reason?: boolean;
+  /** For model_fallback_coverage: require receipt evidence on every fallback event. Defaults true. */
+  readonly require_model_fallback_receipt?: boolean;
+  /** For model_fallback_coverage: require recovery success evidence on every fallback event. Defaults true. */
+  readonly require_model_fallback_recovery?: boolean;
+  /** For model_fallback_coverage: permit fallback routes outside expected_model_fallback_routes. Defaults true. */
+  readonly allow_unexpected_model_fallback_routes?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

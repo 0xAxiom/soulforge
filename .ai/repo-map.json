@@ -199,6 +199,7 @@
         "rate-limit boundary reports",
         "context-budget reports",
         "event-routing coverage reports",
+        "model-fallback coverage reports",
         "artifact-handoff reports"
       ]
     },
