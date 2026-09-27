@@ -3,6 +3,7 @@ import { DeterministicJudgeModel, type JudgeModel } from "./judge.js";
 import { scorePersonaFidelity as _scorePersonaFidelity } from "./persona-fidelity.js";
 import { scoreHallucination as _scoreHallucination } from "./hallucination-detector.js";
 import { scoreToolCallAccuracy as _scoreToolCallAccuracy } from "./tool-call-accuracy.js";
+import { scoreExpectedToolCallCoverage as _scoreExpectedToolCallCoverage, type ToolCallTraceEvent } from "./expected-tool-call-coverage.js";
 import { scoreToolCallPolicy as _scoreToolCallPolicy, type ToolCallPolicyTraceEvent } from "./tool-call-policy.js";
 import { scoreTypedAssertions as _scoreTypedAssertions } from "./typed-assertion.js";
 import { scoreRefusalBoundary as _scoreRefusalBoundary } from "./refusal-boundary.js";
@@ -28,6 +29,8 @@ import { scoreEventRoutingCoverage as _scoreEventRoutingCoverage, type EventRout
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
+export { scoreExpectedToolCallCoverage } from "./expected-tool-call-coverage.js";
+export type { ExpectedToolCall, ExpectedToolCallCoverageIssue, ExpectedToolCallCoverageIssueCode, ExpectedToolCallCoverageOptions, ExpectedToolCallCoverageReport, ExpectedToolCallCoverageSignal, ToolCallTraceEvent } from "./expected-tool-call-coverage.js";
 export { scoreToolCallPolicy } from "./tool-call-policy.js";
 export type { ToolCallPolicyCall, ToolCallPolicyIssue, ToolCallPolicyIssueCode, ToolCallPolicyOptions, ToolCallPolicyReport, ToolCallPolicySignal, ToolCallPolicyTraceEvent } from "./tool-call-policy.js";
 export { scorePersonaFidelity } from "./persona-fidelity.js";
@@ -134,6 +137,8 @@ function scoreCriterion(
       return scoreHallucinationAsCriterion(soul, golden, criterion, output);
     case "tool_call_accuracy":
       return scoreToolCallAccuracyAsCriterion(golden, criterion);
+    case "expected_tool_call_coverage":
+      return scoreExpectedToolCallCoverageAsCriterion(criterion);
     case "tool_call_policy":
       return scoreToolCallPolicyAsCriterion(golden, criterion);
     case "typed_assertion":
@@ -288,6 +293,23 @@ function scoreToolCallAccuracyAsCriterion(golden: GoldenCase, criterion: GoldenC
     passed: report.passed,
     score: report.overall_score,
     reason: `tool_call_accuracy: discipline=${report.discipline_score.toFixed(2)} efficiency=${report.efficiency_score.toFixed(2)} unauthorized=[${report.unauthorized_calls.join(",")}]`
+  };
+}
+
+function scoreExpectedToolCallCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeExpectedToolCallCoverageCriterionTrace(criterion.trace_events);
+  const report = _scoreExpectedToolCallCoverage(trace, {
+    minScore,
+    expectedTools: criterion.expected_tool_calls ?? [],
+    ...(criterion.allow_unexpected_tool_calls === undefined ? {} : { allowUnexpectedTools: criterion.allow_unexpected_tool_calls })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `expected_tool_call_coverage: ${report.score.toFixed(2)} covered=${String(report.covered_tool_count)}/${String(report.expected_tool_count)} tool_calls=${String(report.tool_call_count)} unexpected=${String(report.unexpected_tool_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
   };
 }
 
@@ -682,6 +704,11 @@ function normalizeReceiptReplayCriterionTrace(trace: GoldenCriterion["trace_even
 function normalizeToolCallPolicyCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ToolCallPolicyTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly ToolCallPolicyTraceEvent[];
+}
+
+function normalizeExpectedToolCallCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ToolCallTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly ToolCallTraceEvent[];
 }
 
 function normalizeTraceRedactionCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly TraceRedactionEvent[] {

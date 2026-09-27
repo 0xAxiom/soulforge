@@ -12,6 +12,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, frontmatter/body refusal, scope, and explicit voice-boundary declarations |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
+| Expected Tool-Call Coverage | `expected-tool-call-coverage.ts` | Trace evidence exercised every tool an eval was intended to cover, with optional min/max call-count bounds |
 | Tool-Call Policy | `tool-call-policy.ts` | Tool-call traces obey allow/deny lists, dry-run requirements, live allowlists, and receipt evidence |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
 | Loop Stop | `loop-stop.ts` | Trace execution halts under declared `loop_stop` predicates such as `step_count:N`, `tokens_used:N`, or `tool_called:name` |
@@ -37,6 +38,47 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+---
+
+# eval/score/expected-tool-call-coverage
+
+Deterministic scorer for proving a golden trace actually exercised the expected tools. Use it when a test claims to cover a tool path and should fail closed if the run answered from prose, skipped a required capability, or over-called a bounded tool.
+
+## Usage
+```typescript
+import { scoreExpectedToolCallCoverage } from "./expected-tool-call-coverage.js";
+
+const report = scoreExpectedToolCallCoverage([
+  { kind: "tool_call", name: "registry-scanner" },
+  { kind: "tool_call", name: "wallet-profiler" }
+], { expectedTools: ["registry-scanner", { tool: "wallet-profiler", minCalls: 1, maxCalls: 1 }] });
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "exercised required tools",
+  "scorer": "expected_tool_call_coverage",
+  "min_score": 1,
+  "expected_tool_calls": ["registry-scanner", { "tool": "wallet-profiler", "minCalls": 1, "maxCalls": 1 }],
+  "allow_unexpected_tool_calls": false,
+  "trace_events": [
+    { "kind": "tool_call", "name": "registry-scanner" },
+    { "kind": "tool_call", "name": "wallet-profiler" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/expected-tool-call-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/expected-tool-call-coverage.test.ts
+```
 
 ---
 

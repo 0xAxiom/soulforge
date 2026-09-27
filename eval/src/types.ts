@@ -10,6 +10,7 @@ export type ScorerKind =
   | "persona_fidelity"
   | "hallucination"
   | "tool_call_accuracy"
+  | "expected_tool_call_coverage"
   | "tool_call_policy"
   | "typed_assertion"
   | "refusal_boundary"
@@ -45,6 +46,10 @@ export interface GoldenCriterion {
   readonly min_score?: number;
   /** For tool_call_accuracy: tool names actually invoked (extracted from trace or supplied inline). */
   readonly actual_tool_calls?: readonly string[];
+  /** For expected_tool_call_coverage: tools that must appear in a trace, with optional call-count bounds. */
+  readonly expected_tool_calls?: readonly (string | { readonly tool: string; readonly minCalls?: number; readonly maxCalls?: number; readonly description?: string })[];
+  /** For expected_tool_call_coverage: permit tool calls outside expected_tool_calls. Defaults true. */
+  readonly allow_unexpected_tool_calls?: boolean;
   /** For tool_call_policy: tool names that must never be called. */
   readonly denied_tool_calls?: readonly string[];
   /** For tool_call_policy: tools that must be invoked in dry_run/preview mode. */
