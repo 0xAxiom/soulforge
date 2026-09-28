@@ -200,6 +200,7 @@
         "context-budget reports",
         "event-routing coverage reports",
         "model-fallback coverage reports",
+        "receipt-latency reports",
         "artifact-handoff reports"
       ]
     },

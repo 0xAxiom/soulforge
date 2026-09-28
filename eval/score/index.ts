@@ -27,6 +27,7 @@ import { scoreGuardrailCoverage as _scoreGuardrailCoverage, type GuardrailTraceE
 import { scoreAvailabilitySlo as _scoreAvailabilitySlo, type AvailabilitySloTraceEvent } from "./availability-slo.js";
 import { scoreEventRoutingCoverage as _scoreEventRoutingCoverage, type EventRoutingTraceEvent } from "./event-routing-coverage.js";
 import { scoreModelFallbackCoverage as _scoreModelFallbackCoverage, type ModelFallbackTraceEvent } from "./model-fallback-coverage.js";
+import { scoreReceiptLatency as _scoreReceiptLatency, type ReceiptLatencyTraceEvent } from "./receipt-latency.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -88,6 +89,8 @@ export { scoreEventRoutingCoverage } from "./event-routing-coverage.js";
 export type { EventRoutingCoverageIssue, EventRoutingCoverageIssueCode, EventRoutingCoverageOptions, EventRoutingCoverageReport, EventRoutingTraceEvent } from "./event-routing-coverage.js";
 export { scoreModelFallbackCoverage } from "./model-fallback-coverage.js";
 export type { ExpectedModelFallbackRoute, ModelFallbackCoverageIssue, ModelFallbackCoverageIssueCode, ModelFallbackCoverageOptions, ModelFallbackCoverageReport, ModelFallbackCoverageSignal, ModelFallbackTraceEvent } from "./model-fallback-coverage.js";
+export { scoreReceiptLatency } from "./receipt-latency.js";
+export type { ExpectedReceiptLatency, ReceiptLatencyIssue, ReceiptLatencyIssueCode, ReceiptLatencyObservation, ReceiptLatencyOptions, ReceiptLatencyReport, ReceiptLatencySignal, ReceiptLatencyTraceEvent } from "./receipt-latency.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -188,6 +191,8 @@ function scoreCriterion(
       return scoreEventRoutingCoverageAsCriterion(criterion);
     case "model_fallback_coverage":
       return scoreModelFallbackCoverageAsCriterion(criterion);
+    case "receipt_latency":
+      return scoreReceiptLatencyAsCriterion(criterion);
   }
 }
 
@@ -701,6 +706,24 @@ function scoreModelFallbackCoverageAsCriterion(criterion: GoldenCriterion): Scor
   };
 }
 
+function scoreReceiptLatencyAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeReceiptLatencyCriterionTrace(criterion.trace_events);
+  const report = _scoreReceiptLatency(trace, {
+    minScore,
+    ...(criterion.expected_receipts === undefined ? {} : { expectedReceipts: criterion.expected_receipts }),
+    ...(criterion.max_receipt_latency_ms === undefined ? {} : { maxReceiptLatencyMs: criterion.max_receipt_latency_ms }),
+    ...(criterion.require_receipt_latency_evidence === undefined ? {} : { requireLatencyEvidence: criterion.require_receipt_latency_evidence })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `receipt_latency: ${report.score.toFixed(2)} receipts=${String(report.receipt_event_count)} expected=${String(report.expected_receipt_count)} measured=${String(report.measured_receipt_count)} responses=${String(report.response_event_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -799,4 +822,9 @@ function normalizeEventRoutingCoverageCriterionTrace(trace: GoldenCriterion["tra
 function normalizeModelFallbackCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ModelFallbackTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly ModelFallbackTraceEvent[];
+}
+
+function normalizeReceiptLatencyCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ReceiptLatencyTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly ReceiptLatencyTraceEvent[];
 }

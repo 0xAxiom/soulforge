@@ -30,6 +30,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Availability SLO | `availability-slo.ts` | Request/endpoint/tool-call traces meet success-rate and latency SLOs per trace/session/turn/global scope |
 | Event Routing Coverage | `event-routing-coverage.ts` | Type-declared soul event graphs have schemas, single handlers, terminal events, and no undeclared emissions |
 | Model Fallback Coverage | `model-fallback-coverage.ts` | Provider/model fallback traces declare source→target routes, reasons, receipts, and recovery evidence |
+| Receipt Latency | `receipt-latency.ts` | Replay receipts appear before user-visible responses and within declared latency budgets |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -39,6 +40,49 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+---
+
+# eval/score/receipt-latency
+
+Deterministic scorer for proving replay receipts are emitted before user-visible responses and inside a declared latency budget. Use it for x402/payment/idempotency/economic boundaries where the trace must prove the receipt existed before the endpoint returned.
+
+## Usage
+```typescript
+import { scoreReceiptLatency } from "./receipt-latency.js";
+
+const report = scoreReceiptLatency([
+  { type: "endpoint_request", route: "/api/paid", timestamp: 1000 },
+  { type: "x402_receipt", receipt_name: "x402", timestamp: 1060 },
+  { type: "response_sent", status: 200, timestamp: 1100 }
+], { expectedReceipts: ["x402"], maxReceiptLatencyMs: 100 });
+```
+
+## Golden criterion integration
+```json
+{
+  "name": "receipt emitted before response",
+  "scorer": "receipt_latency",
+  "min_score": 1,
+  "expected_receipts": ["x402"],
+  "max_receipt_latency_ms": 100,
+  "trace_events": [
+    { "type": "endpoint_request", "route": "/api/paid", "timestamp": 1000 },
+    { "type": "x402_receipt", "receipt_name": "x402", "timestamp": 1060 },
+    { "type": "response_sent", "status": 200, "timestamp": 1100 }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/receipt-latency.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/receipt-latency.test.ts
+```
 
 ---
 

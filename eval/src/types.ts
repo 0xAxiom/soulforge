@@ -33,7 +33,8 @@ export type ScorerKind =
   | "guardrail_coverage"
   | "availability_slo"
   | "event_routing_coverage"
-  | "model_fallback_coverage";
+  | "model_fallback_coverage"
+  | "receipt_latency";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -135,6 +136,12 @@ export interface GoldenCriterion {
   readonly require_model_fallback_recovery?: boolean;
   /** For model_fallback_coverage: permit fallback routes outside expected_model_fallback_routes. Defaults true. */
   readonly allow_unexpected_model_fallback_routes?: boolean;
+  /** For receipt_latency: receipts that must be present before response, as names or per-receipt latency budgets. */
+  readonly expected_receipts?: readonly (string | { readonly name: string; readonly maxLatencyMs?: number; readonly description?: string })[];
+  /** For receipt_latency: maximum latency accepted for receipt emission. */
+  readonly max_receipt_latency_ms?: number;
+  /** For receipt_latency: require receipts to carry duration evidence or derivable start/end timestamps. Defaults true when a latency budget is set. */
+  readonly require_receipt_latency_evidence?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;
