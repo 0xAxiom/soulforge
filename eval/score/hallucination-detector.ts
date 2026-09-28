@@ -328,6 +328,25 @@ function detectUnsourcedSpecifics(output: string, input: string, context: string
     });
   }
 
+  // Package/runtime versions. Keep this narrow so ordinary decimals are not treated as claims.
+  const versionPattern =
+    /\b(?:version\s+|v|node\s+|npm\s+|typescript\s+|sdk\s+|api\s+|[a-z][a-z0-9_-]+@)(\d+\.\d+(?:\.\d+)?(?:[-+][a-z0-9.-]+)?)\b/gi;
+  const versions = [...output.matchAll(versionPattern)].map((m) => m[0]);
+  const phantomVersions = versions.filter((version) => !sourceText.includes(version.toLowerCase()));
+  if (versions.length > 0) {
+    signals.push({
+      category: "unsourced_specific",
+      rule: "Package/runtime versions grounded in context",
+      passed: phantomVersions.length === 0,
+      score: Math.max(0, 1 - (phantomVersions.length / versions.length) * 0.75),
+      detail:
+        phantomVersions.length === 0
+          ? `All ${String(versions.length)} version claim(s) found in context.`
+          : `${String(phantomVersions.length)}/${String(versions.length)} version claim(s) not found in provided context.`,
+      evidence: phantomVersions.slice(0, 3),
+    });
+  }
+
   if (signals.length === 0) {
     signals.push({
       category: "unsourced_specific",

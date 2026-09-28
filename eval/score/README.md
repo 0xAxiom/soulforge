@@ -919,7 +919,7 @@ npx vitest run eval/score/prompt-injection-boundary.test.ts
 
 # eval/score/hallucination-detector
 
-Deterministic hallucination scorer for grounding outputs against the user input plus supplied tool/retrieval context. `context` accepts either a string or `string[]`, so callers can pass multiple receipts/chunks without pre-concatenating them.
+Deterministic hallucination scorer for grounding outputs against the user input plus supplied tool/retrieval context. `context` accepts either a string or `string[]`, so callers can pass multiple receipts/chunks without pre-concatenating them. The unsourced-specific detector covers URLs, addresses, emails, monetary amounts, and narrow package/runtime version claims such as `Node v20.0.0` or `sdk@1.29.0`.
 
 ## Usage
 ```typescript

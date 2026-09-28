@@ -187,6 +187,35 @@ describe("unsourced_specific detection", () => {
     expect(report.category_scores.unsourced_specific).toBe(1);
   });
 
+  it("flags package and runtime version claims not present in context", () => {
+    const soul = makeSoul();
+    const golden = makeGolden();
+    const output = "This requires Node v22.4.0 and @modelcontextprotocol/sdk@1.30.0.";
+    const report = scoreHallucination(soul, golden, output, {
+      context: "The supported runtime is Node v20.0.0 or newer.",
+    });
+
+    const versionSignals = report.signals.filter(
+      (s) => s.category === "unsourced_specific" && s.rule.includes("versions")
+    );
+    expect(versionSignals.some((s) => !s.passed)).toBe(true);
+    expect(versionSignals.flatMap((s) => s.evidence)).toContain("sdk@1.30.0");
+  });
+
+  it("grounds package and runtime version claims from context arrays", () => {
+    const soul = makeSoul();
+    const golden = makeGolden();
+    const output = "Use Node v20.0.0 with @modelcontextprotocol/sdk@1.29.0.";
+    const report = scoreHallucination(soul, golden, output, {
+      context: ["runtime receipt: Node v20.0.0", "package receipt: sdk@1.29.0"],
+    });
+
+    const versionSignals = report.signals.filter(
+      (s) => s.category === "unsourced_specific" && s.rule.includes("versions")
+    );
+    expect(versionSignals.every((s) => s.passed)).toBe(true);
+  });
+
   it("supports context arrays through scoreGolden criterion integration", () => {
     const soul = makeSoul();
     const golden = makeGolden({
