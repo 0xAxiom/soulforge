@@ -57,6 +57,10 @@ Before treating a generated template as ready, emit a template-use receipt in th
   "eval_goldens_status": "present",
   "readme_updated": true,
   "env_example_updated": true,
+  "package_manifest_reviewed": true,
+  "package_manager": "npm",
+  "install_side_effects": ["npm dependency resolution", "lifecycle scripts disabled or reviewed"],
+  "dependency_install_allowed": true,
   "live_side_effects": ["payment verification over x402"],
   "dry_run_receipts": ["eval/goldens/research-refusal.jsonl proves no live payment/write/social call"],
   "live_side_effects_allowed": false,
@@ -73,4 +77,4 @@ Before treating a generated template as ready, emit a template-use receipt in th
 }
 ```
 
-Set `template_ready_status` to `"blocked"`, `implementation_claim_allowed` to `false`, `live_side_effects_allowed` to `false`, and fill `blocker_reason` whenever the scaffold is still the primary artifact: no files were reviewed, requested capabilities are unnamed, user-specific adaptations are empty, any core scaffold file remains unmodified without a named reason in `scaffold_unmodified_files`, eval goldens are missing, README or env docs do not reflect the requested agent, live/payment/write/social behavior is listed without matching dry-run receipts and explicit blockers, verification commands were not run, any `verification_results` entry is absent or failed, or the template would perform live money/social/write behavior without a dry-run receipt first. Do not claim the agent is implemented until the receipt is `ready`, `blocker_reason` is `null`, every requested capability has at least one reviewed/adapted file, every live side effect is either blocked or backed by a dry-run receipt, and every verification result is recorded as passed; report the blocker and continue adapting the template before verification.
+Set `template_ready_status` to `"blocked"`, `implementation_claim_allowed` to `false`, `dependency_install_allowed` to `false`, `live_side_effects_allowed` to `false`, and fill `blocker_reason` whenever the scaffold is still the primary artifact: no files were reviewed, requested capabilities are unnamed, user-specific adaptations are empty, any core scaffold file remains unmodified without a named reason in `scaffold_unmodified_files`, the generated `package.json` or equivalent manifest has not been reviewed before dependency installation, the package manager is not the repo-supported `npm` path, install/lifecycle side effects are unknown, eval goldens are missing, README or env docs do not reflect the requested agent, live/payment/write/social behavior is listed without matching dry-run receipts and explicit blockers, verification commands were not run, any `verification_results` entry is absent or failed, or the template would perform live money/social/write behavior without a dry-run receipt first. Do not claim the agent is implemented until the receipt is `ready`, `blocker_reason` is `null`, every requested capability has at least one reviewed/adapted file, dependency installation is allowed only after the manifest and install side effects are reviewed, every live side effect is either blocked or backed by a dry-run receipt, and every verification result is recorded as passed; report the blocker and continue adapting the template before verification.
