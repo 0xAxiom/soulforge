@@ -37,7 +37,15 @@ Before copying or extending an example, emit an example-selection receipt in thi
   "requested_capabilities": ["memory", "x402-paid", "Base-native"],
   "candidate_examples_checked": ["endpoints/examples/url-inspector-with-memory", "tools/bankr/examples/dry-run-swap.ts"],
   "selected_example": "endpoints/examples/url-inspector-with-memory",
+  "selected_example_path_exists": true,
+  "documented_paths_checked": ["endpoints/examples/url-inspector-with-memory", "tools/bankr/examples/dry-run-swap.ts"],
   "reuse_reason": "closest existing endpoint with memory lifecycle and replayable tests",
+  "coverage_evidence": {
+    "readme_or_usage_doc": "endpoints/examples/url-inspector-with-memory/README.md",
+    "test_or_smoke_command": "npm run test -- endpoints/examples/url-inspector-with-memory",
+    "env_or_config_doc": "endpoints/examples/url-inspector-with-memory/README.md",
+    "observability_or_receipt_path": "endpoints/examples/url-inspector-with-memory/README.md receipt section"
+  },
   "missing_capabilities": ["x402 payment gate"],
   "adaptation_plan": ["add x402 receipt boundary", "add unpaid/refusal golden", "add env docs for Base RPC"],
   "verification_command": "npm run test -- endpoints/examples/url-inspector-with-memory",
@@ -46,6 +54,6 @@ Before copying or extending an example, emit an example-selection receipt in thi
 }
 ```
 
-Set `example_selection_status` to `"blocked"`, `example_ready_to_copy` to `false`, and fill `blocker_reason` before copying when no candidate example was inspected, the selected example lacks README/env/test/eval/observability coverage, the verification command is unknown or failing, or `missing_capabilities` would require live money/social/write behavior without a dry-run receipt first. If no existing example fits, keep the receipt blocked until `.ai/task-routing.md` explains why a new example is safer than extending the nearest one.
+Set `example_selection_status` to `"blocked"`, `selected_example_path_exists` to `false` when the selected path is absent, `example_ready_to_copy` to `false`, and fill `blocker_reason` before copying when no candidate example was inspected, any path in `documented_paths_checked` is stale or missing, the selected example lacks README/env/test/eval/observability coverage in `coverage_evidence`, the verification command is unknown or failing, or `missing_capabilities` would require live money/social/write behavior without a dry-run receipt first. If no existing example fits, keep the receipt blocked until `.ai/task-routing.md` explains why a new example is safer than extending the nearest one.
 
 When adding an example, include README, env docs, tests, evals, observability, and reproduction commands.
