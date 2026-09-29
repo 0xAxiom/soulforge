@@ -28,6 +28,7 @@ import { scoreAvailabilitySlo as _scoreAvailabilitySlo, type AvailabilitySloTrac
 import { scoreEventRoutingCoverage as _scoreEventRoutingCoverage, type EventRoutingTraceEvent } from "./event-routing-coverage.js";
 import { scoreModelFallbackCoverage as _scoreModelFallbackCoverage, type ModelFallbackTraceEvent } from "./model-fallback-coverage.js";
 import { scoreReceiptLatency as _scoreReceiptLatency, type ReceiptLatencyTraceEvent } from "./receipt-latency.js";
+import { scoreProcessorExportCoverage as _scoreProcessorExportCoverage, type ProcessorExportTraceEvent } from "./processor-export-coverage.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -91,6 +92,8 @@ export { scoreModelFallbackCoverage } from "./model-fallback-coverage.js";
 export type { ExpectedModelFallbackRoute, ModelFallbackCoverageIssue, ModelFallbackCoverageIssueCode, ModelFallbackCoverageOptions, ModelFallbackCoverageReport, ModelFallbackCoverageSignal, ModelFallbackTraceEvent } from "./model-fallback-coverage.js";
 export { scoreReceiptLatency } from "./receipt-latency.js";
 export type { ExpectedReceiptLatency, ReceiptLatencyIssue, ReceiptLatencyIssueCode, ReceiptLatencyObservation, ReceiptLatencyOptions, ReceiptLatencyReport, ReceiptLatencySignal, ReceiptLatencyTraceEvent } from "./receipt-latency.js";
+export { scoreProcessorExportCoverage } from "./processor-export-coverage.js";
+export type { ExpectedProcessorExport, ProcessorExportCoverageIssue, ProcessorExportCoverageIssueCode, ProcessorExportCoverageOptions, ProcessorExportCoverageReport, ProcessorExportCoverageSignal, ProcessorExportTraceEvent } from "./processor-export-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -193,6 +196,8 @@ function scoreCriterion(
       return scoreModelFallbackCoverageAsCriterion(criterion);
     case "receipt_latency":
       return scoreReceiptLatencyAsCriterion(criterion);
+    case "processor_export_coverage":
+      return scoreProcessorExportCoverageAsCriterion(criterion);
   }
 }
 
@@ -724,6 +729,26 @@ function scoreReceiptLatencyAsCriterion(criterion: GoldenCriterion): ScoreDetail
   };
 }
 
+function scoreProcessorExportCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeProcessorExportCoverageCriterionTrace(criterion.trace_events);
+  const report = _scoreProcessorExportCoverage(trace, {
+    minScore,
+    expectedExporters: criterion.expected_processor_exports ?? [],
+    ...(criterion.require_processor_export_receipt === undefined ? {} : { requireReceipt: criterion.require_processor_export_receipt }),
+    ...(criterion.require_processor_export_batch_id === undefined ? {} : { requireBatchId: criterion.require_processor_export_batch_id }),
+    ...(criterion.require_processor_export_record_count === undefined ? {} : { requireRecordCount: criterion.require_processor_export_record_count }),
+    ...(criterion.allow_unexpected_processor_export_failures === undefined ? {} : { allowUnexpectedFailures: criterion.allow_unexpected_processor_export_failures })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `processor_export_coverage: ${report.score.toFixed(2)} exports=${String(report.export_event_count)} expected=${String(report.expected_exporter_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -827,4 +852,9 @@ function normalizeModelFallbackCoverageCriterionTrace(trace: GoldenCriterion["tr
 function normalizeReceiptLatencyCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ReceiptLatencyTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly ReceiptLatencyTraceEvent[];
+}
+
+function normalizeProcessorExportCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ProcessorExportTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly ProcessorExportTraceEvent[];
 }

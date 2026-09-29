@@ -34,7 +34,8 @@ export type ScorerKind =
   | "availability_slo"
   | "event_routing_coverage"
   | "model_fallback_coverage"
-  | "receipt_latency";
+  | "receipt_latency"
+  | "processor_export_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -142,6 +143,16 @@ export interface GoldenCriterion {
   readonly max_receipt_latency_ms?: number;
   /** For receipt_latency: require receipts to carry duration evidence or derivable start/end timestamps. Defaults true when a latency budget is set. */
   readonly require_receipt_latency_evidence?: boolean;
+  /** For processor_export_coverage: processor/exporter sinks that must emit replayable export receipts. */
+  readonly expected_processor_exports?: readonly (string | { readonly exporter: string; readonly minBatches?: number; readonly allowFailures?: boolean; readonly description?: string })[];
+  /** For processor_export_coverage: require every export event to include receipt_id. Defaults true. */
+  readonly require_processor_export_receipt?: boolean;
+  /** For processor_export_coverage: require every export event to include batch_id. Defaults true. */
+  readonly require_processor_export_batch_id?: boolean;
+  /** For processor_export_coverage: require every export event to include record_count or records/events array. Defaults true. */
+  readonly require_processor_export_record_count?: boolean;
+  /** For processor_export_coverage: permit failed export events from non-required exporters. Defaults false. */
+  readonly allow_unexpected_processor_export_failures?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

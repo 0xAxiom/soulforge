@@ -122,6 +122,7 @@ The implementation hashes a stable JSON object containing those fields. Changing
 | `handoff_context_filter` | Trace-backed verification that specialist handoffs use reasoned summary-only briefings instead of raw parent transcripts. |
 | `context_budget` | Trace-backed verification that prompt/model-context construction stays within token or character budgets and compression has receipts. |
 | `telemetry_kind_coverage` | Trace-backed verification that each trace/session/turn scope emitted required observability event kinds such as `tool_call`, `latency`, `receipt`, `cost`, or `guardrail`. |
+| `processor_export_coverage` | Trace-backed verification that observability processors exported expected sink batches with receipt, batch-id, and record-count evidence. |
 | `llm_judge` | Judge-shaped scorer using `souls/examples/eval-judge-soul.md` and schema-validated verdicts. |
 
 ## Standalone Scorers
@@ -145,6 +146,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreContextBudget` | `./score/context-budget.js` | Do model-context/prompt-building traces declare budgets, stay under them, and receipt compression? |
 | `scoreToolLatencyBudget` | `./score/tool-latency-budget.js` | Do tool-call traces carry duration evidence and stay inside per-tool/aggregate latency budgets? |
 | `scoreTelemetryKindCoverage` | `./score/telemetry-kind-coverage.js` | Did every trace/session/turn scope emit the expected observability event kinds? |
+| `scoreProcessorExportCoverage` | `./score/processor-export-coverage.js` | Did observability processor fan-out export every required sink batch with replayable receipts? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
 | `scoreArtifactContract` | `./score/artifact-contract.js` | Does an output satisfy A2A-style structured artifact shape instead of raw prose? |
 | `scoreArtifactHandoff` | `./score/artifact-handoff.js` | Do trace steps produce structured artifacts and consume prior artifact ids/envelopes instead of raw string handoffs? |

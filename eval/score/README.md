@@ -31,6 +31,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Event Routing Coverage | `event-routing-coverage.ts` | Type-declared soul event graphs have schemas, single handlers, terminal events, and no undeclared emissions |
 | Model Fallback Coverage | `model-fallback-coverage.ts` | Provider/model fallback traces declare source→target routes, reasons, receipts, and recovery evidence |
 | Receipt Latency | `receipt-latency.ts` | Replay receipts appear before user-visible responses and within declared latency budgets |
+| Processor Export Coverage | `processor-export-coverage.ts` | Observability processor/exporter traces emit replayable batch, receipt, and record-count evidence |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -57,6 +58,50 @@ const report = scoreReceiptLatency([
   { type: "response_sent", status: 200, timestamp: 1100 }
 ], { expectedReceipts: ["x402"], maxReceiptLatencyMs: 100 });
 ```
+
+---
+
+# eval/score/processor-export-coverage
+
+Deterministic scorer for proving observability processor fan-out actually exported trace batches to the expected sinks. Use it when JSONL processors, dashboards, webhooks, or data-warehouse exporters must emit replayable export receipts instead of silently dropping telemetry.
+
+## Usage
+```typescript
+import { scoreProcessorExportCoverage } from "./processor-export-coverage.js";
+
+const report = scoreProcessorExportCoverage([
+  { kind: "processor_export", exporter: "jsonl-file", batch_id: "b1", receipt_id: "r1", record_count: 10 },
+  { kind: "processor_export", exporter: "dashboard", batch_id: "b1", receipt_id: "r2", record_count: 10 }
+], { expectedExporters: ["jsonl-file", "dashboard"] });
+```
+
+Failure behavior: missing expected exporters, missing `receipt_id`, missing `batch_id`, missing record-count evidence, malformed JSONL, and failed exports without error evidence all fail closed with typed issue codes.
+
+## Golden criterion integration
+```json
+{
+  "name": "observability exports are replayable",
+  "scorer": "processor_export_coverage",
+  "min_score": 1,
+  "expected_processor_exports": ["jsonl-file", "dashboard"],
+  "trace_events": [
+    { "kind": "processor_export", "exporter": "jsonl-file", "batch_id": "b1", "receipt_id": "r1", "record_count": 10 },
+    { "kind": "processor_export", "exporter": "dashboard", "batch_id": "b1", "receipt_id": "r2", "record_count": 10 }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/processor-export-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/processor-export-coverage.test.ts
+```
+
+---
 
 ## Golden criterion integration
 ```json
