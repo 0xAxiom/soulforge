@@ -30,6 +30,7 @@ import { evalScorerDoc, evalScorerIndex } from "./handlers/eval-scorer-index.js"
 import { observabilityModuleDoc, observabilityModuleIndex } from "./handlers/observability-index.js";
 import { memoryModuleDoc, memoryModuleIndex } from "./handlers/memory-index.js";
 import { endpointPrimitiveDoc, endpointPrimitiveIndex } from "./handlers/endpoint-index.js";
+import { researchNoteDoc, researchNoteIndex } from "./handlers/research-index.js";
 import { configuredMcpRoots } from "./handlers/roots.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
@@ -472,6 +473,29 @@ server.resource(
       return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
     } catch (err) {
       throw new Error(`Endpoint primitive '${name}' not found: ${(err as Error).message}`);
+    }
+  }
+);
+
+server.resource(
+  "research-notes-index",
+  "soulforge://research/notes",
+  async (uri) => {
+    const notes = researchNoteIndex();
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ notes }, null, 2) }] };
+  }
+);
+
+server.resource(
+  "research-note-doc",
+  "soulforge://research/notes/{name}",
+  async (uri) => {
+    const name = uri.pathname.replace(/^\/research\/notes\//, "");
+    try {
+      const bundle = researchNoteDoc(name);
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+    } catch (err) {
+      throw new Error(`Research note '${name}' not found: ${(err as Error).message}`);
     }
   }
 );

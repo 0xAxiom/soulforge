@@ -10,6 +10,7 @@ import { evalScorerDoc, evalScorerIndex } from "../handlers/eval-scorer-index.js
 import { observabilityModuleDoc, observabilityModuleIndex } from "../handlers/observability-index.js";
 import { memoryModuleDoc, memoryModuleIndex } from "../handlers/memory-index.js";
 import { endpointPrimitiveDoc, endpointPrimitiveIndex } from "../handlers/endpoint-index.js";
+import { researchNoteDoc, researchNoteIndex } from "../handlers/research-index.js";
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
@@ -124,6 +125,30 @@ describe("soul handlers", () => {
     expect(typeof starter?.name).toBe("string");
     expect(Array.isArray(starter?.capabilities)).toBe(true);
     expect(souls.map((s) => s.slug)).toEqual([...souls.map((s) => s.slug)].sort());
+  });
+});
+
+// ── research note discovery handlers ─────────────────────────────────────────
+
+describe("research note discovery handlers", () => {
+  it("researchNoteIndex returns implementation research metadata with stable resource URIs", () => {
+    const notes = researchNoteIndex();
+    const hermes = notes.find((note) => note.slug === "2026-05-16-nous-hermes");
+
+    expect(notes.length).toBeGreaterThan(0);
+    expect(hermes).toBeDefined();
+    expect(hermes?.resource_uri).toBe("soulforge://research/notes/2026-05-16-nous-hermes");
+    expect(hermes?.path).toBe("research/2026-05-16-nous-hermes.md");
+    expect(hermes?.date).toBe("2026-05-16");
+    expect(hermes?.learnings.some((learning) => learning.includes("GOAP"))).toBe(true);
+    expect(notes.map((note) => note.slug)).toEqual([...notes.map((note) => note.slug)].sort().reverse());
+  });
+
+  it("researchNoteDoc returns raw markdown and rejects unsafe names", () => {
+    const doc = researchNoteDoc("2026-05-16-nous-hermes");
+    expect(doc.markdown).toContain("## What soulforge can learn");
+    expect(doc.learnings.length).toBeGreaterThan(0);
+    expect(() => researchNoteDoc("../CLAUDE")).toThrow(/date-prefixed kebab-case/);
   });
 });
 

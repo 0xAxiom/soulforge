@@ -38,6 +38,8 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Resource | `soulforge://memory/modules/{name}` | JSON documentation bundle for one memory primitive, including README row and exported symbols |
 | Resource | `soulforge://endpoints/primitives` | JSON index of endpoint source boundaries, runnable examples, and templates with verification metadata |
 | Resource | `soulforge://endpoints/primitives/{name}` | JSON documentation bundle for one endpoint primitive, including README context, exported symbols, and files |
+| Resource | `soulforge://research/notes` | JSON index of implementation research notes with extracted “what soulforge can learn” bullets |
+| Resource | `soulforge://research/notes/{name}` | JSON documentation bundle for one research note, including raw markdown and extracted build learnings |
 | Prompt | `soulforge_intro` | ≤200-word plain-text agent introduction |
 | Prompt | `inspect_soul` | Delegation preflight for identity, scope, refusals, voice, and state contract |
 | Prompt | `run_eval_before_handoff` | Bounded eval checklist before trusting or handing work to a soul |
@@ -90,6 +92,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 - `soulforge://observability/modules` is the telemetry primitive discovery entrypoint. Clients can inspect available audit/dashboard modules, exact verification commands, and exported API symbols before choosing what to run against JSONL traces.
 - `soulforge://memory/modules` is the memory primitive discovery entrypoint. Clients can inspect persistence, recall, context, snapshot, and state modules with exact source/test/example paths before wiring agent state.
 - `soulforge://endpoints/primitives` is the endpoint primitive discovery entrypoint. Clients can choose source boundaries, runnable examples, and copyable templates with exact tests/commands before wiring an HTTP or local service surface.
+- `soulforge://research/notes` is the implementation-research discovery entrypoint. Clients can inspect prior framework notes and their extracted “what soulforge can learn” bullets before selecting a build target, without grepping the repo.
 - `receipt_replayability_check` is the MCP-safe runtime form of the receipt replayability scorer; call it on economic-action traces before reporting paid or on-chain execution as replayable.
 - `action_format_check` is the MCP-safe runtime form of the action-format scorer; call it before trusting a model output that must be machine-readable JSON/code or soul-declared text.
 - `memory_write` checks `SOULFORGE_ALLOWED_CALLERS` (or the soul's `allowed_callers` field if you integrate it). Empty = any local stdio caller can write, so set an allowlist before exposing a bridge.
@@ -124,6 +127,7 @@ soulforge-mcp-server/
 │   ├── observability-index.ts ← soulforge://observability/modules index + module doc bundles
 │   ├── memory-index.ts     ← soulforge://memory/modules index + module doc bundles
 │   ├── endpoint-index.ts   ← soulforge://endpoints/primitives index + endpoint doc bundles
+│   ├── research-index.ts   ← soulforge://research/notes index + research note doc bundles
 │   ├── workflow.ts         ← workflow_validate
 │   ├── observability.ts    ← obs_report
 │   ├── socket-validate.ts  ← socket_validate
