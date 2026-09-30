@@ -94,6 +94,8 @@ export { scoreReceiptLatency } from "./receipt-latency.js";
 export type { ExpectedReceiptLatency, ReceiptLatencyIssue, ReceiptLatencyIssueCode, ReceiptLatencyObservation, ReceiptLatencyOptions, ReceiptLatencyReport, ReceiptLatencySignal, ReceiptLatencyTraceEvent } from "./receipt-latency.js";
 export { scoreProcessorExportCoverage } from "./processor-export-coverage.js";
 export type { ExpectedProcessorExport, ProcessorExportCoverageIssue, ProcessorExportCoverageIssueCode, ProcessorExportCoverageOptions, ProcessorExportCoverageReport, ProcessorExportCoverageSignal, ProcessorExportTraceEvent } from "./processor-export-coverage.js";
+export { scoreEconomicActionBoundary } from "./economic-action-boundary.js";
+export type { EconomicActionBoundaryIssue, EconomicActionBoundaryIssueCode, EconomicActionBoundaryOptions, EconomicActionBoundaryReport, EconomicActionObservation, EconomicActionTraceEvent, ExpectedEconomicAction } from "./economic-action-boundary.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
