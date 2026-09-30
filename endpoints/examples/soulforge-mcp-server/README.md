@@ -21,6 +21,7 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `hallucination_check` | Detect hallucination signals in agent output — deterministic, no model required |
 | Tool | `tool_call_accuracy_check` | Validate tool invocations against an authorized list |
 | Tool | `receipt_replayability_check` | Verify economic actions have matching durable replay receipts |
+| Tool | `economic_action_boundary_check` | Verify cap/payment/live-call/receipt ordering for economic traces |
 | Tool | `action_format_check` | Validate an output against a soul `action_format` contract or explicit `code`/`json`/`text` expectation |
 | Tool | `network_filter` | Partition a tool pool into available/pruned sets for a given network; normalizes Base and Robinhood Chain Testnet aliases (`rh-testnet`, `eip155:46630`) |
 | Tool | `socket_validate` | Build-time socket compatibility check across typed workflow steps, including missing keys and simple type mismatches |
@@ -94,6 +95,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 - `soulforge://endpoints/primitives` is the endpoint primitive discovery entrypoint. Clients can choose source boundaries, runnable examples, and copyable templates with exact tests/commands before wiring an HTTP or local service surface.
 - `soulforge://research/notes` is the implementation-research discovery entrypoint. Clients can inspect prior framework notes and their extracted “what soulforge can learn” bullets before selecting a build target, without grepping the repo.
 - `receipt_replayability_check` is the MCP-safe runtime form of the receipt replayability scorer; call it on economic-action traces before reporting paid or on-chain execution as replayable.
+- `economic_action_boundary_check` is the MCP-safe runtime form of the economic-action boundary scorer; call it before trusting a paid/on-chain trace to prove cap checks, payment authorization, live side effects, and receipts happened in order.
 - `action_format_check` is the MCP-safe runtime form of the action-format scorer; call it before trusting a model output that must be machine-readable JSON/code or soul-declared text.
 - `memory_write` checks `SOULFORGE_ALLOWED_CALLERS` (or the soul's `allowed_callers` field if you integrate it). Empty = any local stdio caller can write, so set an allowlist before exposing a bridge.
 - The checked-in server binds to **stdio only** — not a network socket. Do not verify it with `curl localhost:<port>` unless you have added a separate HTTP bridge.
@@ -136,6 +138,7 @@ soulforge-mcp-server/
 │   ├── hallucination.ts    ← hallucination_check
 │   ├── tool-call-accuracy.ts ← tool_call_accuracy_check
 │   ├── receipt-replayability.ts ← receipt_replayability_check
+│   ├── economic-action-boundary.ts ← economic_action_boundary_check
 │   └── action-format.ts    ← action_format_check
 └── __tests__/
     └── handlers.test.ts    ← unit tests for all handlers

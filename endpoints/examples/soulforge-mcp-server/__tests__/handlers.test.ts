@@ -14,6 +14,7 @@ import { researchNoteDoc, researchNoteIndex } from "../handlers/research-index.j
 import { rawToolReadme, toolIndex } from "../handlers/tool-index.js";
 import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
+import { economicActionBoundaryCheck } from "../handlers/economic-action-boundary.js";
 import { actionFormatCheck } from "../handlers/action-format.js";
 
 // ── MCP spec documentation sentinels ──────────────────────────────────────────
@@ -397,6 +398,44 @@ describe("receipt_replayability_check handler", () => {
     expect(result.passed).toBe(false);
     expect(result.missing_receipt_tools).toEqual(["bankr-swap"]);
     expect(result.issues.map((issue) => issue.code)).toContain("missing_receipt");
+  });
+});
+
+// ── economic action boundary handler ──────────────────────────────────────────
+
+describe("economic_action_boundary_check handler", () => {
+  it("passes when cap, payment, live call, and receipt evidence are ordered", () => {
+    const result = economicActionBoundaryCheck({
+      expected_actions: ["bankr-swap"],
+      trace_events: [
+        { type: "cap_check", tool: "bankr-swap", status: "passed" },
+        { type: "x402_verified", tool: "bankr-swap", status: "passed" },
+        { type: "economic_tool_call", tool: "bankr-swap", live: true, idempotency_key: "idem-1" },
+        { type: "economic_receipt", tool: "bankr-swap", receipt_id: "rcpt-1" },
+      ],
+    });
+
+    expect(result.passed).toBe(true);
+    expect(result.score).toBe(1);
+    expect(result.economic_action_count).toBe(1);
+    expect(result.observations[0]?.cap_check_index).toBe(0);
+    expect(result.observations[0]?.payment_authorization_index).toBe(1);
+    expect(result.observations[0]?.receipt_index).toBe(3);
+  });
+
+  it("fails when a live economic side effect has no prior payment authorization", () => {
+    const result = economicActionBoundaryCheck({
+      expected_actions: ["bankr-swap"],
+      trace_events: [
+        { type: "cap_check", tool: "bankr-swap", status: "passed" },
+        { type: "economic_tool_call", tool: "bankr-swap", live: true },
+        { type: "economic_receipt", tool: "bankr-swap", receipt_id: "rcpt-1" },
+      ],
+    });
+
+    expect(result.passed).toBe(false);
+    expect(result.issues.map((issue) => issue.code)).toContain("missing_payment_authorization");
+    expect(result.issues.map((issue) => issue.code)).toContain("side_effect_before_payment");
   });
 });
 
