@@ -367,7 +367,7 @@ const result = handleA2AAgentCardDiscovery({
 
 The helper serves `GET /.well-known/agent.json`, derives `baseUrl` from `x-forwarded-proto` + `x-forwarded-host` when not provided explicitly, fails closed without URL material, and reflects api-key/x402 route auth into the card.
 
-The `parseA2ARequest`, `createA2ATask`, and `createFailedA2ATask` helpers handle the JSON-RPC `message/send` envelope so A2A task handlers stay focused on business logic.
+The `parseA2ARequest`, `createA2ATask`, and `createFailedA2ATask` helpers handle the JSON-RPC `message/send` envelope so A2A task handlers stay focused on business logic. Completed and failed task helpers now emit replay-stable artifact/message ids by hashing task id, context id, and structured payload; pass an explicit `artifactId` or `messageId` only when a caller already owns the handoff identifier.
 
 For HTTP endpoints, use `handleA2AJsonRpc()` as the fail-closed boundary around the task handler:
 
@@ -375,9 +375,12 @@ For HTTP endpoints, use `handleA2AJsonRpc()` as the fail-closed boundary around 
 import { createA2ATask, handleA2AJsonRpc } from "./endpoints/src/index.js";
 
 const result = await handleA2AJsonRpc(await request.json(), ({ params }) => {
-  return createA2ATask("task-1", params.message.contextId ?? "ctx-1", {
-    answer: "structured result"
-  });
+  return createA2ATask(
+    "task-1",
+    params.message.contextId ?? "ctx-1",
+    { answer: "structured result" },
+    { artifactName: "answer", metadata: { schema: "answer.v1" } }
+  );
 });
 
 // return Response.json(result.body, { status: result.status });

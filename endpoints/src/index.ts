@@ -57,6 +57,8 @@ export type {
   A2ASecurityScheme,
   A2AAgentCard,
   AgentCardFromManifestOptions,
+  CreateA2ATaskOptions,
+  CreateFailedA2ATaskOptions,
 } from "./a2a.js";
 
 export { handleA2AJsonRpc } from "./a2a-handler.js";

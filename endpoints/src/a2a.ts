@@ -10,6 +10,7 @@
  * Research: research/2026-05-25-a2a-protocol.md
  */
 
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EndpointManifestContract, EndpointRouteContract } from "./contracts.js";
 
@@ -300,40 +301,81 @@ export function agentCardFromManifest(
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-/** Create a completed A2A Task from a structured result object. */
+export interface CreateA2ATaskOptions {
+  /** Stable artifact id override. Defaults to a deterministic hash of task/context/result. */
+  artifactId?: string;
+  /** Human-readable artifact name. Defaults to `result`. */
+  artifactName?: string;
+  /** Optional artifact description for downstream artifact handoff. */
+  artifactDescription?: string;
+  /** Optional artifact metadata. */
+  metadata?: Record<string, unknown>;
+}
+
+export interface CreateFailedA2ATaskOptions {
+  /** Stable failure status message id override. Defaults to a deterministic hash of task/context/reason. */
+  messageId?: string;
+  /** Optional task metadata for replay/debug handoff. */
+  metadata?: Record<string, unknown>;
+}
+
+function stableJson(value: unknown): string {
+  if (value === undefined) return '"__undefined__"';
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => stableJson(item)).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`).join(",")}}`;
+}
+
+function stableA2AId(prefix: string, payload: unknown): string {
+  return `${prefix}-${createHash("sha256").update(stableJson(payload)).digest("hex").slice(0, 16)}`;
+}
+
+/** Create a completed A2A Task from a structured result object with replay-stable artifact ids. */
 export function createA2ATask(
   taskId: string,
   contextId: string,
-  result: Record<string, unknown>
+  result: Record<string, unknown>,
+  options: CreateA2ATaskOptions = {}
 ): A2ATask {
+  const artifactId = options.artifactId ?? stableA2AId("artifact", { contextId, result, taskId });
   return A2ATaskSchema.parse({
     id: taskId,
     contextId,
     status: { state: "completed" },
     artifacts: [
       {
-        artifactId: crypto.randomUUID(),
-        name: "result",
+        artifactId,
+        name: options.artifactName ?? "result",
+        description: options.artifactDescription,
         parts: [{ kind: "data", data: result }],
+        metadata: options.metadata,
       },
     ],
   });
 }
 
-/** Create a failed A2A Task with an error message. */
-export function createFailedA2ATask(taskId: string, contextId: string, reason: string): A2ATask {
+/** Create a failed A2A Task with an error message and replay-stable message id. */
+export function createFailedA2ATask(
+  taskId: string,
+  contextId: string,
+  reason: string,
+  options: CreateFailedA2ATaskOptions = {}
+): A2ATask {
+  const messageId = options.messageId ?? stableA2AId("message", { contextId, reason, taskId });
   return A2ATaskSchema.parse({
     id: taskId,
     contextId,
     status: {
       state: "failed",
       message: {
-        messageId: crypto.randomUUID(),
+        messageId,
         role: "agent",
         parts: [{ kind: "text", text: reason }],
       },
     },
     artifacts: [],
+    metadata: options.metadata,
   });
 }
 

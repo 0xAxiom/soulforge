@@ -152,6 +152,29 @@ describe("createA2ATask", () => {
     expect(artifact?.parts[0]?.kind).toBe("data");
     expect((artifact?.parts[0] as { kind: "data"; data: unknown })?.data).toEqual({ score: 0.95 });
   });
+
+  it("uses replay-stable artifact ids independent of object key order", () => {
+    const left = createA2ATask("t-stable", "ctx-stable", { z: 2, a: { b: true, a: false } });
+    const right = createA2ATask("t-stable", "ctx-stable", { a: { a: false, b: true }, z: 2 });
+
+    expect(left.artifacts[0]?.artifactId).toBe(right.artifacts[0]?.artifactId);
+    expect(left.artifacts[0]?.artifactId).toMatch(/^artifact-[a-f0-9]{16}$/);
+  });
+
+  it("allows explicit artifact handoff metadata", () => {
+    const task = createA2ATask(
+      "t-meta",
+      "ctx-meta",
+      { profile: "active" },
+      { artifactId: "profile-artifact", artifactName: "wallet_profile", metadata: { schema: "wallet-profile.v1" } }
+    );
+
+    expect(task.artifacts[0]).toMatchObject({
+      artifactId: "profile-artifact",
+      name: "wallet_profile",
+      metadata: { schema: "wallet-profile.v1" },
+    });
+  });
 });
 
 describe("createFailedA2ATask", () => {
@@ -160,6 +183,14 @@ describe("createFailedA2ATask", () => {
     expect(task.status.state).toBe("failed");
     expect(task.artifacts).toHaveLength(0);
     expect(task.status.message?.parts[0]?.kind).toBe("text");
+  });
+
+  it("uses replay-stable failure message ids", () => {
+    const left = createFailedA2ATask("t-fail", "ctx-fail", "upstream timeout");
+    const right = createFailedA2ATask("t-fail", "ctx-fail", "upstream timeout");
+
+    expect(left.status.message?.messageId).toBe(right.status.message?.messageId);
+    expect(left.status.message?.messageId).toMatch(/^message-[a-f0-9]{16}$/);
   });
 });
 
