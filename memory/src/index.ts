@@ -103,6 +103,15 @@ export type {
   RecallContextOptions,
   RecallContextReceipt
 } from "./recall-context.js";
+export { buildSessionResumeContext, renderSessionResumeContext } from "./session-resume-context.js";
+export type {
+  SessionResumeContextIssue,
+  SessionResumeContextIssueCode,
+  SessionResumeContextOptions,
+  SessionResumeContextReceipt,
+  SessionResumeIncludedTurn,
+  SessionResumeSkippedItem
+} from "./session-resume-context.js";
 export type {
   MemoryBlockContract,
   MemoryBlockDeclaration,

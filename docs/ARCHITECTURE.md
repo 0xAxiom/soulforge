@@ -186,6 +186,18 @@ Use a memory write queue when:
 
 Do not use it to hide critical side effects after a serverless response. If persistence changes user-visible truth, drain before responding.
 
+## Session Resume Context Pattern
+
+Claude Agent SDK-style full-history resume is useful only when the resumed context is explicit and budgeted. `SessionStore.lineage()` returns the available root→leaf chain for compressed or forked sessions; `memory/src/session-resume-context.ts` turns those records into a deterministic prompt block with state snapshots, transcript turns, and skip receipts.
+
+Use session resume context when:
+
+- A long-horizon run should continue from prior transcript/state rather than semantic recall.
+- Compression or fork handoffs need a visible ancestry chain.
+- The caller needs context-window accounting before handing resumed history to a model.
+
+Do not treat it as hidden memory. If a turn, state snapshot, or header does not fit the declared budget, the resume receipt must say what was skipped and why.
+
 ## Knowledge Retrieval vs Memory
 
 Curated reference material is **knowledge**, not memory. Knowledge retrieval reads operator-maintained corpora such as product docs, policies, manuals, schemas, and source-of-truth reference pages. Memory stores interaction-derived facts: user preferences, session summaries, prior tool receipts, and state needed to resume work.
