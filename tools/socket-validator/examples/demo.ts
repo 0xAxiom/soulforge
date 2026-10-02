@@ -28,6 +28,7 @@ const steps: TypedStepDefinition[] = [
     output_schema: {
       properties: {
         scores: { type: "array", items: { type: "number" } },
+        route: { type: "string", enum: ["draft", "publish"], description: "Invalid on purpose for downstream literal contract" },
         embedding: { type: "vector", description: "Invalid on purpose: schemas must use portable JSON Schema types" }
       }
     }
@@ -38,9 +39,10 @@ const steps: TypedStepDefinition[] = [
     run: noop,
     input_schema: {
       properties: {
-        scores: { type: "string" }
+        scores: { type: "string" },
+        route: { type: "string", enum: ["summarize", "refuse"] }
       },
-      required: ["scores"]
+      required: ["scores", "route"]
     }
   }
 ];

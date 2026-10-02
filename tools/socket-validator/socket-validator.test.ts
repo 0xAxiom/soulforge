@@ -315,6 +315,82 @@ describe("validateSockets — type compatibility", () => {
     expect(r.errors).toHaveLength(0);
     expect(r.final_provided_schemas.get("keywords")?.items?.type).toBe("string");
   });
+
+  it("passes when an upstream const satisfies a downstream enum constraint", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "classify",
+        output_event_type: "classify.done",
+        run: noop,
+        output_schema: { properties: { route: { type: "string", const: "summarize" } } }
+      },
+      {
+        name: "dispatch",
+        output_event_type: "dispatch.done",
+        run: noop,
+        input_schema: {
+          properties: { route: { type: "string", enum: ["summarize", "refuse"] } },
+          required: ["route"]
+        }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(true);
+    expect(r.errors).toHaveLength(0);
+  });
+
+  it("errors when a required input literal constraint excludes the upstream output", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "classify",
+        output_event_type: "classify.done",
+        run: noop,
+        output_schema: { properties: { route: { type: "string", enum: ["draft", "publish"] } } }
+      },
+      {
+        name: "dispatch",
+        output_event_type: "dispatch.done",
+        run: noop,
+        input_schema: {
+          properties: { route: { type: "string", enum: ["summarize", "refuse"] } },
+          required: ["route"]
+        }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(false);
+    expect(r.errors[0]?.code).toBe("REQUIRED_INPUT_TYPE_MISMATCH");
+    expect(r.errors[0]?.expected_type).toBe('string:"summarize"|"refuse"');
+    expect(r.errors[0]?.actual_type).toBe('string:"draft"|"publish"');
+  });
+
+  it("errors when a constrained input reads an unconstrained upstream value", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "classify",
+        output_event_type: "classify.done",
+        run: noop,
+        output_schema: { properties: { route: { type: "string" } } }
+      },
+      {
+        name: "dispatch",
+        output_event_type: "dispatch.done",
+        run: noop,
+        input_schema: {
+          properties: { route: { type: "string", const: "summarize" } },
+          required: ["route"]
+        }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(false);
+    expect(r.errors[0]?.code).toBe("REQUIRED_INPUT_TYPE_MISMATCH");
+    expect(r.errors[0]?.expected_type).toBe('string:"summarize"');
+    expect(r.errors[0]?.actual_type).toBe("string");
+  });
 });
 
 describe("validateSockets — schema declaration hygiene", () => {
@@ -373,6 +449,28 @@ describe("validateSockets — schema declaration hygiene", () => {
     expect(r.valid).toBe(false);
     expect(r.errors.map((e) => e.code)).toContain("UNSUPPORTED_SCHEMA_TYPE");
     expect(r.errors.map((e) => e.code)).toContain("UNSUPPORTED_ARRAY_ITEM_TYPE");
+  });
+
+  it("errors on duplicate enum values and literal values outside declared types", () => {
+    const steps: TypedStepDefinition[] = [
+      {
+        name: "route",
+        output_event_type: "route.done",
+        run: noop,
+        output_schema: {
+          properties: {
+            mode: { type: "string", enum: ["fast", "fast", 7] },
+            count: { type: "integer", const: 1.5 }
+          }
+        }
+      }
+    ];
+
+    const r = validateSockets(steps);
+    expect(r.valid).toBe(false);
+    expect(r.errors.map((e) => e.code)).toContain("DUPLICATE_ENUM_VALUE");
+    expect(r.errors.map((e) => e.code)).toContain("ENUM_VALUE_TYPE_MISMATCH");
+    expect(r.errors.map((e) => e.code)).toContain("CONST_TYPE_MISMATCH");
   });
 });
 

@@ -127,7 +127,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/workflow-checkpointer/` | Persistent JSONL step checkpoints for deterministic pipelines — write, resume, validate sequence, and skip already-completed pending writes | `npx tsx tools/workflow-checkpointer/examples/demo.ts` |
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |
-| `tools/socket-validator/` | Build-time workflow socket validation — catches malformed declarations, missing handoff keys, and simple type mismatches before execution | `npx tsx tools/socket-validator/examples/demo.ts` |
+| `tools/socket-validator/` | Build-time workflow socket validation — catches malformed declarations, missing handoff keys, simple type mismatches, and enum/const literal contract mismatches before execution | `npx tsx tools/socket-validator/examples/demo.ts` |
 | `tools/state-schema-validator/` | Soul `state_schema` parsing, runtime state validation, first-level inline shape checks, and write-coverage diagnostics | `npm run test -- tools/state-schema-validator` |
 | `tools/approval-gate/` | Human-in-the-loop gate graph validation, explicit approve/reject/revise pauses, and silence-inference refusal for irreversible workflows | `npm run test -- tools/approval-gate` |
 | `tools/execution-filter/` | Before/after tool-call intercept runner with compiled soul `pre_execution_checks` / `post_execution_checks`, safety checks, observability events, and eval-facing tool traces | `npm run test -- tools/execution-filter` |

@@ -368,7 +368,7 @@ state_schema:
 
 This declaration serves three purposes:
 
-1. **Coding agent guidance.** When a coding agent assembles an endpoint that uses this soul, it can validate that tool outputs match declared key types before wiring them up — catching type mismatches at assembly time, not execution time. `tools/socket-validator` owns the workflow-socket version of this boundary: it checks malformed socket declarations, missing required handoff keys, optional absent keys, and simple JSON Schema type mismatches before any step runs.
+1. **Coding agent guidance.** When a coding agent assembles an endpoint that uses this soul, it can validate that tool outputs match declared key types before wiring them up — catching type mismatches at assembly time, not execution time. `tools/socket-validator` owns the workflow-socket version of this boundary: it checks malformed socket declarations, missing required handoff keys, optional absent keys, simple JSON Schema type mismatches, and finite `enum` / `const` literal contract mismatches before any step runs.
 
 2. **Endpoint harness validation.** An endpoint can validate state reads and writes against the schema at runtime, emitting a typed error when a tool writes a value that does not match the declared type. This surfaces contract violations as named errors, not silent data corruption. `memory/src/state-schema.ts` provides the copyable parser/validator for this boundary; use `validateSoulStateSnapshot()` before persisting or resuming a state snapshot.
 

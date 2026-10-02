@@ -44,10 +44,16 @@ export interface StepSchema {
   readonly required?: readonly string[];
 }
 
+export type StepSchemaScalar = string | number | boolean | null;
+
 export interface StepPropertySchema {
   readonly type?: string;
   readonly description?: string;
   readonly items?: { readonly type?: string };
+  /** Optional literal value constraint for build-time socket compatibility. */
+  readonly const?: StepSchemaScalar;
+  /** Optional finite value set constraint for build-time socket compatibility. */
+  readonly enum?: readonly StepSchemaScalar[];
 }
 
 // ---------------------------------------------------------------------------
@@ -90,7 +96,10 @@ export type SocketIssueCode =
   | "DUPLICATE_REQUIRED_KEY"
   | "REQUIRED_KEY_NOT_DECLARED"
   | "UNSUPPORTED_SCHEMA_TYPE"
-  | "UNSUPPORTED_ARRAY_ITEM_TYPE";
+  | "UNSUPPORTED_ARRAY_ITEM_TYPE"
+  | "DUPLICATE_ENUM_VALUE"
+  | "ENUM_VALUE_TYPE_MISMATCH"
+  | "CONST_TYPE_MISMATCH";
 
 export interface SocketIssue {
   readonly kind: "error" | "warning";
@@ -257,10 +266,44 @@ function typeMismatch(
   if (expected.type !== actual.type) {
     return { expected: describeType(expected), actual: describeType(actual) };
   }
-  if (expected.type === "array" && expected.items?.type && actual.items?.type && expected.items.type !== actual.items.type) {
+  if (expected.type === "array" && actual.type === "array" && expected.items?.type && actual.items?.type && expected.items.type !== actual.items.type) {
+    return { expected: describeType(expected), actual: describeType(actual) };
+  }
+  const literalMismatch = literalConstraintMismatch(expected, actual);
+  if (literalMismatch) return literalMismatch;
+  return null;
+}
+
+function literalConstraintMismatch(
+  expected: StepPropertySchema,
+  actual: StepPropertySchema
+): { expected: string; actual: string } | null {
+  const expectedValues = allowedLiteralValues(expected);
+  if (expectedValues === undefined) return null;
+
+  const actualValues = allowedLiteralValues(actual);
+  if (actualValues === undefined) {
+    return { expected: describeType(expected), actual: describeType(actual) };
+  }
+
+  const expectedKeys = new Set(expectedValues.map(literalKey));
+  const incompatible = actualValues.filter((value) => !expectedKeys.has(literalKey(value)));
+  if (incompatible.length > 0) {
     return { expected: describeType(expected), actual: describeType(actual) };
   }
   return null;
+}
+
+function allowedLiteralValues(schema: StepPropertySchema): readonly StepSchemaScalar[] | undefined {
+  if (Object.prototype.hasOwnProperty.call(schema, "const")) {
+    return [schema.const ?? null];
+  }
+  if (schema.enum !== undefined) return schema.enum;
+  return undefined;
+}
+
+function literalKey(value: StepSchemaScalar): string {
+  return `${typeof value}:${String(value)}`;
 }
 
 const SUPPORTED_SCHEMA_TYPES = new Set(["string", "number", "integer", "boolean", "object", "array", "null"]);
@@ -334,16 +377,90 @@ function validateSchemaDeclaration(
         actual_type: `array<${itemType}>`
       });
     }
+
+    issues.push(...validateLiteralConstraints(stepName, schemaName, key, property));
   }
 
   return issues;
 }
 
-function describeType(schema: StepPropertySchema): string {
-  if (schema.type === "array" && schema.items?.type) {
-    return `array<${schema.items.type}>`;
+function validateLiteralConstraints(
+  stepName: string,
+  schemaName: "input_schema" | "output_schema",
+  key: string,
+  property: StepPropertySchema
+): SocketIssue[] {
+  const issues: SocketIssue[] = [];
+  const seenEnumValues = new Set<string>();
+
+  for (const value of property.enum ?? []) {
+    const valueKey = literalKey(value);
+    if (seenEnumValues.has(valueKey)) {
+      issues.push({
+        kind: "error",
+        code: "DUPLICATE_ENUM_VALUE",
+        message: `Step "${stepName}" ${schemaName} key "${key}" repeats enum value ${JSON.stringify(value)}.`,
+        step_name: stepName,
+        key,
+        actual_type: describeLiteralValue(value)
+      });
+    }
+    seenEnumValues.add(valueKey);
+    if (!literalMatchesDeclaredType(value, property.type)) {
+      issues.push({
+        kind: "error",
+        code: "ENUM_VALUE_TYPE_MISMATCH",
+        message:
+          `Step "${stepName}" ${schemaName} key "${key}" declares enum value ` +
+          `${JSON.stringify(value)} outside declared type ${describeType(property)}.`,
+        step_name: stepName,
+        key,
+        expected_type: describeType(property),
+        actual_type: describeLiteralValue(value)
+      });
+    }
   }
-  return schema.type ?? "unknown";
+
+  if (Object.prototype.hasOwnProperty.call(property, "const") && !literalMatchesDeclaredType(property.const ?? null, property.type)) {
+    issues.push({
+      kind: "error",
+      code: "CONST_TYPE_MISMATCH",
+      message:
+        `Step "${stepName}" ${schemaName} key "${key}" declares const value ` +
+        `${JSON.stringify(property.const ?? null)} outside declared type ${describeType(property)}.`,
+      step_name: stepName,
+      key,
+      expected_type: describeType(property),
+      actual_type: describeLiteralValue(property.const ?? null)
+    });
+  }
+
+  return issues;
+}
+
+function literalMatchesDeclaredType(value: StepSchemaScalar, declaredType: string | undefined): boolean {
+  if (declaredType === undefined) return true;
+  if (declaredType === "integer") return typeof value === "number" && Number.isInteger(value);
+  if (declaredType === "number") return typeof value === "number";
+  if (declaredType === "null") return value === null;
+  if (declaredType === "string") return typeof value === "string";
+  if (declaredType === "boolean") return typeof value === "boolean";
+  return false;
+}
+
+function describeLiteralValue(value: StepSchemaScalar): string {
+  if (value === null) return "null";
+  if (typeof value === "number" && Number.isInteger(value)) return "integer";
+  return typeof value;
+}
+
+function describeType(schema: StepPropertySchema): string {
+  const literalValues = allowedLiteralValues(schema);
+  const literalSuffix = literalValues === undefined ? "" : `:${literalValues.map((value) => JSON.stringify(value)).join("|")}`;
+  if (schema.type === "array" && schema.items?.type) {
+    return `array<${schema.items.type}>${literalSuffix}`;
+  }
+  return `${schema.type ?? "unknown"}${literalSuffix}`;
 }
 
 // ---------------------------------------------------------------------------
