@@ -129,6 +129,43 @@ No raw signer custody or exchange credential material belongs in model-visible t
 
 Base-native tools must not treat a submitted transaction hash as irreversible completion. The execution filter should pass a tool result through only as far as its receipt stage proves, then let downstream evaluators score that stage explicitly.
 
+## Base Builder Code live-transaction policy
+
+Base live transaction tools that dispatch user-visible calls should bind ERC-8021 Builder Code before any signer or transaction submission path runs. Configure `baseLiveTransactionPolicy.toolNames` for those tools. `beforeToolCall()` then requires the prompt-visible call inputs to carry:
+
+- `network: "eip155:8453"`
+- a non-empty `builderCode` or `builder_code`
+- a non-empty `dataSuffix` or `data_suffix` that binds the Builder Code into calldata
+
+The post-call receipt for the same tool is not schema-valid unless it includes both a transaction hash (`txHash`, `transactionHash`, `tx_hash`, or `hash`) and explicit suffix verification (`dataSuffixVerified: true` or `builderCodeSuffixVerified: true`). A dry run may prepare the suffix, but a live Base transaction receipt must prove the suffix survived into the submitted transaction.
+
+Recommended wrapper shape:
+
+```typescript
+const before = filter.beforeToolCall({
+  traceId,
+  toolName: "base.sendTransaction",
+  toolInputs: {
+    network: "eip155:8453",
+    to,
+    data,
+    builderCode: "AXIOM",
+    dataSuffix,
+  },
+});
+
+if (!before.ok) throw new Error(`FILTER_BLOCKED: ${before.reasonCategory}`);
+const receipt = await wallet.sendTransaction({ to, data: `${data}${dataSuffix.slice(2)}` });
+const after = filter.afterToolCall({
+  traceId,
+  toolName: "base.sendTransaction",
+  toolInputs: { network: "eip155:8453" },
+  toolOutput: { txHash: receipt.hash, dataSuffixVerified: true },
+  durationMs,
+});
+if (after.schemaValid !== true) throw new Error("FILTER_RECEIPT_INVALID: builder_code_suffix_unverified");
+```
+
 Recommended stages:
 
 | Stage | Minimum receipt evidence | Completion claim |

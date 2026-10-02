@@ -163,6 +163,14 @@ describe("README live-money policy sentinels", () => {
     expect(readme).toContain("l1_anchor_status");
     expect(readme).toContain("effect_executed_not_irreversible");
   });
+
+  it("documents Base Builder Code policy before live transaction dispatch", () => {
+    expect(readme).toContain("Base Builder Code live-transaction policy");
+    expect(readme).toContain("ERC-8021 Builder Code");
+    expect(readme).toContain("baseLiveTransactionPolicy.toolNames");
+    expect(readme).toContain("dataSuffix");
+    expect(readme).toContain("dataSuffixVerified: true");
+  });
 });
 
 // ─── Integration: ExecutionFilter ─────────────────────────────────────────────
@@ -264,6 +272,56 @@ describe("ExecutionFilter", () => {
     const r3 = filter.beforeToolCall({ traceId: "t3", toolName: "search", toolInputs: {} });
     expect(r3.ok).toBe(false);
     if (!r3.ok) expect(r3.reasonCategory).toBe("rate_limit_exceeded");
+  });
+
+  it("blocks Base live transaction tools without ERC-8021 Builder Code data suffix", () => {
+    const filter = new ExecutionFilter({
+      baseLiveTransactionPolicy: { toolNames: ["base.sendTransaction"] },
+    }, sink);
+    const result = filter.beforeToolCall({
+      traceId: "builder-code-missing",
+      toolName: "base.sendTransaction",
+      toolInputs: { network: "eip155:8453", builderCode: "AXIOM" },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reasonCategory).toBe("data_suffix_required");
+  });
+
+  it("passes Base live transaction tools only after Builder Code and Base network are bound", () => {
+    const filter = new ExecutionFilter({
+      baseLiveTransactionPolicy: { toolNames: ["base.sendTransaction"] },
+    }, sink);
+    const result = filter.beforeToolCall({
+      traceId: "builder-code-present",
+      toolName: "base.sendTransaction",
+      toolInputs: { network: "eip155:8453", builderCode: "AXIOM", dataSuffix: "0x1234" },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.checksRun).toContain("base_builder_code");
+  });
+
+  it("marks Base live transaction receipts invalid without tx hash and suffix verification", () => {
+    const filter = new ExecutionFilter({
+      baseLiveTransactionPolicy: { toolNames: ["base.sendTransaction"] },
+    }, sink);
+    const missingSuffix = filter.afterToolCall({
+      traceId: "builder-receipt-missing",
+      toolName: "base.sendTransaction",
+      toolInputs: {},
+      toolOutput: { txHash: `0x${"1".repeat(64)}` },
+      durationMs: 10,
+    });
+    expect(missingSuffix.schemaValid).toBe(false);
+
+    const verified = filter.afterToolCall({
+      traceId: "builder-receipt-ok",
+      toolName: "base.sendTransaction",
+      toolInputs: {},
+      toolOutput: { txHash: `0x${"2".repeat(64)}`, dataSuffixVerified: true },
+      durationMs: 10,
+    });
+    expect(verified.schemaValid).toBe(true);
+    expect(sink.read().at(-1)?.attributes?.checks_run).toContain("base_builder_code_receipt");
   });
 
   it("afterToolCall detects PII in output", () => {

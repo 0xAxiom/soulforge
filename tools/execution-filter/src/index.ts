@@ -126,6 +126,16 @@ export class ExecutionFilter {
       }
     }
 
+    // Base live transaction Builder Code policy
+    if (!blocked && matchesBaseLiveTransactionPolicy(this.config, input.toolName)) {
+      checksRun.push("base_builder_code");
+      const result = checkBaseBuilderCodePreCall(input.toolInputs, this.config.baseLiveTransactionPolicy?.network);
+      if (!result.allowed) {
+        blocked = true;
+        reasonCategory = result.reasonCategory;
+      }
+    }
+
     // increment call count only when not blocked
     if (!blocked) {
       const prev = this.rateLimitState.callCountPerTool[input.toolName] ?? 0;
@@ -194,6 +204,10 @@ export class ExecutionFilter {
     // output schema validation (structural: non-null object shape)
     if (input.toolOutput !== null && input.toolOutput !== undefined) {
       schemaValid = typeof input.toolOutput === "object" && !Array.isArray(input.toolOutput);
+    }
+
+    if (schemaValid !== false && matchesBaseLiveTransactionPolicy(this.config, input.toolName)) {
+      schemaValid = checkBaseBuilderCodeReceipt(input.toolOutput);
     }
 
     const event: FilterEvent = {
@@ -279,7 +293,58 @@ function buildAfterChecks(config: FilterConfig): string[] {
   const checks: string[] = [];
   if (config.piiPatterns !== undefined && config.piiPatterns.length > 0) checks.push("pii_output");
   checks.push("schema_validation", "cost_accounting");
+  if (config.baseLiveTransactionPolicy !== undefined) checks.push("base_builder_code_receipt");
   return checks;
+}
+
+function matchesBaseLiveTransactionPolicy(config: FilterConfig, toolName: string): boolean {
+  return config.baseLiveTransactionPolicy?.toolNames.includes(toolName) ?? false;
+}
+
+function checkBaseBuilderCodePreCall(
+  inputs: JsonObject,
+  expectedNetwork = "eip155:8453"
+): { allowed: true } | { allowed: false; reasonCategory: string } {
+  const network = readStringInput(inputs, ["network", "chain", "chainId", "chain_id"]);
+  if (network !== expectedNetwork) return { allowed: false, reasonCategory: "base_network_required" };
+
+  const builderCode = readStringInput(inputs, ["builderCode", "builder_code", "erc8021BuilderCode"]);
+  if (builderCode === undefined) return { allowed: false, reasonCategory: "builder_code_required" };
+
+  const dataSuffix = readStringInput(inputs, ["dataSuffix", "data_suffix", "erc8021DataSuffix"]);
+  if (dataSuffix === undefined) return { allowed: false, reasonCategory: "data_suffix_required" };
+
+  return { allowed: true };
+}
+
+function checkBaseBuilderCodeReceipt(output: unknown): boolean {
+  const receipt = toJsonObject(output);
+  if (receipt === null) return false;
+  const txHash = readStringInput(receipt, ["txHash", "transactionHash", "tx_hash", "hash"]);
+  if (txHash === undefined || !/^0x[0-9a-fA-F]{64}$/.test(txHash)) return false;
+  const suffixVerified = readBooleanInput(receipt, [
+    "dataSuffixVerified",
+    "data_suffix_verified",
+    "builderCodeSuffixVerified",
+    "builder_code_suffix_verified",
+  ]);
+  return suffixVerified === true;
+}
+
+function readStringInput(inputs: JsonObject, keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = inputs[key];
+    if (typeof value === "string" && value.trim().length > 0) return value.trim();
+  }
+  return undefined;
+}
+
+function readBooleanInput(inputs: JsonObject, keys: readonly string[]): boolean | undefined {
+  for (const key of keys) {
+    const value = inputs[key];
+    if (typeof value === "boolean") return value;
+  }
+  return undefined;
 }
 
 function describeResultKind(output: unknown): string {

@@ -20,6 +20,19 @@ export interface FilterConfig {
   readonly piiUnauthorizedTools?: readonly string[] | undefined;
   /** Per-tool call limits for the session. key = tool name, value = max calls. */
   readonly maxCallsPerTool?: Readonly<Record<string, number>> | undefined;
+  /**
+   * Base live transaction tools that must carry ERC-8021 Builder Code evidence.
+   * Matching tool calls are blocked before dispatch unless model-visible inputs
+   * name the Base network and include a builder code plus data suffix binding.
+   * Post-call receipts are marked schema-invalid unless they include a tx hash
+   * and an explicit suffix-verification result.
+   */
+  readonly baseLiveTransactionPolicy?: BaseLiveTransactionPolicy | undefined;
+}
+
+export interface BaseLiveTransactionPolicy {
+  readonly toolNames: readonly string[];
+  readonly network?: string | undefined;
 }
 
 // ─── Session state ────────────────────────────────────────────────────────────
