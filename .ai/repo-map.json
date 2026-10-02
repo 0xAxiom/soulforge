@@ -94,6 +94,7 @@
         "tools/tool-planner/",
         "tools/tool-registry/",
         "tools/tool-taxonomy/",
+        "tools/trust-boundary-labeler/",
         "tools/voice-gate/",
         "tools/wallet-profiler/",
         "tools/worker-contract-validator/",
@@ -109,6 +110,7 @@
         "compiled planning directives",
         "tool taxonomy buckets",
         "redacted endpoint request plans",
+        "trust-boundary reports for quoted untrusted context",
         "receipts",
         "observability events"
       ]
