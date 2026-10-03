@@ -90,6 +90,7 @@
         "tools/planning-contract/",
         "tools/production-evaluator/",
         "tools/registry-scanner/",
+        "tools/response-finalizer/",
         "tools/state-schema-validator/",
         "tools/tool-planner/",
         "tools/tool-registry/",
@@ -110,6 +111,7 @@
         "compiled planning directives",
         "tool taxonomy buckets",
         "redacted endpoint request plans",
+        "pre-response side-effect completion reports",
         "trust-boundary reports for quoted untrusted context",
         "receipts",
         "observability events"
