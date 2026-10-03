@@ -11,7 +11,7 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Kind | Name | Description |
 |------|------|-------------|
 | Tool | `soul_state` | Parsed frontmatter + markdown body for any soul |
-| Tool | `memory_recall` | Semantic recall from the agent's long-term memory |
+| Tool | `memory_recall` | Deterministic local hash recall from long-term memory; replayable similarity, not semantic-quality retrieval |
 | Tool | `memory_write` | Write a record to long-term memory |
 | Tool | `eval_run` | Run goldens against a soul, return scores |
 | Tool | `state_schema_validate` | Validate runtime state against a soul's declared `state_schema` |

@@ -58,7 +58,7 @@ Use case: an orchestrating agent checks a worker agent's refusal list before del
 
 #### `memory_recall`
 
-Semantic recall from the agent's long-term memory store. Returns top-k records by cosine similarity.
+Deterministic local hash recall from the agent's long-term memory store. Returns top-k records with replayable similarity scores from `HashEmbeddingBackend`; this is useful for local smoke/replay behavior, but callers must not claim semantic-quality retrieval unless they have replaced the embedding backend and verified it.
 
 ```typescript
 // Input

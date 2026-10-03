@@ -124,7 +124,7 @@ server.registerTool(
 server.registerTool(
   "memory_recall",
   {
-    description: "Semantic recall from the agent's long-term memory store. Returns top-k records by cosine similarity.",
+    description: "Deterministic local hash recall from the agent's long-term memory store. Returns top-k records with replayable similarity scores; do not treat this as semantic retrieval unless the embedding backend is replaced.",
     inputSchema: {
       query: z.string().describe("Natural-language query to match against stored memories"),
       k: z.number().int().min(1).max(20).optional().describe("Number of results to return (default 5, max 20)"),
