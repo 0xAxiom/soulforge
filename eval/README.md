@@ -132,6 +132,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | Scorer | Import | Evaluates |
 | --- | --- | --- |
 | `scorePersonaFidelity` | `./score/persona-fidelity.js` | Does the output match the soul's Voice, Values, `scope`, and Refuses boundaries? |
+| `scorePersonaFidelityDrift` | `./score/persona-fidelity-drift.js` | Does a batch of outputs stay stable against one soul, with repeated failed rules and weakest-section diagnostics? |
 | `scoreToolCallAccuracy` | `./score/tool-call-accuracy.js` | Are all tool calls authorized, non-excessive, and optionally in the exact expected order? |
 | `scoreLoopStopTrace` | `./score/loop-stop.js` | Did a loop stop under declared `loop_stop` predicates without overrunning step or token budgets? |
 | `scoreScratchpadActionAlignment` | `./score/scratchpad-action-alignment.js` | Did a private scratchpad name the tool(s) that were actually called, use action language, and avoid leaking into final output? |

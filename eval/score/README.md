@@ -11,6 +11,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Scorer | File | What it checks |
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, frontmatter/body refusal, scope, and explicit voice-boundary declarations |
+| Persona Fidelity Drift | `persona-fidelity-drift.ts` | Batch-level persona regression reducer that finds repeated failed rules and weakest sections across multiple outputs |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
 | Expected Tool-Call Coverage | `expected-tool-call-coverage.ts` | Trace evidence exercised every tool an eval was intended to cover, with optional min/max call-count bounds |
 | Tool-Call Policy | `tool-call-policy.ts` | Tool-call traces obey allow/deny lists, dry-run requirements, live allowlists, and receipt evidence |
@@ -42,6 +43,13 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+
+## Run example
+```bash
+npx tsx eval/examples/persona-fidelity-drift.ts
+```
+
+The report keeps each per-output persona receipt and adds `recurring_failures`, `weakest_section`, `failed_output_ratio`, and section averages. Use it after model/provider/prompt changes where one lucky output can hide repeated voice or refusal drift.
 
 ---
 

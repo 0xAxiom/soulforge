@@ -38,6 +38,8 @@ export { scoreToolCallPolicy } from "./tool-call-policy.js";
 export type { ToolCallPolicyCall, ToolCallPolicyIssue, ToolCallPolicyIssueCode, ToolCallPolicyOptions, ToolCallPolicyReport, ToolCallPolicySignal, ToolCallPolicyTraceEvent } from "./tool-call-policy.js";
 export { scorePersonaFidelity } from "./persona-fidelity.js";
 export type { PersonaFidelityReport, PersonaSignal } from "./persona-fidelity.js";
+export { scorePersonaFidelityDrift } from "./persona-fidelity-drift.js";
+export type { PersonaDriftOptions, PersonaFidelityDriftReport, PersonaOutputSample, PersonaRecurringFailure, PersonaSection, PersonaSectionAverages } from "./persona-fidelity-drift.js";
 export { scoreHallucination } from "./hallucination-detector.js";
 export type { HallucinationReport, HallucinationSignal, HallucinationCategory, HallucinationOptions, RiskLevel } from "./hallucination-detector.js";
 export { scoreArtifactContract } from "./artifact-contract.js";
