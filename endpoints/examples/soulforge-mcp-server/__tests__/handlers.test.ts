@@ -43,6 +43,29 @@ describe("MCP spec documentation", () => {
   });
 });
 
+// ── MCP structured outputs ────────────────────────────────────────────────────
+
+describe("SoulForge MCP structured outputs", () => {
+  it("declares output schemas and returns structuredContent for high-value tools", () => {
+    const serverSource = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+
+    for (const tool of ["soul_state", "memory_recall", "eval_run", "obs_report"]) {
+      expect(serverSource).toContain(`server.registerTool(\n  \"${tool}\"`);
+    }
+
+    for (const schema of [
+      "outputSchema: soulStateOutputSchema",
+      "outputSchema: memoryRecallOutputSchema",
+      "outputSchema: evalRunOutputSchema",
+      "outputSchema: obsReportOutputSchema",
+    ]) {
+      expect(serverSource).toContain(schema);
+    }
+
+    expect(serverSource).toContain("structuredContent: result");
+  });
+});
+
 // ── MCP roots handlers ────────────────────────────────────────────────────────
 
 describe("MCP roots", () => {

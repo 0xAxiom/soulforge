@@ -41,36 +41,103 @@ const server = new McpServer({
   version: "0.1.0",
 });
 
+const soulStateOutputSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  model_hint: z.string().nullable(),
+  capabilities: z.array(z.string()),
+  refusals: z.array(z.string()),
+  voice_notes: z.string().nullable(),
+  raw_markdown: z.string(),
+});
+
+const memoryRecallOutputSchema = z.object({
+  records: z.array(z.object({
+    id: z.string(),
+    content: z.string(),
+    tags: z.array(z.string()),
+    created_at: z.string(),
+    similarity: z.number(),
+  })),
+  total_searched: z.number().int().nonnegative(),
+});
+
+const evalRunOutputSchema = z.object({
+  soul_version: z.string(),
+  golden_set: z.string(),
+  scores: z.object({
+    passed: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    skipped: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  }),
+  failures: z.array(z.object({
+    golden_id: z.string(),
+    expected: z.string(),
+    actual: z.string(),
+    scorer: z.string(),
+  })),
+  cache_hits: z.number().int().nonnegative(),
+  cost_usd: z.number().nonnegative(),
+});
+
+const obsReportOutputSchema = z.object({
+  file_path: z.string(),
+  event_count: z.number().int().nonnegative(),
+  report: z.unknown(),
+  filtered_by_trace: z.boolean(),
+});
+
+function structuredJsonResult<T extends object>(result: T) {
+  return {
+    structuredContent: result as Record<string, unknown>,
+    content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }],
+  };
+}
+
+function textErrorResult(err: unknown) {
+  return {
+    content: [{ type: "text" as const, text: `Error: ${(err as Error).message}` }],
+    isError: true as const,
+  };
+}
+
 // ── Tools ─────────────────────────────────────────────────────────────────────
 
-server.tool(
+server.registerTool(
   "soul_state",
-  "Returns the current soul's parsed frontmatter and full markdown body. Read-only.",
-  { soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md") },
+  {
+    description: "Returns the current soul's parsed frontmatter and full markdown body. Read-only.",
+    inputSchema: { soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md") },
+    outputSchema: soulStateOutputSchema,
+  },
   async ({ soul_path }) => {
     try {
       const result = soulState(soul_path !== undefined ? { soul_path } : {});
-      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      return structuredJsonResult(result);
     } catch (err) {
-      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+      return textErrorResult(err);
     }
   }
 );
 
-server.tool(
+server.registerTool(
   "memory_recall",
-  "Semantic recall from the agent's long-term memory store. Returns top-k records by cosine similarity.",
   {
-    query: z.string().describe("Natural-language query to match against stored memories"),
-    k: z.number().int().min(1).max(20).optional().describe("Number of results to return (default 5, max 20)"),
-    filter_tags: z.array(z.string()).optional().describe("Optional tag filter — only return records that have at least one of these tags"),
+    description: "Semantic recall from the agent's long-term memory store. Returns top-k records by cosine similarity.",
+    inputSchema: {
+      query: z.string().describe("Natural-language query to match against stored memories"),
+      k: z.number().int().min(1).max(20).optional().describe("Number of results to return (default 5, max 20)"),
+      filter_tags: z.array(z.string()).optional().describe("Optional tag filter; only return records that have at least one of these tags"),
+    },
+    outputSchema: memoryRecallOutputSchema,
   },
   async ({ query, k, filter_tags }) => {
     try {
       const result = memoryRecall({ query, ...(k !== undefined && { k }), ...(filter_tags !== undefined && { filter_tags }) });
-      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      return structuredJsonResult(result);
     } catch (err) {
-      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+      return textErrorResult(err);
     }
   }
 );
@@ -98,20 +165,23 @@ server.tool(
   }
 );
 
-server.tool(
+server.registerTool(
   "eval_run",
-  "Runs a named golden set against the current soul and returns scores. Uses the content-addressed cache.",
   {
-    soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md"),
-    golden_set: z.string().optional().describe("Golden set name (folder under eval/goldens/). Default: matches soul name"),
-    max_goldens: z.number().int().positive().optional().describe("Limit the number of goldens to run"),
+    description: "Runs a named golden set against the current soul and returns scores. Uses the content-addressed cache.",
+    inputSchema: {
+      soul_path: z.string().optional().describe("Soul filename under souls/examples/ or an absolute path. Default: starter-soul.md"),
+      golden_set: z.string().optional().describe("Golden set name (folder under eval/goldens/). Default: matches soul name"),
+      max_goldens: z.number().int().positive().optional().describe("Limit the number of goldens to run"),
+    },
+    outputSchema: evalRunOutputSchema,
   },
   async ({ soul_path, golden_set: _golden_set, max_goldens }) => {
     try {
       const result = evalRun({ ...(soul_path !== undefined && { soul_path }), ...(max_goldens !== undefined && { max_goldens }) });
-      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      return structuredJsonResult(result);
     } catch (err) {
-      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+      return textErrorResult(err);
     }
   }
 );
@@ -158,20 +228,23 @@ server.tool(
   }
 );
 
-server.tool(
+server.registerTool(
   "obs_report",
-  "Reads a SoulForge JSONL observability file and returns a structured session report: event counts, cost (USD + USDC), latency percentiles, error groups, and active soul versions. Defaults to today's daily file under ~/.soulforge/obs/.",
   {
-    file_path: z.string().optional().describe("Absolute path to a JSONL observation file. Overrides date."),
-    date: z.string().optional().describe("ISO date (YYYY-MM-DD) — selects the daily file for that date. Default: today."),
-    trace_id: z.string().optional().describe("Filter report to a single trace ID."),
+    description: "Reads a SoulForge JSONL observability file and returns a structured session report: event counts, cost (USD + USDC), latency percentiles, error groups, and active soul versions. Defaults to today's daily file under ~/.soulforge/obs/.",
+    inputSchema: {
+      file_path: z.string().optional().describe("Absolute path to a JSONL observation file. Overrides date."),
+      date: z.string().optional().describe("ISO date (YYYY-MM-DD); selects the daily file for that date. Default: today."),
+      trace_id: z.string().optional().describe("Filter report to a single trace ID."),
+    },
+    outputSchema: obsReportOutputSchema,
   },
   async ({ file_path, date, trace_id }) => {
     try {
       const result = obsReport({ file_path, date, trace_id });
-      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      return structuredJsonResult(result);
     } catch (err) {
-      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+      return textErrorResult(err);
     }
   }
 );
