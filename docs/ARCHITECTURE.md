@@ -74,7 +74,7 @@ Required controls:
 - receipt persistence
 - observability event
 
-Network-aware tools should depend on canonical network ids from `tools/network-capability-filter`. Current built-in EVM metadata covers `base`, `base-sepolia`, and `robinhood-testnet` (`eip155:46630`, RPC `https://rpc.testnet.chain.robinhood.com/rpc`). Robinhood mainnet is intentionally not declared until public chain metadata exists.
+Network-aware tools should depend on canonical network ids from `tools/network-capability-filter`. Current built-in EVM metadata covers `base`, `base-sepolia`, and `robinhood-testnet` (`eip155:46630`, RPC `https://rpc.testnet.chain.robinhood.com/rpc`). Robinhood mainnet is intentionally not declared until public chain metadata exists. Use `tools/capability-matrix/` before dispatch when a caller needs a replayable report proving available tools match the target network, schema requirements, side-effect class, and explicit wallet boundary.
 
 ## AI-Native Design
 

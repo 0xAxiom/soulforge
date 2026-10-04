@@ -124,6 +124,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `endpoints/src/agentic-loop.ts` | Endpoint-side request → tool calls → resume loop with structured validation, max-iteration receipts, and no framework runtime | `npm run test -- endpoints/src/agentic-loop.test.ts` |
 | `tools/codeact-planner/` | Compiles deterministic dependent tool sequences into one replayable CodeAct-style program with graph validation and dry-run side-effect guards | `npx tsx tools/codeact-planner/examples/demo.ts` |
 | `tools/bankr/` | Dry-run-first Bankr adapter with receipts, guardrails, and read-only mindshare target ranking | `npm run test -- tools/bankr` |
+| `tools/capability-matrix/` | Network-aware capability matrix that filters tool descriptors by target chain, side-effect class, schema readiness, and explicit wallet boundary before dispatch | `npx tsx tools/capability-matrix/examples/demo.ts` |
 | `tools/workflow-checkpointer/` | Persistent JSONL step checkpoints for deterministic pipelines — write, resume, validate sequence, and skip already-completed pending writes | `npx tsx tools/workflow-checkpointer/examples/demo.ts` |
 | `tools/workflow-runner/` | Deterministic multi-step workflow runtime with checkpoint-based resume | `npm run test -- tools/workflow-runner` |
 | `tools/workflow-validator/` | Build-time validation for WorkflowDefinitions — catches wiring errors before execution | `npm run test -- tools/workflow-validator` |

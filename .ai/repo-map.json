@@ -76,6 +76,7 @@
       "examples": [
         "tools/approval-gate/",
         "tools/bankr/",
+        "tools/capability-matrix/",
         "tools/codeact-planner/",
         "tools/endpoint-tool/",
         "tools/evaluator-optimizer/",
@@ -109,6 +110,7 @@
       "outputs": [
         "schema-validated tool results",
         "compiled planning directives",
+        "network-aware capability matrices",
         "tool taxonomy buckets",
         "redacted endpoint request plans",
         "pre-response side-effect completion reports",
