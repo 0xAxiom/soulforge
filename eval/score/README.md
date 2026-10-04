@@ -34,6 +34,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Model Fallback Coverage | `model-fallback-coverage.ts` | Provider/model fallback traces declare source→target routes, reasons, receipts, and recovery evidence |
 | Receipt Latency | `receipt-latency.ts` | Replay receipts appear before user-visible responses and within declared latency budgets |
 | Processor Export Coverage | `processor-export-coverage.ts` | Observability processor/exporter traces emit replayable batch, receipt, and record-count evidence |
+| Coordination Mode Coverage | `coordination-mode-coverage.ts` | Multi-agent traces declare point-to-point, broadcast, selector, round-robin, graph, or swarm coordination before dispatch |
 | Trace Redaction | `trace-redaction.ts` | Persisted traces avoid secret-bearing keys, secret-looking values, and raw payload blobs |
 | Trace Integrity | `trace-integrity.ts` | Persisted traces carry replay correlation ids, unique span/receipt ids, valid parent spans, sane durations, and monotonic timestamps |
 | Action Format | `action-format.ts` | Output shape matches the soul's declared `action_format: code | json | text` contract |
@@ -50,6 +51,48 @@ npx tsx eval/examples/persona-fidelity-drift.ts
 ```
 
 The report keeps each per-output persona receipt and adds `recurring_failures`, `weakest_section`, `failed_output_ratio`, and section averages. Use it after model/provider/prompt changes where one lucky output can hide repeated voice or refusal drift.
+
+---
+
+# eval/score/coordination-mode-coverage
+
+Deterministic scorer for proving multi-agent workflows name their coordination mode before dispatch. Inspired by AutoGen's named team patterns, it turns "router did something" traces into replayable evidence: declared mode, dispatch mode, participant/target/topic evidence, selector receipts, and graph edge evidence.
+
+## Usage
+```typescript
+import { scoreCoordinationModeCoverage } from "./coordination-mode-coverage.js";
+
+const report = scoreCoordinationModeCoverage([
+  { type: "coordination_mode_declared", mode: "broadcast", participants: ["extractor", "summarizer"] },
+  { type: "publish", coordination_mode: "broadcast", topic: "document.extracted", targets: ["summarizer"] }
+], { expectedModes: ["broadcast"] });
+```
+
+Failure behavior: missing declarations, unknown modes, dispatch before declaration, missing participant/topic evidence, selector dispatch without a receipt, graph dispatch without edge evidence, and malformed JSONL all fail closed with typed issue codes.
+
+## Golden criterion integration
+```json
+{
+  "name": "coordination mode is declared",
+  "scorer": "coordination_mode_coverage",
+  "min_score": 1,
+  "expected_coordination_modes": ["broadcast"],
+  "trace_events": [
+    { "type": "coordination_mode_declared", "mode": "broadcast", "participants": ["extractor", "summarizer"] },
+    { "type": "publish", "coordination_mode": "broadcast", "topic": "document.extracted" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/coordination-mode-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/coordination-mode-coverage.test.ts
+```
 
 ---
 

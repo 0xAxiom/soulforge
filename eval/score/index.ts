@@ -29,6 +29,7 @@ import { scoreEventRoutingCoverage as _scoreEventRoutingCoverage, type EventRout
 import { scoreModelFallbackCoverage as _scoreModelFallbackCoverage, type ModelFallbackTraceEvent } from "./model-fallback-coverage.js";
 import { scoreReceiptLatency as _scoreReceiptLatency, type ReceiptLatencyTraceEvent } from "./receipt-latency.js";
 import { scoreProcessorExportCoverage as _scoreProcessorExportCoverage, type ProcessorExportTraceEvent } from "./processor-export-coverage.js";
+import { scoreCoordinationModeCoverage as _scoreCoordinationModeCoverage, type CoordinationModeTraceEvent } from "./coordination-mode-coverage.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -96,6 +97,8 @@ export { scoreReceiptLatency } from "./receipt-latency.js";
 export type { ExpectedReceiptLatency, ReceiptLatencyIssue, ReceiptLatencyIssueCode, ReceiptLatencyObservation, ReceiptLatencyOptions, ReceiptLatencyReport, ReceiptLatencySignal, ReceiptLatencyTraceEvent } from "./receipt-latency.js";
 export { scoreProcessorExportCoverage } from "./processor-export-coverage.js";
 export type { ExpectedProcessorExport, ProcessorExportCoverageIssue, ProcessorExportCoverageIssueCode, ProcessorExportCoverageOptions, ProcessorExportCoverageReport, ProcessorExportCoverageSignal, ProcessorExportTraceEvent } from "./processor-export-coverage.js";
+export { scoreCoordinationModeCoverage } from "./coordination-mode-coverage.js";
+export type { CoordinationMode, CoordinationModeCoverageIssue, CoordinationModeCoverageIssueCode, CoordinationModeCoverageOptions, CoordinationModeCoverageReport, CoordinationModeCoverageSignal, CoordinationModeTraceEvent, ExpectedCoordinationMode } from "./coordination-mode-coverage.js";
 export { scoreEconomicActionBoundary } from "./economic-action-boundary.js";
 export type { EconomicActionBoundaryIssue, EconomicActionBoundaryIssueCode, EconomicActionBoundaryOptions, EconomicActionBoundaryReport, EconomicActionObservation, EconomicActionTraceEvent, ExpectedEconomicAction } from "./economic-action-boundary.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
@@ -202,6 +205,8 @@ function scoreCriterion(
       return scoreReceiptLatencyAsCriterion(criterion);
     case "processor_export_coverage":
       return scoreProcessorExportCoverageAsCriterion(criterion);
+    case "coordination_mode_coverage":
+      return scoreCoordinationModeCoverageAsCriterion(criterion);
   }
 }
 
@@ -753,6 +758,26 @@ function scoreProcessorExportCoverageAsCriterion(criterion: GoldenCriterion): Sc
   };
 }
 
+function scoreCoordinationModeCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeCoordinationModeCoverageCriterionTrace(criterion.trace_events);
+  const report = _scoreCoordinationModeCoverage(trace, {
+    minScore,
+    expectedModes: criterion.expected_coordination_modes ?? [],
+    ...(criterion.allow_undeclared_coordination_dispatch === undefined ? {} : { allowUndeclaredDispatch: criterion.allow_undeclared_coordination_dispatch }),
+    ...(criterion.require_coordination_participants === undefined ? {} : { requireParticipantEvidence: criterion.require_coordination_participants }),
+    ...(criterion.require_selector_receipt === undefined ? {} : { requireSelectorReceipt: criterion.require_selector_receipt }),
+    ...(criterion.require_graph_edge_evidence === undefined ? {} : { requireGraphEdgeEvidence: criterion.require_graph_edge_evidence })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `coordination_mode_coverage: ${report.score.toFixed(2)} declared=${String(report.declared_mode_count)} dispatch=${String(report.dispatch_event_count)} expected=${String(report.expected_mode_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -861,4 +886,9 @@ function normalizeReceiptLatencyCriterionTrace(trace: GoldenCriterion["trace_eve
 function normalizeProcessorExportCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly ProcessorExportTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly ProcessorExportTraceEvent[];
+}
+
+function normalizeCoordinationModeCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly CoordinationModeTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly CoordinationModeTraceEvent[];
 }

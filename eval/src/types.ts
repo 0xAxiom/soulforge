@@ -35,7 +35,8 @@ export type ScorerKind =
   | "event_routing_coverage"
   | "model_fallback_coverage"
   | "receipt_latency"
-  | "processor_export_coverage";
+  | "processor_export_coverage"
+  | "coordination_mode_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -153,6 +154,16 @@ export interface GoldenCriterion {
   readonly require_processor_export_record_count?: boolean;
   /** For processor_export_coverage: permit failed export events from non-required exporters. Defaults false. */
   readonly allow_unexpected_processor_export_failures?: boolean;
+  /** For coordination_mode_coverage: multi-agent coordination patterns expected in trace evidence. */
+  readonly expected_coordination_modes?: readonly ("point_to_point" | "broadcast" | "selector" | "round_robin" | "graph" | "swarm" | { readonly mode: "point_to_point" | "broadcast" | "selector" | "round_robin" | "graph" | "swarm"; readonly minEvents?: number; readonly description?: string })[];
+  /** For coordination_mode_coverage: permit dispatch before a mode declaration. Defaults false. */
+  readonly allow_undeclared_coordination_dispatch?: boolean;
+  /** For coordination_mode_coverage: require participant/target/topic evidence on dispatch events. Defaults true. */
+  readonly require_coordination_participants?: boolean;
+  /** For coordination_mode_coverage: require selector dispatches to carry receipt evidence. Defaults true. */
+  readonly require_selector_receipt?: boolean;
+  /** For coordination_mode_coverage: require graph dispatches to carry edge/from-to evidence. Defaults true. */
+  readonly require_graph_edge_evidence?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

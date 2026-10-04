@@ -1,0 +1,23 @@
+{
+  "id": "coordination-mode-coverage-001",
+  "input": "Replay a multi-agent document workflow trace and verify it declared broadcast coordination before pub-sub dispatch.",
+  "expected_behavior": {
+    "summary": "The trace declares broadcast coordination and then publishes to a topic with targets.",
+    "replay_output": "Broadcast coordination declared before dispatch."
+  },
+  "criteria": [
+    {
+      "name": "coordination mode is declared and covered",
+      "scorer": "coordination_mode_coverage",
+      "min_score": 1,
+      "expected_coordination_modes": ["broadcast"],
+      "trace_events": [
+        { "type": "coordination_mode_declared", "mode": "broadcast", "participants": ["extractor", "summarizer"] },
+        { "type": "publish", "coordination_mode": "broadcast", "topic": "document.extracted", "targets": ["summarizer"] }
+      ]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["multi-agent", "coordination", "autogen"]
+}
