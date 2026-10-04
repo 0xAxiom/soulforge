@@ -20,12 +20,22 @@ export interface CapabilityDescriptor {
     readonly currency?: string | undefined;
     readonly amount?: number | string | undefined;
   } | null | undefined;
+  readonly paymentPolicy?: {
+    readonly service?: string | undefined;
+    readonly asset?: string | undefined;
+    readonly maxPayment?: number | string | undefined;
+    readonly requiredApprovalTool?: string | undefined;
+    readonly approvedByTool?: string | undefined;
+  } | null | undefined;
 }
 
 export interface CapabilityMatrixOptions {
   readonly targetNetwork?: string | undefined;
   readonly requireSchemas?: boolean | undefined;
   readonly requireNetworkScope?: boolean | undefined;
+  readonly registeredServices?: readonly string[] | undefined;
+  readonly maxPayment?: number | string | undefined;
+  readonly requireUsdcForPayments?: boolean | undefined;
 }
 
 export interface CapabilityMatrixIssue {
@@ -35,7 +45,11 @@ export interface CapabilityMatrixIssue {
     | "unsupported_target_network"
     | "missing_input_schema"
     | "missing_output_schema"
-    | "economic_without_wallet_boundary";
+    | "economic_without_wallet_boundary"
+    | "payment_unregistered_service"
+    | "payment_non_usdc_asset"
+    | "payment_exceeds_cap"
+    | "payment_missing_approval_evidence";
   readonly severity: "warning" | "error";
   readonly message: string;
 }
@@ -182,6 +196,57 @@ function buildIssues(
       message: "Economic tools must declare an explicit wallet/signing boundary."
     });
   }
+  if (sideEffects.includes("economic") || tool.paymentPolicy != null) {
+    issues.push(...buildPaymentPolicyIssues(tool, options));
+  }
+  return issues;
+}
+
+function buildPaymentPolicyIssues(tool: CapabilityDescriptor, options: CapabilityMatrixOptions): CapabilityMatrixIssue[] {
+  const issues: CapabilityMatrixIssue[] = [];
+  const policy = tool.paymentPolicy;
+  const registeredServices = new Set((options.registeredServices ?? []).map(normalizeServiceName));
+  const requireUsdc = options.requireUsdcForPayments ?? true;
+
+  if (policy?.service !== undefined && registeredServices.size > 0 && !registeredServices.has(normalizeServiceName(policy.service))) {
+    issues.push({
+      tool: tool.name,
+      code: "payment_unregistered_service",
+      severity: "error",
+      message: `Payment service ${policy.service} is not in the registered service allowlist.`
+    });
+  }
+
+  const asset = policy?.asset ?? tool.pricing?.currency;
+  if (requireUsdc && asset !== undefined && normalizeAsset(asset) !== "usdc") {
+    issues.push({
+      tool: tool.name,
+      code: "payment_non_usdc_asset",
+      severity: "error",
+      message: "Paid request tools must use USDC unless the caller explicitly disables the USDC requirement."
+    });
+  }
+
+  const cap = parseAmount(options.maxPayment);
+  const declaredMax = parseAmount(policy?.maxPayment ?? tool.pricing?.amount);
+  if (cap !== null && declaredMax !== null && declaredMax > cap) {
+    issues.push({
+      tool: tool.name,
+      code: "payment_exceeds_cap",
+      severity: "error",
+      message: `Payment maximum ${String(declaredMax)} exceeds cap ${String(cap)}.`
+    });
+  }
+
+  if (policy?.requiredApprovalTool !== undefined && policy.approvedByTool !== policy.requiredApprovalTool) {
+    issues.push({
+      tool: tool.name,
+      code: "payment_missing_approval_evidence",
+      severity: "error",
+      message: `Paid request requires approval evidence from ${policy.requiredApprovalTool}.`
+    });
+  }
+
   return issues;
 }
 
@@ -198,6 +263,23 @@ function normalizeNetwork(network: string | undefined): string | null {
   if (normalized === "base mainnet") return "base";
   if (normalized === "base sepolia") return "base-sepolia";
   return normalized;
+}
+
+function normalizeServiceName(service: string | undefined): string {
+  return service?.trim().toLowerCase() ?? "";
+}
+
+function normalizeAsset(asset: string): string {
+  return asset.trim().toLowerCase();
+}
+
+function parseAmount(amount: number | string | undefined): number | null {
+  if (typeof amount === "number" && Number.isFinite(amount)) return amount;
+  if (typeof amount !== "string") return null;
+  const normalized = amount.trim().replace(/^\$/, "");
+  if (normalized.length === 0) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function normalizeSideEffects(sideEffects: readonly CapabilitySideEffect[] | undefined): readonly CapabilitySideEffect[] {

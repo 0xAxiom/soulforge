@@ -12,8 +12,9 @@ This module implements the **capability scoping** lesson from `research/2026-05-
 - per-network read/write/economic counts
 - per-tool context labels such as `base:economic+write:x402-charge`
 - dispatch readiness issues for missing schemas, missing network scope, unsupported target networks, and economic tools without an explicit wallet boundary
+- AgentKit-style x402 paid request checks for registered services, USDC asset policy, maximum payment caps, and `make_http_request` approval evidence
 
-Economic tools fail closed unless they declare `requiresWallet: true`.
+Economic tools fail closed unless they declare `requiresWallet: true`. Paid request tools can also bind service registration, asset, cap, and approval evidence before `retry_http_request_with_x402` enters dispatch.
 
 ## Usage
 
@@ -26,10 +27,17 @@ const report = buildCapabilityMatrix([
     networks: ["base"],
     sideEffects: ["economic", "write"],
     requiresWallet: true,
+    paymentPolicy: {
+      service: "coinbase-agentkit-x402",
+      asset: "USDC",
+      maxPayment: "0.03",
+      requiredApprovalTool: "make_http_request",
+      approvedByTool: "make_http_request",
+    },
     inputSchema: { type: "object" },
     outputSchema: { type: "object" },
   },
-], { targetNetwork: "base", requireSchemas: true });
+], { targetNetwork: "base", requireSchemas: true, registeredServices: ["coinbase-agentkit-x402"], maxPayment: "0.05" });
 
 console.log(report.ready_for_dispatch);
 console.log(formatCapabilityMatrix(report));

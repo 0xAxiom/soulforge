@@ -52,6 +52,57 @@ describe("capability-matrix", () => {
     expect(report.issues.map((issue) => issue.code)).toContain("economic_without_wallet_boundary");
   });
 
+  it("blocks AgentKit x402 paid requests without registered service, USDC, cap, and approval evidence", () => {
+    const report = buildCapabilityMatrix([
+      {
+        name: "retry_http_request_with_x402",
+        networks: ["base"],
+        sideEffects: ["economic", "write"],
+        requiresWallet: true,
+        inputSchema: schema,
+        outputSchema: schema,
+        paymentPolicy: {
+          service: "unknown-service",
+          asset: "eth",
+          maxPayment: "0.25",
+          requiredApprovalTool: "make_http_request",
+          approvedByTool: "direct_model_call",
+        },
+      },
+    ], { targetNetwork: "base", registeredServices: ["coinbase-agentkit-x402"], maxPayment: "0.05" });
+
+    expect(report.ready_for_dispatch).toBe(false);
+    expect(report.issues.map((issue) => issue.code)).toEqual([
+      "payment_unregistered_service",
+      "payment_non_usdc_asset",
+      "payment_exceeds_cap",
+      "payment_missing_approval_evidence",
+    ]);
+  });
+
+  it("allows AgentKit x402 paid requests with preflight approval evidence", () => {
+    const report = buildCapabilityMatrix([
+      {
+        name: "retry_http_request_with_x402",
+        networks: ["base"],
+        sideEffects: ["economic", "write"],
+        requiresWallet: true,
+        inputSchema: schema,
+        outputSchema: schema,
+        paymentPolicy: {
+          service: "coinbase-agentkit-x402",
+          asset: "USDC",
+          maxPayment: "0.03",
+          requiredApprovalTool: "make_http_request",
+          approvedByTool: "make_http_request",
+        },
+      },
+    ], { targetNetwork: "base", registeredServices: ["coinbase-agentkit-x402"], maxPayment: "0.05" });
+
+    expect(report.ready_for_dispatch).toBe(true);
+    expect(report.issues).toEqual([]);
+  });
+
   it("formats a compact planner briefing", () => {
     const report = buildCapabilityMatrix([
       { name: "memory-recall", networks: ["local"], sideEffects: ["read"] },
