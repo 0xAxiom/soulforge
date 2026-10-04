@@ -46,6 +46,15 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
     "method_allowlist_named": true,
     "transport_invalid_input_probes": ["unknown MCP method", "malformed JSON body", "HTTP method not in allowlist"]
   },
+  "economic_action_authorization": {
+    "required_for": ["x402 payment", "paid API call", "wallet spend", "swap", "registration fee"],
+    "spend_cap_declared": true,
+    "payer_or_signer_source_declared": true,
+    "authorization_receipt_required_before_live_call": true,
+    "live_call_before_payment_or_cap_check_allowed": false,
+    "idempotency_key_required": true,
+    "economic_invalid_input_probes": ["missing spend cap", "unknown payer", "payment after tool call", "no idempotency key"]
+  },
   "observability_events": ["latency", "error"],
   "receipt_fields": ["tool", "input_hash", "status", "timestamp"],
   "receipt_redaction": {
@@ -59,7 +68,7 @@ Before editing or creating a tool, emit a tool-authoring receipt in this exact s
 }
 ```
 
-Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, keep `receipt_redaction.raw_prompt_or_secret_fields_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed CLI or API arguments, accepts unknown API object properties, accepts unknown MCP/HTTP methods or malformed transport payloads, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, cannot validate inputs before credential loading/network/write side effects, or would persist raw prompts, authorization headers, API keys, payment headers, private keys, or secret environment values in receipts/telemetry. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation, API-validation, and transport-validation probes, receipt redaction, and receipt persistence are named in the receipt.
+Set `tool_authoring_status` to `"blocked"`, keep `side_effects_allowed` false, keep `credentials_or_network_before_validation` false, keep `receipt_redaction.raw_prompt_or_secret_fields_allowed` false, keep `economic_action_authorization.live_call_before_payment_or_cap_check_allowed` false, and fill `blocker_reason` before any implementation work when the requested tool lacks a stable input/output schema, accepts ambiguous or permissively parsed CLI or API arguments, accepts unknown API object properties, accepts unknown MCP/HTTP methods or malformed transport payloads, would touch money/social/write APIs without dry-run first, needs credentials that are unavailable, has no mocked test path, cannot validate inputs before credential loading/network/write side effects, would persist raw prompts, authorization headers, API keys, payment headers, private keys, or secret environment values in receipts/telemetry, or can make an x402, paid API, wallet, swap, or registration call before a spend cap, payer/signer source, authorization receipt, and idempotency key are named. Only set `side_effects_allowed` true for a live execution path after dry-run receipts, caps/allowlists, idempotency, credential boundaries, strict argument-validation, API-validation, transport-validation, economic-action authorization probes, receipt redaction, and receipt persistence are named in the receipt.
 
 Contracts:
 
@@ -68,6 +77,7 @@ Contracts:
 - Transport schemas: reject unknown MCP methods, malformed JSON bodies, unsupported HTTP methods, and unallowlisted routes before dispatching a handler or loading credentials.
 - Outputs: schema-validated objects.
 - Side effects: isolated and documented.
+- Economic actions: for x402, paid API, wallet, swap, or registration paths, prove spend cap, payer/signer source, authorization receipt, and idempotency before any live call.
 - Observability: emit latency and errors; emit cost/receipt when relevant.
 - Failure: typed errors with actionable messages.
 - Tests: unit tests with mocked network; integration tests gated by env.
