@@ -171,11 +171,11 @@ Recommended stages:
 | Stage | Minimum receipt evidence | Completion claim |
 |---|---|---|
 | `submitted` | tx hash, chain id `eip155:8453`, submit timestamp, and sender or tool trace id | Intent entered the network path |
-| `preconfirmed_or_ordered` | sequencer, preconfirmation, or ordered-bundle evidence plus block candidate data when available | The action is likely ordered, not final |
+| `preconfirmed_or_ordered` | named source evidence such as Flashblocks, a Base pending RPC view, a sequencer preconfirmation, a builder/bundle relay, Denim, or Vibenet plus block candidate data when available | The action is likely ordered by that source, not final |
 | `confirmed` | Base receipt with block number, status, gas used, and event/output match for the requested effect | The L2 effect executed |
 | `anchored` | L1 anchor, batch, output root, or finalization reference when available | The result has L1 backing evidence |
 
-Policy should require `confirmed` before scoring a user-visible effect as complete, and require `anchored` for irreversible-completion language when the product promise depends on finality rather than fast L2 execution. Missing L1 anchor data is not neutral: record `l1_anchor_status: "missing"` or `"unavailable"` and keep the claim at the lower stage. Provider confidence, receipt source, block number, and anchor reference belong in the trace so eval replay can distinguish flight from landing.
+Policy should require `confirmed` before scoring a user-visible effect as complete, and require `anchored` for irreversible-completion language when the product promise depends on finality rather than fast L2 execution. Missing L1 anchor data is not neutral: record `l1_anchor_status: "missing"` or `"unavailable"` and keep the claim at the lower stage. Provider confidence, receipt source, block number, and anchor reference belong in the trace so eval replay can distinguish flight from landing. Do not hardcode Flashblocks as the only preconfirmation source: record `finality_source` as the observed provider (`flashblocks`, `pending_rpc`, `sequencer_preconfirmation`, `builder_relay`, `denim`, `vibenet`, or `unknown`) and keep source-specific labels out of completion claims unless that source actually produced the receipt.
 
 Example result shape for Base action tools:
 
@@ -184,6 +184,7 @@ Example result shape for Base action tools:
   "network": "eip155:8453",
   "tx_hash": "0x...",
   "finality_stage": "confirmed",
+  "finality_source": "pending_rpc",
   "provider_confidence": "confirmed",
   "base_receipt": { "block_number": 123, "status": "success" },
   "l1_anchor_status": "unavailable",

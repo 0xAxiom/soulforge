@@ -160,6 +160,13 @@ describe("README live-money policy sentinels", () => {
     expect(readme).toContain("preconfirmed_or_ordered");
     expect(readme).toContain("confirmed");
     expect(readme).toContain("anchored");
+    expect(readme).toContain("finality_source");
+    expect(readme).toContain("flashblocks");
+    expect(readme).toContain("pending_rpc");
+    expect(readme).toContain("sequencer_preconfirmation");
+    expect(readme).toContain("builder_relay");
+    expect(readme).toContain("denim");
+    expect(readme).toContain("vibenet");
     expect(readme).toContain("l1_anchor_status");
     expect(readme).toContain("effect_executed_not_irreversible");
   });
