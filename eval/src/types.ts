@@ -37,7 +37,8 @@ export type ScorerKind =
   | "receipt_latency"
   | "processor_export_coverage"
   | "coordination_mode_coverage"
-  | "economic_action_boundary";
+  | "economic_action_boundary"
+  | "schema_retry_boundary";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -167,6 +168,14 @@ export interface GoldenCriterion {
   readonly require_graph_edge_evidence?: boolean;
   /** For economic_action_boundary: paid/economic tools that must prove cap/payment/receipt boundaries. */
   readonly expected_economic_actions?: readonly (string | { readonly tool: string; readonly minCalls?: number; readonly requireCapCheck?: boolean; readonly requirePaymentBeforeCall?: boolean; readonly requireReceiptAfterCall?: boolean })[];
+  /** For schema_retry_boundary: maximum validation/model retry events allowed before final typed output. */
+  readonly max_schema_retries?: number;
+  /** For schema_retry_boundary: require final valid schema evidence before response. Defaults true. */
+  readonly require_final_valid_output?: boolean;
+  /** For schema_retry_boundary: require retry events to carry receipt_id evidence. Defaults true. */
+  readonly require_schema_retry_receipt?: boolean;
+  /** For schema_retry_boundary: permit response_sent before final valid output. Defaults false. */
+  readonly allow_response_before_valid_output?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

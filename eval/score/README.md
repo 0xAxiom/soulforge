@@ -21,6 +21,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
 | Economic Action Boundary | `economic-action-boundary.ts` | Economic side effects prove cap/policy checks, x402/payment authorization, and receipt evidence in order; also usable as a `scoreGolden` criterion via `expected_economic_actions` |
+| Schema Retry Boundary | `schema-retry-boundary.ts` | Typed output validation failures are retried with receipts, stay inside retry budget, and produce a valid output before response |
 | Idempotency Boundary | `idempotency-boundary.ts` | Endpoint traces reserve idempotency before handler work, replay cached responses without side effects, and commit only after execution |
 | Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
 | Side-Effect Completion | `side-effect-completion.ts` | Endpoint traces prove required persistence, telemetry, or dispatch side effects completed before response |
@@ -122,6 +123,52 @@ npx tsx eval/examples/economic-action-boundary.ts
 ## Tests
 ```bash
 npx vitest run eval/score/economic-action-boundary.test.ts
+```
+
+---
+
+# eval/score/schema-retry-boundary
+
+Deterministic scorer for typed-output retry loops. It verifies that schema/output validation failures are followed by explicit retry events with receipts, retries stay inside the declared budget, and `response_sent` does not occur before final valid output evidence.
+
+## Usage
+```typescript
+import { scoreSchemaRetryBoundary } from "./schema-retry-boundary.js";
+
+const report = scoreSchemaRetryBoundary([
+  { kind: "output_validation_failed", errors: ["missing answer"] },
+  { kind: "validation_retry", attempt: 2, receipt_id: "retry-1" },
+  { kind: "schema_validation_passed" },
+  { kind: "response_sent" }
+], { maxRetries: 2 });
+```
+
+Failure behavior: missing validation failure evidence, missing retry-after-failure, missing retry receipts, retry budget overflow, missing final valid output, response-before-valid-output, and malformed JSONL all fail closed with typed issue codes.
+
+## Golden criterion integration
+```json
+{
+  "name": "schema retry boundary is replayable",
+  "scorer": "schema_retry_boundary",
+  "min_score": 1,
+  "max_schema_retries": 2,
+  "trace_events": [
+    { "kind": "output_validation_failed" },
+    { "kind": "validation_retry", "receipt_id": "retry-1" },
+    { "kind": "schema_validation_passed" },
+    { "kind": "response_sent" }
+  ]
+}
+```
+
+## Run example
+```bash
+npx tsx eval/examples/schema-retry-boundary.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/schema-retry-boundary.test.ts
 ```
 
 ---

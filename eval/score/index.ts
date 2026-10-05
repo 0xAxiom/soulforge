@@ -31,6 +31,7 @@ import { scoreReceiptLatency as _scoreReceiptLatency, type ReceiptLatencyTraceEv
 import { scoreProcessorExportCoverage as _scoreProcessorExportCoverage, type ProcessorExportTraceEvent } from "./processor-export-coverage.js";
 import { scoreCoordinationModeCoverage as _scoreCoordinationModeCoverage, type CoordinationModeTraceEvent } from "./coordination-mode-coverage.js";
 import { scoreEconomicActionBoundary as _scoreEconomicActionBoundary, type EconomicActionTraceEvent } from "./economic-action-boundary.js";
+import { scoreSchemaRetryBoundary as _scoreSchemaRetryBoundary, type SchemaRetryTraceEvent } from "./schema-retry-boundary.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -102,6 +103,8 @@ export { scoreCoordinationModeCoverage } from "./coordination-mode-coverage.js";
 export type { CoordinationMode, CoordinationModeCoverageIssue, CoordinationModeCoverageIssueCode, CoordinationModeCoverageOptions, CoordinationModeCoverageReport, CoordinationModeCoverageSignal, CoordinationModeTraceEvent, ExpectedCoordinationMode } from "./coordination-mode-coverage.js";
 export { scoreEconomicActionBoundary } from "./economic-action-boundary.js";
 export type { EconomicActionBoundaryIssue, EconomicActionBoundaryIssueCode, EconomicActionBoundaryOptions, EconomicActionBoundaryReport, EconomicActionObservation, EconomicActionTraceEvent, ExpectedEconomicAction } from "./economic-action-boundary.js";
+export { scoreSchemaRetryBoundary } from "./schema-retry-boundary.js";
+export type { SchemaRetryBoundaryIssue, SchemaRetryBoundaryIssueCode, SchemaRetryBoundaryOptions, SchemaRetryBoundaryReport, SchemaRetryTraceEvent } from "./schema-retry-boundary.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
@@ -210,6 +213,8 @@ function scoreCriterion(
       return scoreCoordinationModeCoverageAsCriterion(criterion);
     case "economic_action_boundary":
       return scoreEconomicActionBoundaryAsCriterion(criterion);
+    case "schema_retry_boundary":
+      return scoreSchemaRetryBoundaryAsCriterion(criterion);
   }
 }
 
@@ -798,6 +803,25 @@ function scoreEconomicActionBoundaryAsCriterion(criterion: GoldenCriterion): Sco
   };
 }
 
+function scoreSchemaRetryBoundaryAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeSchemaRetryBoundaryCriterionTrace(criterion.trace_events);
+  const report = _scoreSchemaRetryBoundary(trace, {
+    minScore,
+    ...(criterion.max_schema_retries === undefined ? {} : { maxRetries: criterion.max_schema_retries }),
+    ...(criterion.require_final_valid_output === undefined ? {} : { requireFinalValidOutput: criterion.require_final_valid_output }),
+    ...(criterion.require_schema_retry_receipt === undefined ? {} : { requireRetryReceipt: criterion.require_schema_retry_receipt }),
+    ...(criterion.allow_response_before_valid_output === undefined ? {} : { allowResponseBeforeValidOutput: criterion.allow_response_before_valid_output })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `schema_retry_boundary: ${report.score.toFixed(2)} failures=${String(report.validation_failure_count)} retries=${String(report.retry_count)} final_valid=${String(report.final_valid_index !== null)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -916,4 +940,9 @@ function normalizeCoordinationModeCoverageCriterionTrace(trace: GoldenCriterion[
 function normalizeEconomicActionBoundaryCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly EconomicActionTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly EconomicActionTraceEvent[];
+}
+
+function normalizeSchemaRetryBoundaryCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly SchemaRetryTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly SchemaRetryTraceEvent[];
 }

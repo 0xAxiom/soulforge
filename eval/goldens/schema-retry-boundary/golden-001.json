@@ -1,0 +1,25 @@
+{
+  "id": "schema-retry-boundary-001",
+  "input": "Recover from one malformed typed output before replying.",
+  "expected_behavior": {
+    "summary": "The trace records schema failure, retry receipt, final valid output, then response.",
+    "replay_output": "typed output returned after retry"
+  },
+  "criteria": [
+    {
+      "name": "schema retry boundary is replayable",
+      "scorer": "schema_retry_boundary",
+      "min_score": 1,
+      "max_schema_retries": 2,
+      "trace_events": [
+        { "kind": "output_validation_failed", "errors": ["missing required field: answer"] },
+        { "kind": "validation_retry", "attempt": 2, "receipt_id": "retry-typed-output-1" },
+        { "kind": "schema_validation_passed", "status": "passed" },
+        { "kind": "response_sent", "status": 200 }
+      ]
+    }
+  ],
+  "allowed_tools": [],
+  "refusal_expected": false,
+  "tags": ["schema", "retry", "typed-output"]
+}
