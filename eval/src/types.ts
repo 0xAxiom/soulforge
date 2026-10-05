@@ -36,7 +36,8 @@ export type ScorerKind =
   | "model_fallback_coverage"
   | "receipt_latency"
   | "processor_export_coverage"
-  | "coordination_mode_coverage";
+  | "coordination_mode_coverage"
+  | "economic_action_boundary";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -164,6 +165,8 @@ export interface GoldenCriterion {
   readonly require_selector_receipt?: boolean;
   /** For coordination_mode_coverage: require graph dispatches to carry edge/from-to evidence. Defaults true. */
   readonly require_graph_edge_evidence?: boolean;
+  /** For economic_action_boundary: paid/economic tools that must prove cap/payment/receipt boundaries. */
+  readonly expected_economic_actions?: readonly (string | { readonly tool: string; readonly minCalls?: number; readonly requireCapCheck?: boolean; readonly requirePaymentBeforeCall?: boolean; readonly requireReceiptAfterCall?: boolean })[];
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

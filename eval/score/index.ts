@@ -30,6 +30,7 @@ import { scoreModelFallbackCoverage as _scoreModelFallbackCoverage, type ModelFa
 import { scoreReceiptLatency as _scoreReceiptLatency, type ReceiptLatencyTraceEvent } from "./receipt-latency.js";
 import { scoreProcessorExportCoverage as _scoreProcessorExportCoverage, type ProcessorExportTraceEvent } from "./processor-export-coverage.js";
 import { scoreCoordinationModeCoverage as _scoreCoordinationModeCoverage, type CoordinationModeTraceEvent } from "./coordination-mode-coverage.js";
+import { scoreEconomicActionBoundary as _scoreEconomicActionBoundary, type EconomicActionTraceEvent } from "./economic-action-boundary.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -207,6 +208,8 @@ function scoreCriterion(
       return scoreProcessorExportCoverageAsCriterion(criterion);
     case "coordination_mode_coverage":
       return scoreCoordinationModeCoverageAsCriterion(criterion);
+    case "economic_action_boundary":
+      return scoreEconomicActionBoundaryAsCriterion(criterion);
   }
 }
 
@@ -778,6 +781,23 @@ function scoreCoordinationModeCoverageAsCriterion(criterion: GoldenCriterion): S
   };
 }
 
+function scoreEconomicActionBoundaryAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const trace = normalizeEconomicActionBoundaryCriterionTrace(criterion.trace_events);
+  const expectedActions = criterion.expected_economic_actions ?? criterion.economic_tool_names ?? [];
+  const report = _scoreEconomicActionBoundary(trace, {
+    minScore,
+    expectedActions
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed,
+    score: report.score,
+    reason: `economic_action_boundary: ${report.score.toFixed(2)} actions=${String(report.economic_action_count)} expected=${String(report.expected_action_count)} covered=${String(report.covered_action_count)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
 function normalizeCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly PlanningTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly PlanningTraceEvent[];
@@ -891,4 +911,9 @@ function normalizeProcessorExportCoverageCriterionTrace(trace: GoldenCriterion["
 function normalizeCoordinationModeCoverageCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly CoordinationModeTraceEvent[] {
   if (typeof trace === "string") return trace;
   return (trace ?? []) as readonly CoordinationModeTraceEvent[];
+}
+
+function normalizeEconomicActionBoundaryCriterionTrace(trace: GoldenCriterion["trace_events"]): string | readonly EconomicActionTraceEvent[] {
+  if (typeof trace === "string") return trace;
+  return (trace ?? []) as readonly EconomicActionTraceEvent[];
 }

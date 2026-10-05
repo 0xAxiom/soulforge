@@ -20,7 +20,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Step Preparation | `step-preparation.ts` | Agent-loop traces run prepare-step hooks before model/tool action steps |
 | State Write Coverage | `state-write-coverage.ts` | Trace writes cover every `state_schema` / `state_keys_written` key without undeclared state mutation |
 | Receipt Replayability | `receipt-replayability.ts` | Economic tool calls have matching replay receipts with required idempotency/network fields |
-| Economic Action Boundary | `economic-action-boundary.ts` | Economic side effects prove cap/policy checks, x402/payment authorization, and receipt evidence in order |
+| Economic Action Boundary | `economic-action-boundary.ts` | Economic side effects prove cap/policy checks, x402/payment authorization, and receipt evidence in order; also usable as a `scoreGolden` criterion via `expected_economic_actions` |
 | Idempotency Boundary | `idempotency-boundary.ts` | Endpoint traces reserve idempotency before handler work, replay cached responses without side effects, and commit only after execution |
 | Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
 | Side-Effect Completion | `side-effect-completion.ts` | Endpoint traces prove required persistence, telemetry, or dispatch side effects completed before response |
