@@ -110,6 +110,7 @@
       "outputs": [
         "schema-validated tool results",
         "compiled planning directives",
+        "replayable scratchpad action plans",
         "network-aware capability matrices",
         "tool taxonomy buckets",
         "redacted endpoint request plans",

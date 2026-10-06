@@ -8,6 +8,7 @@ Compiles a soul's planning frontmatter into deterministic runtime directives. Th
 | --- | --- | --- | --- | --- |
 | `compileSoulPlanningContract` | soul markdown | `PlanningContract` or structured issues | None | Deterministic for the same markdown |
 | `compilePlanningContract` | parsed soul frontmatter | `PlanningContract` or structured issues | None | Deterministic for the same metadata |
+| `draftScratchpadPlan` | goal, facts, subgoals, actions, fallback | `ScratchpadPlan` or structured issues | None | Deterministic for the same declared plan |
 
 ## API
 
@@ -21,6 +22,26 @@ if (result.ok && result.contract) {
 } else {
   console.error(formatPlanningContract(result));
 }
+```
+
+Use `draftScratchpadPlan()` when the caller already has a concrete GOAP decomposition and needs a replayable `<scratch_pad>` artifact before dispatch:
+
+```ts
+import { draftScratchpadPlan } from "./tools/planning-contract/src/index.js";
+
+const plan = draftScratchpadPlan({
+  goal: "Verify endpoint health before answering.",
+  knownFacts: ["Health claims require a command receipt."],
+  subgoals: [{ id: "verify", goal: "Run the targeted test." }],
+  actions: [{
+    id: "a1",
+    subgoalId: "verify",
+    description: "Run endpoint tests.",
+    toolName: "terminal",
+    reason: "Execution is the receipt for the claim.",
+  }],
+  fallback: "Report the failing command if verification fails.",
+});
 ```
 
 ## Planning modes
@@ -38,6 +59,7 @@ The compiler fails closed for unknown modes and invalid interval values. It warn
 
 ```sh
 npx tsx tools/planning-contract/examples/demo.ts
+npx tsx tools/planning-contract/examples/scratchpad-plan.ts
 ```
 
 ## Tests

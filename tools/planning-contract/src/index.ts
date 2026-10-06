@@ -48,6 +48,64 @@ export interface CompilePlanningContractOptions {
   readonly defaultIntervalSteps?: number;
 }
 
+export type ScratchpadPlanIssueCode =
+  | "empty_goal"
+  | "no_subgoals"
+  | "empty_subgoal"
+  | "duplicate_subgoal_id"
+  | "no_actions"
+  | "empty_action_id"
+  | "duplicate_action_id"
+  | "unknown_subgoal"
+  | "missing_action_reason"
+  | "missing_fallback"
+  | "speculative_action";
+
+export interface ScratchpadPlanIssue {
+  readonly code: ScratchpadPlanIssueCode;
+  readonly severity: "error" | "warning";
+  readonly target: string;
+  readonly message: string;
+}
+
+export interface ScratchpadSubgoal {
+  readonly id: string;
+  readonly goal: string;
+}
+
+export interface ScratchpadAction {
+  readonly id: string;
+  readonly subgoalId: string;
+  readonly description: string;
+  readonly toolName?: string;
+  readonly reason: string;
+  readonly reads?: readonly string[];
+  readonly writes?: readonly string[];
+}
+
+export interface DraftScratchpadPlanInput {
+  readonly goal: string;
+  readonly knownFacts?: readonly string[];
+  readonly subgoals: readonly ScratchpadSubgoal[];
+  readonly actions: readonly ScratchpadAction[];
+  readonly fallback: string;
+}
+
+export interface ScratchpadPlan {
+  readonly goal: string;
+  readonly knownFacts: readonly string[];
+  readonly subgoals: readonly ScratchpadSubgoal[];
+  readonly actions: readonly ScratchpadAction[];
+  readonly fallback: string;
+  readonly promptBlock: string;
+}
+
+export interface DraftScratchpadPlanResult {
+  readonly ok: boolean;
+  readonly plan: ScratchpadPlan | null;
+  readonly issues: readonly ScratchpadPlanIssue[];
+}
+
 const VALID_MODES = new Set<PlanningMode>(["scratchpad", "explicit-schema", "interval", "none"]);
 
 /** Parse a markdown soul and compile its planning frontmatter. */
@@ -122,6 +180,102 @@ export function formatPlanningContract(result: CompilePlanningContractResult): s
     .filter((issue) => issue.severity === "warning")
     .map((issue) => `- warning/${issue.code}: ${issue.message}`);
   return [result.contract.promptBlock, ...warningLines].join("\n");
+}
+
+/**
+ * Build a replayable GOAP scratchpad block from caller-declared subgoals and
+ * actions. The function is intentionally deterministic and does not invent
+ * plans; it validates that every tool call is tied to a named subgoal and has
+ * a reason before the caller injects the block before dispatch.
+ */
+export function draftScratchpadPlan(input: DraftScratchpadPlanInput): DraftScratchpadPlanResult {
+  const issues: ScratchpadPlanIssue[] = [];
+  const goal = input.goal.trim();
+  const fallback = input.fallback.trim();
+  const knownFacts = normalizeNonEmptyStrings(input.knownFacts ?? []);
+  const subgoals: ScratchpadSubgoal[] = [];
+  const actions: ScratchpadAction[] = [];
+  const subgoalIds = new Set<string>();
+  const actionIds = new Set<string>();
+
+  if (goal.length === 0) {
+    addScratchpadIssue(issues, "empty_goal", "goal", "Scratchpad plan goal must not be empty.");
+  }
+  if (input.subgoals.length === 0) {
+    addScratchpadIssue(issues, "no_subgoals", "subgoals", "Scratchpad plan needs at least one subgoal.");
+  }
+  if (input.actions.length === 0) {
+    addScratchpadIssue(issues, "no_actions", "actions", "Scratchpad plan needs at least one action.");
+  }
+  if (fallback.length === 0) {
+    addScratchpadIssue(issues, "missing_fallback", "fallback", "Scratchpad plan needs an explicit fallback.");
+  }
+
+  for (const subgoal of input.subgoals) {
+    const id = subgoal.id.trim();
+    const subgoalText = subgoal.goal.trim();
+    if (id.length === 0 || subgoalText.length === 0) {
+      addScratchpadIssue(issues, "empty_subgoal", subgoal.id || "subgoal", "Subgoal id and goal must be non-empty.");
+      continue;
+    }
+    if (subgoalIds.has(id)) {
+      addScratchpadIssue(issues, "duplicate_subgoal_id", id, `Subgoal id ${id} is declared more than once.`);
+      continue;
+    }
+    subgoalIds.add(id);
+    subgoals.push({ id, goal: subgoalText });
+  }
+
+  for (const action of input.actions) {
+    const id = action.id.trim();
+    const subgoalId = action.subgoalId.trim();
+    const description = action.description.trim();
+    const reason = action.reason.trim();
+    const toolName = action.toolName?.trim();
+
+    if (id.length === 0 || description.length === 0) {
+      addScratchpadIssue(issues, "empty_action_id", action.id || "action", "Action id and description must be non-empty.");
+      continue;
+    }
+    if (actionIds.has(id)) {
+      addScratchpadIssue(issues, "duplicate_action_id", id, `Action id ${id} is declared more than once.`);
+      continue;
+    }
+    if (!subgoalIds.has(subgoalId)) {
+      addScratchpadIssue(issues, "unknown_subgoal", id, `Action ${id} references unknown subgoal ${subgoalId}.`);
+    }
+    if (reason.length === 0) {
+      addScratchpadIssue(issues, "missing_action_reason", id, `Action ${id} needs a reason tied to its subgoal.`);
+    }
+    if (toolName !== undefined && toolName.length > 0 && (reason.length === 0 || subgoalId.length === 0)) {
+      addScratchpadIssue(issues, "speculative_action", id, `Tool action ${id} is speculative because it lacks a reason or subgoal link.`);
+    }
+
+    actionIds.add(id);
+    actions.push({
+      id,
+      subgoalId,
+      description,
+      ...(toolName !== undefined && toolName.length > 0 ? { toolName } : {}),
+      reason,
+      ...(action.reads !== undefined ? { reads: normalizeNonEmptyStrings(action.reads) } : {}),
+      ...(action.writes !== undefined ? { writes: normalizeNonEmptyStrings(action.writes) } : {}),
+    });
+  }
+
+  if (issues.some((issue) => issue.severity === "error")) {
+    return { ok: false, plan: null, issues };
+  }
+
+  const plan: ScratchpadPlan = {
+    goal,
+    knownFacts,
+    subgoals,
+    actions,
+    fallback,
+    promptBlock: formatScratchpadPlan({ goal, knownFacts, subgoals, actions, fallback }),
+  };
+  return { ok: true, plan, issues };
 }
 
 function normalizeMode(value: unknown, defaultMode: PlanningMode, issues: PlanningIssue[]): PlanningMode {
@@ -202,5 +356,44 @@ function formatPlanningPrompt(contract: Omit<PlanningContract, "promptBlock">): 
     "directives:",
   ];
   for (const directive of contract.directives) lines.push(`- ${directive}`);
+  return lines.join("\n");
+}
+
+function addScratchpadIssue(
+  issues: ScratchpadPlanIssue[],
+  code: ScratchpadPlanIssueCode,
+  target: string,
+  message: string,
+): void {
+  issues.push({ code, severity: "error", target, message });
+}
+
+function normalizeNonEmptyStrings(values: readonly string[]): readonly string[] {
+  return values.map((value) => value.trim()).filter((value) => value.length > 0);
+}
+
+function formatScratchpadPlan(plan: Omit<ScratchpadPlan, "promptBlock">): string {
+  const lines = ["<scratch_pad>", `goal: ${plan.goal}`, "known_facts:"];
+  if (plan.knownFacts.length === 0) {
+    lines.push("- none declared");
+  } else {
+    for (const fact of plan.knownFacts) lines.push(`- ${fact}`);
+  }
+
+  lines.push("subgoals:");
+  for (const subgoal of plan.subgoals) lines.push(`- ${subgoal.id}: ${subgoal.goal}`);
+
+  lines.push("actions:");
+  for (const action of plan.actions) {
+    const tool = action.toolName === undefined ? "no-tool" : action.toolName;
+    lines.push(`- ${action.id} [${action.subgoalId}] ${action.description}`);
+    lines.push(`  tool: ${tool}`);
+    lines.push(`  reason: ${action.reason}`);
+    if (action.reads !== undefined && action.reads.length > 0) lines.push(`  reads: ${action.reads.join(", ")}`);
+    if (action.writes !== undefined && action.writes.length > 0) lines.push(`  writes: ${action.writes.join(", ")}`);
+  }
+
+  lines.push(`fallback: ${plan.fallback}`);
+  lines.push("</scratch_pad>");
   return lines.join("\n");
 }

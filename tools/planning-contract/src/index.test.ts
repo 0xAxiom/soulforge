@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   compilePlanningContract,
   compileSoulPlanningContract,
+  draftScratchpadPlan,
   formatPlanningContract,
 } from "./index.js";
 
@@ -68,5 +69,68 @@ Planner.
     expect(result.issues).toContainEqual(
       expect.objectContaining({ code: "invalid_interval", severity: "error" }),
     );
+  });
+
+  it("drafts a replayable scratchpad action plan from declared subgoals", () => {
+    const result = draftScratchpadPlan({
+      goal: "Answer the user with verified endpoint status.",
+      knownFacts: ["Endpoint claims must be checked live.", " ", "No public repo links."],
+      subgoals: [
+        { id: "inspect", goal: "Collect local endpoint contract facts." },
+        { id: "verify", goal: "Exercise the endpoint and capture receipts." },
+      ],
+      actions: [
+        {
+          id: "a1",
+          subgoalId: "inspect",
+          description: "Read the endpoint manifest schema.",
+          toolName: "read_file",
+          reason: "The manifest schema defines what status fields can be trusted.",
+          reads: ["endpoints/src/contracts.ts"],
+          writes: ["manifest-field-list"],
+        },
+        {
+          id: "a2",
+          subgoalId: "verify",
+          description: "Run the endpoint test fixture.",
+          toolName: "terminal",
+          reason: "Live execution is the receipt for the status claim.",
+          reads: ["manifest-field-list"],
+          writes: ["verification-receipt"],
+        },
+      ],
+      fallback: "If verification fails, report the blocker instead of publishing the claim.",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.plan?.knownFacts).toEqual(["Endpoint claims must be checked live.", "No public repo links."]);
+    expect(result.plan?.promptBlock).toContain("<scratch_pad>");
+    expect(result.plan?.promptBlock).toContain("a2 [verify] Run the endpoint test fixture.");
+    expect(result.plan?.promptBlock).toContain("fallback: If verification fails");
+  });
+
+  it("fails closed when scratchpad tool actions are not tied to subgoals and reasons", () => {
+    const result = draftScratchpadPlan({
+      goal: "Ship safely.",
+      subgoals: [{ id: "inspect", goal: "Inspect state." }],
+      actions: [
+        {
+          id: "a1",
+          subgoalId: "missing",
+          description: "Call a tool because it might help.",
+          toolName: "terminal",
+          reason: "",
+        },
+      ],
+      fallback: "Stop.",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.plan).toBeNull();
+    expect(result.issues.map((issue) => issue.code)).toEqual([
+      "unknown_subgoal",
+      "missing_action_reason",
+      "speculative_action",
+    ]);
   });
 });
