@@ -33,6 +33,7 @@ import { memoryModuleDoc, memoryModuleIndex } from "./handlers/memory-index.js";
 import { endpointPrimitiveDoc, endpointPrimitiveIndex } from "./handlers/endpoint-index.js";
 import { researchNoteDoc, researchNoteIndex } from "./handlers/research-index.js";
 import { configuredMcpRoots } from "./handlers/roots.js";
+import { mcpJsonResource, mcpMarkdownResource, mcpResourceNotFound } from "./handlers/resource-response.js";
 
 // ── Server ────────────────────────────────────────────────────────────────────
 
@@ -471,7 +472,7 @@ server.resource(
   "soulforge://roots",
   async (uri) => {
     const roots = configuredMcpRoots();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ roots }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { roots }, cacheScope: "private", ttlMs: 60_000 });
   }
 );
 
@@ -480,7 +481,7 @@ server.resource(
   "soulforge://souls",
   async (uri) => {
     const souls = soulIndex();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ souls }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { souls }, cacheScope: "public", ttlMs: 300_000 });
   }
 );
 
@@ -489,7 +490,7 @@ server.resource(
   "soulforge://tools",
   async (uri) => {
     const tools = toolIndex();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ tools }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { tools }, cacheScope: "public", ttlMs: 300_000 });
   }
 );
 
@@ -498,7 +499,7 @@ server.resource(
   "soulforge://eval/scorers",
   async (uri) => {
     const scorers = evalScorerIndex();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ scorers }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { scorers }, cacheScope: "public", ttlMs: 300_000 });
   }
 );
 
@@ -509,9 +510,9 @@ server.resource(
     const name = uri.pathname.replace(/^\/eval\/scorers\//, "");
     try {
       const bundle = evalScorerDoc(name);
-      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+      return mcpJsonResource({ uri: uri.href, body: bundle, cacheScope: "public", ttlMs: 300_000 });
     } catch (err) {
-      throw new Error(`Eval scorer '${name}' not found: ${(err as Error).message}`);
+      throw mcpResourceNotFound("Eval scorer", name, (err as Error).message);
     }
   }
 );
@@ -521,7 +522,7 @@ server.resource(
   "soulforge://observability/modules",
   async (uri) => {
     const modules = observabilityModuleIndex();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ modules }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { modules }, cacheScope: "public", ttlMs: 300_000 });
   }
 );
 
@@ -532,9 +533,9 @@ server.resource(
     const name = uri.pathname.replace(/^\/observability\/modules\//, "");
     try {
       const bundle = observabilityModuleDoc(name);
-      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+      return mcpJsonResource({ uri: uri.href, body: bundle, cacheScope: "public", ttlMs: 300_000 });
     } catch (err) {
-      throw new Error(`Observability module '${name}' not found: ${(err as Error).message}`);
+      throw mcpResourceNotFound("Observability module", name, (err as Error).message);
     }
   }
 );
@@ -544,7 +545,7 @@ server.resource(
   "soulforge://memory/modules",
   async (uri) => {
     const modules = memoryModuleIndex();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ modules }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { modules }, cacheScope: "public", ttlMs: 300_000 });
   }
 );
 
@@ -555,9 +556,9 @@ server.resource(
     const name = uri.pathname.replace(/^\/memory\/modules\//, "");
     try {
       const bundle = memoryModuleDoc(name);
-      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+      return mcpJsonResource({ uri: uri.href, body: bundle, cacheScope: "public", ttlMs: 300_000 });
     } catch (err) {
-      throw new Error(`Memory module '${name}' not found: ${(err as Error).message}`);
+      throw mcpResourceNotFound("Memory module", name, (err as Error).message);
     }
   }
 );
@@ -567,7 +568,7 @@ server.resource(
   "soulforge://endpoints/primitives",
   async (uri) => {
     const primitives = endpointPrimitiveIndex();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ primitives }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { primitives }, cacheScope: "public", ttlMs: 300_000 });
   }
 );
 
@@ -578,9 +579,9 @@ server.resource(
     const name = uri.pathname.replace(/^\/endpoints\/primitives\//, "");
     try {
       const bundle = endpointPrimitiveDoc(name);
-      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+      return mcpJsonResource({ uri: uri.href, body: bundle, cacheScope: "public", ttlMs: 300_000 });
     } catch (err) {
-      throw new Error(`Endpoint primitive '${name}' not found: ${(err as Error).message}`);
+      throw mcpResourceNotFound("Endpoint primitive", name, (err as Error).message);
     }
   }
 );
@@ -590,7 +591,7 @@ server.resource(
   "soulforge://research/notes",
   async (uri) => {
     const notes = researchNoteIndex();
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ notes }, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: { notes }, cacheScope: "public", ttlMs: 300_000 });
   }
 );
 
@@ -601,9 +602,9 @@ server.resource(
     const name = uri.pathname.replace(/^\/research\/notes\//, "");
     try {
       const bundle = researchNoteDoc(name);
-      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(bundle, null, 2) }] };
+      return mcpJsonResource({ uri: uri.href, body: bundle, cacheScope: "public", ttlMs: 300_000 });
     } catch (err) {
-      throw new Error(`Research note '${name}' not found: ${(err as Error).message}`);
+      throw mcpResourceNotFound("Research note", name, (err as Error).message);
     }
   }
 );
@@ -616,9 +617,9 @@ server.resource(
     const name = match?.[1] ?? "";
     try {
       const markdown = rawToolReadme(name);
-      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: markdown }] };
+      return mcpMarkdownResource({ uri: uri.href, text: markdown, cacheScope: "public", ttlMs: 300_000 });
     } catch (err) {
-      throw new Error(`Tool '${name}' README not found: ${(err as Error).message}`);
+      throw mcpResourceNotFound("Tool README", name, (err as Error).message);
     }
   }
 );
@@ -630,9 +631,9 @@ server.resource(
     const name = uri.pathname.replace(/^\/souls\//, "");
     try {
       const markdown = rawSoul(name);
-      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: markdown }] };
+      return mcpMarkdownResource({ uri: uri.href, text: markdown, cacheScope: "private" });
     } catch (err) {
-      throw new Error(`Soul '${name}' not found: ${(err as Error).message}`);
+      throw mcpResourceNotFound("Soul", name, (err as Error).message);
     }
   }
 );
@@ -644,7 +645,7 @@ server.resource(
     const limitParam = new URL(uri.href).searchParams.get("limit");
     const limit = limitParam ? parseInt(limitParam, 10) : 10;
     const records = recentMemory(isNaN(limit) ? 10 : limit);
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(records, null, 2) }] };
+    return mcpJsonResource({ uri: uri.href, body: records, cacheScope: "private" });
   }
 );
 

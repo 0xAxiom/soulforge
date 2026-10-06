@@ -16,6 +16,42 @@ import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
 import { economicActionBoundaryCheck } from "../handlers/economic-action-boundary.js";
 import { actionFormatCheck } from "../handlers/action-format.js";
+import { mcpJsonResource, mcpMarkdownResource, mcpResourceNotFound } from "../handlers/resource-response.js";
+
+// ── MCP resource response metadata ────────────────────────────────────────────
+
+describe("MCP resource response metadata", () => {
+  it("attaches authority-scoped cache hints to caller-invariant JSON indexes", () => {
+    const response = mcpJsonResource({
+      uri: "soulforge://tools",
+      body: { tools: [] },
+      cacheScope: "public",
+      ttlMs: 300_000,
+      annotations: { lastModified: "2026-10-06T00:00:00.000Z" },
+    });
+
+    expect(response.contents[0]).toMatchObject({
+      uri: "soulforge://tools",
+      mimeType: "application/json",
+      _meta: { cacheScope: "public", ttlMs: 300_000 },
+      annotations: { lastModified: "2026-10-06T00:00:00.000Z" },
+    });
+    expect(JSON.parse(response.contents[0]?.text ?? "{}")).toEqual({ tools: [] });
+  });
+
+  it("keeps caller-bound markdown resources private and maps misses into JSON-RPC not-found errors", () => {
+    const markdown = mcpMarkdownResource({ uri: "soulforge://souls/starter-soul", text: "# Starter" });
+    expect(markdown.contents[0]).toMatchObject({
+      mimeType: "text/markdown",
+      _meta: { cacheScope: "private" },
+    });
+
+    const miss = mcpResourceNotFound("Soul", "missing-soul", "no such file");
+    expect(miss.code).toBe("resource_not_found");
+    expect(miss.message).toContain("Soul 'missing-soul' not found");
+    expect(miss.data).toEqual({ resourceKind: "Soul", resourceName: "missing-soul", cause: "no such file" });
+  });
+});
 
 // ── MCP spec documentation sentinels ──────────────────────────────────────────
 
