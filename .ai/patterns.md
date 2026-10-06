@@ -14,6 +14,9 @@ Before applying a pattern, emit a pattern-readiness receipt in this exact shape 
   "trace_sink_before_external_side_effects": true,
   "live_side_effects": [],
   "side_effects_before_receipt": false,
+  "receipt_persistence_before_success_claim": true,
+  "response_before_receipt_flush_allowed": false,
+  "side_effect_claim_allowed": true,
   "dry_run_available": true,
   "caps_or_allowlists": ["network allowlist", "spend cap"],
   "receipt_fields": ["request_id", "trace_id", "payment_status", "tool_status", "trace_path", "receipt_flushed"],
@@ -23,7 +26,7 @@ Before applying a pattern, emit a pattern-readiness receipt in this exact shape 
 }
 ```
 
-Set `pattern_ready_status` to `"blocked"` and fill `blocker_reason` before implementation when the chosen pattern lacks typed inputs/outputs, refusal or unpaid goldens, replayable receipts, an explicit output contract, validation before side effects, dry-run coverage for economic actions, or a focused verification command. If any live money, write, social, or external API side effect would occur before validation, trace-sink initialization, and receipt persistence are named, keep `validation_before_side_effects` false, keep `trace_sink_before_external_side_effects` false, keep `side_effects_before_receipt` true, list the side effects in `live_side_effects`, and block. Responses must not return before final receipts and telemetry flushes complete.
+Set `pattern_ready_status` to `"blocked"` and fill `blocker_reason` before implementation when the chosen pattern lacks typed inputs/outputs, refusal or unpaid goldens, replayable receipts, an explicit output contract, validation before side effects, dry-run coverage for economic actions, or a focused verification command. If any live money, write, social, or external API side effect would occur before validation, trace-sink initialization, and receipt persistence are named, keep `validation_before_side_effects` false, keep `trace_sink_before_external_side_effects` false, keep `side_effects_before_receipt` true, keep `receipt_persistence_before_success_claim` false, keep `side_effect_claim_allowed` false, list the side effects in `live_side_effects`, and block. Responses must not return before final receipts and telemetry flushes complete; set `response_before_receipt_flush_allowed` to false unless the caller can prove the final receipt has already been persisted and flushed.
 
 ## Memory-backed agent
 
