@@ -177,6 +177,7 @@
         "recall diagnostics",
         "memory write queue receipts",
         "git-trackable memory snapshots",
+        "retention pruning plans",
         "reflection summaries",
         "memory telemetry"
       ]

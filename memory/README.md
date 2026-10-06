@@ -12,6 +12,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Long-term | namespace, key, JSON value, tags, TTL, provenance | SQLite record | local SQLite write | stable id, timestamps, provenance |
 | Recall | id, text, metadata, embedding backend, scored query results | ranked recall results and diagnostics for weak matches, near ties, recency/importance dominance | local SQLite vector write; diagnostics are side-effect free | deterministic local hash embeddings plus replayable score breakdowns |
 | Git Snapshot | memory records, namespace, text or JSON value | deterministic Markdown files plus manifest | optional local file writes | stable paths, sorted JSON, SHA-256 content hashes |
+| Retention Plan | memory/session records plus TTL, tag, importance, and count policy | keep/archive/delete plan with reason codes and policy hash | None | deterministic side-effect-free pruning receipt before mutation |
 | Reflect | session id, transcript turns, tags, correlation ids | summary, facts, decisions, open questions | long-term + recall writes, telemetry | transcript SHA-256 and provenance |
 | Session | session id, full transcript, state snapshot, state write patch, optional parent session lineage, TTL, lineage records selected for resume | SQLite session record, state-write receipts, root→leaf lineage chains, budgeted resume prompt blocks with skip receipts | local SQLite write; resume-context rendering is side-effect free | full transcript + state for deterministic resumption; replayable shared-state writes; ancestry across compression/fork handoffs; deterministic context-window receipts |
 
@@ -28,6 +29,7 @@ Local-first memory primitives for SoulForge agents. Memory is explicit infrastru
 | Recall Diagnostics | `src/recall-diagnostics.ts` | Side-effect-free audit for recall ranking certainty: weak semantic winners, near ties, recency dominance, and importance dominance. |
 | Git Snapshot | `src/git-snapshot.ts` | Renders selected memory records into deterministic, git-trackable Markdown files plus a manifest and write receipt. |
 | Snapshot Diff | `src/snapshot-diff.ts` | Compares two git snapshot manifests and reports added, removed, modified, unchanged, and per-namespace memory drift before commit. |
+| Retention Plan | `src/retention-plan.ts` | Builds side-effect-free keep/archive/delete plans from TTLs, tags, importance, and max-record budgets before callers prune memory. |
 | Reflect | `src/reflect.ts` | Manual transcript summarization into long-term memory and recall. |
 | Promotion Planner | `src/promotion.ts` | Deterministically maps explicit tier-promotion signals into replayable memory actions before callers mutate storage. |
 | Session | `src/session-store.ts`, `src/session-resume-context.ts` | Full session persistence — save and resume complete transcripts + state snapshots; `writeState()` updates shared session state with replayable receipts without rewriting transcript history; `lineage()` returns available parent→child ancestry across compression or fork boundaries; `buildSessionResumeContext()` turns lineage records into a budgeted prompt block with deterministic skip receipts. |
@@ -61,12 +63,13 @@ npx tsx memory/examples/memory-blocks.ts
 npx tsx memory/examples/model-context.ts
 npx tsx memory/examples/git-snapshot.ts
 npx tsx memory/examples/snapshot-diff.ts
+npx tsx memory/examples/retention-plan.ts
 npx tsx memory/examples/recall-diagnostics.ts
 npx tsx memory/examples/recall-context.ts
 npx tsx memory/examples/write-queue.ts
 ```
 
-The git-snapshot example renders selected memory records into a temporary git-trackable folder, writes deterministic Markdown plus `manifest.json`, prints the write receipt, and removes the temp folder. The snapshot-diff example compares two manifests and prints changed memory files by namespace so an operator can review memory drift before committing. The recall-diagnostics example queries two memories, prints contribution breakdowns, and flags whether ranking certainty is safe to hand to an agent. The recall-context example converts scored recall results into a bounded prompt block with provenance headers and skip receipts. The write-queue example queues a long-term memory write, drains it at a safe boundary, and prints queued/written receipts.
+The git-snapshot example renders selected memory records into a temporary git-trackable folder, writes deterministic Markdown plus `manifest.json`, prints the write receipt, and removes the temp folder. The snapshot-diff example compares two manifests and prints changed memory files by namespace so an operator can review memory drift before committing. The retention-plan example produces a side-effect-free keep/archive/delete pruning plan with reason codes and a policy hash before any storage mutation. The recall-diagnostics example queries two memories, prints contribution breakdowns, and flags whether ranking certainty is safe to hand to an agent. The recall-context example converts scored recall results into a bounded prompt block with provenance headers and skip receipts. The write-queue example queues a long-term memory write, drains it at a safe boundary, and prints queued/written receipts.
 
 The state-schema example parses a soul frontmatter contract, prints a validation receipt for a runtime state snapshot, and validates a proposed state-write patch before a shared session mutation. The memory-blocks example validates labeled in-context memory before prompt injection and renders deterministic prompt sections. The model-context example compiles rich application memory into lean model messages with skipped-message receipts. The self-edit example writes a preference through the explicit memory tool boundary and prints its receipt. The procedural-memory example parses a skill-shaped procedure into a replayable memory record and prompt block. The promotion-plan example turns tier-promotion signals into deterministic actions without touching storage. The session-state example demonstrates a specialist writing shared state into a persisted session without rewriting transcript history. The session-lineage example shows a compressed/forked session chain resolving from root to leaf. The session-resume-context example turns that lineage into a bounded prompt block so full-history resume has the same budget and skip receipts as recall/model-context compilation.
 
@@ -92,12 +95,14 @@ import {
   diagnoseRecallResults,
   executeSelfEditMemoryTool,
   formatGitMemorySnapshotDiff,
+  formatRetentionPlan,
   LongTermMemoryStore,
   MemoryWriteQueue,
   parseSoulMemoryBlocks,
   parseSoulStateSchema,
   parseProceduralMemoryDocument,
   planMemoryPromotion,
+  planMemoryRetention,
   ReflectionPipeline,
   renderMemoryBlockPrompt,
   renderRecallContext,
@@ -166,6 +171,12 @@ const beforeSnapshot = buildGitMemorySnapshot([{ id: "decision", namespace: "dec
 const afterSnapshot = buildGitMemorySnapshot([{ id: "decision", namespace: "decisions", text: "Use SQLite with manifests." }]);
 const diff = diffGitMemorySnapshots(beforeSnapshot.manifest, afterSnapshot.manifest);
 console.log(formatGitMemorySnapshotDiff(diff, "memory export"));
+
+const retention = planMemoryRetention([
+  { id: "decision", namespace: "decisions", updatedAt: "2026-01-01T00:00:00Z", importance: 0.2 },
+  { id: "profile", namespace: "profile", tags: ["core"], updatedAt: "2026-01-01T00:00:00Z" }
+], { now: "2026-03-01T00:00:00Z", archiveAfterMs: 14 * 24 * 60 * 60 * 1000, lowImportanceThreshold: 0.3, protectedTags: ["core"] });
+console.log(formatRetentionPlan(retention, "memory retention"));
 
 const reflection = new ReflectionPipeline({ longTerm, recall });
 reflection.run({

@@ -135,6 +135,7 @@ export type {
 } from "./promotion.js";
 export { buildGitMemorySnapshot, writeGitMemorySnapshot } from "./git-snapshot.js";
 export { diffGitMemorySnapshots, formatGitMemorySnapshotDiff } from "./snapshot-diff.js";
+export { formatRetentionPlan, planMemoryRetention } from "./retention-plan.js";
 export type {
   GitMemoryRecord,
   GitMemorySnapshot,
@@ -151,3 +152,11 @@ export type {
   GitMemorySnapshotFileChange,
   GitMemorySnapshotNamespaceDiff
 } from "./snapshot-diff.js";
+export type {
+  RetentionAction,
+  RetentionDecision,
+  RetentionPlan,
+  RetentionPolicy,
+  RetentionReasonCode,
+  RetentionRecord
+} from "./retention-plan.js";
