@@ -101,6 +101,7 @@
         "tools/wallet-profiler/",
         "tools/worker-contract-validator/",
         "tools/workflow-checkpointer/",
+        "tools/workflow-manifest/",
         "tools/workflow-runner/",
         "tools/workflow-validator/"
       ],
@@ -111,6 +112,8 @@
         "schema-validated tool results",
         "compiled planning directives",
         "replayable scratchpad action plans",
+        "data-only workflow manifests",
+        "workflow manifest breaking-change diffs",
         "network-aware capability matrices",
         "tool taxonomy buckets",
         "redacted endpoint request plans",

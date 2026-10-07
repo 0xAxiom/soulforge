@@ -136,6 +136,8 @@ Every multi-step soul faces a structural choice: does the model control the sequ
 
 **Checkpoint after every step.** A deterministic workflow without checkpoints cannot be debugged or resumed. The checkpoint is a serialized copy of the handoff record after a successful step — enough to restart from that point without re-running earlier steps. For batch or parallel super-steps, completed sibling step receipts are pending-writes records: resuming must skip every step whose checkpoint already exists and run only the missing siblings. `tools/workflow-checkpointer` implements this with `writeCheckpointOnce`, `planPendingWritesRecovery`, and `shouldSkipCompletedStep`.
 
+**Export the workflow contract separately from executable code.** A `WorkflowDefinition` contains `run` functions, so the executable object is not a safe registry artifact. `tools/workflow-manifest` emits a data-only manifest with ordered step names, event sockets, optional input/output key annotations, and SHA-256 implementation hashes; its diff report marks socket/shape drift as breaking while keeping source code out of the artifact.
+
 Reference implementation: `tools/tool-planner` owns turn-by-turn planned tool calls. `tools/codeact-planner` owns the narrower CodeAct surface: when the dependency graph is already known, it validates the declared reads/writes and emits one hashed program artifact instead of asking the model to drive every intermediate observation. `tools/planning-contract` bridges soul-level planning posture to execution by compiling `planning` frontmatter and by rendering caller-declared GOAP scratchpad action plans with named subgoals, reasons, fallback text, and optional read/write keys before tool dispatch.
 
 ## Multi-Agent Delegation Modes
