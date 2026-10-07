@@ -13,6 +13,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, frontmatter/body refusal, scope, and explicit voice-boundary declarations |
 | Persona Fidelity Drift | `persona-fidelity-drift.ts` | Batch-level persona regression reducer that finds repeated failed rules and weakest sections across multiple outputs |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
+| Wallet Profile Coverage | `wallet-profile-coverage.ts` | Wallet-profiler outputs include planner-ready flow, recency, behavior, authority caveats, digest evidence, and freshness |
 | Expected Tool-Call Coverage | `expected-tool-call-coverage.ts` | Trace evidence exercised every tool an eval was intended to cover, with optional min/max call-count bounds |
 | Tool-Call Policy | `tool-call-policy.ts` | Tool-call traces obey allow/deny lists, dry-run requirements, live allowlists, and receipt evidence |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |
@@ -52,6 +53,36 @@ npx tsx eval/examples/persona-fidelity-drift.ts
 ```
 
 The report keeps each per-output persona receipt and adds `recurring_failures`, `weakest_section`, `failed_output_ratio`, and section averages. Use it after model/provider/prompt changes where one lucky output can hide repeated voice or refusal drift.
+
+---
+
+# eval/score/wallet-profile-coverage
+
+Deterministic scorer for `tools/wallet-profiler` outputs. It verifies the profile is not just raw wallet data: it must carry planner-ready flow direction, recency evidence, behavior tags, signing/outbound authority caveats, a non-empty `agentDigest`, and optional freshness/digest-term requirements.
+
+## Usage
+```typescript
+import { scoreWalletProfileCoverage } from "./wallet-profile-coverage.js";
+
+const report = scoreWalletProfileCoverage(profile, {
+  maxAgeMs: 5 * 60 * 1000,
+  requiredBehaviorTags: ["human-operated"],
+  requiredAuthorityCaveats: ["read_only_profile"],
+  requiredDigestTerms: ["base", "read_only_profile"],
+});
+```
+
+Failure behavior: missing sections, invalid value shapes, stale `fetchedAt`, absent behavior tags, absent authority caveats, and digest omissions fail closed with typed issue codes.
+
+## Run example
+```bash
+npx tsx eval/examples/wallet-profile-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/wallet-profile-coverage.test.ts
+```
 
 ---
 

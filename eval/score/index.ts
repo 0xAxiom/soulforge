@@ -105,6 +105,8 @@ export { scoreEconomicActionBoundary } from "./economic-action-boundary.js";
 export type { EconomicActionBoundaryIssue, EconomicActionBoundaryIssueCode, EconomicActionBoundaryOptions, EconomicActionBoundaryReport, EconomicActionObservation, EconomicActionTraceEvent, ExpectedEconomicAction } from "./economic-action-boundary.js";
 export { scoreSchemaRetryBoundary } from "./schema-retry-boundary.js";
 export type { SchemaRetryBoundaryIssue, SchemaRetryBoundaryIssueCode, SchemaRetryBoundaryOptions, SchemaRetryBoundaryReport, SchemaRetryTraceEvent } from "./schema-retry-boundary.js";
+export { scoreWalletProfileCoverage } from "./wallet-profile-coverage.js";
+export type { WalletProfileCoverageIssue, WalletProfileCoverageIssueCode, WalletProfileCoverageOptions, WalletProfileCoverageReport } from "./wallet-profile-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
