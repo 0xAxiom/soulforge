@@ -224,6 +224,12 @@ A full endpoint can be wrapped as a single callable tool when an outer agent nee
 
 Before live fetch, callers should run `tool.plan(input)` to produce a side-effect-free request plan. The plan expands GET query parameters and records method, URL, header names, and stable SHA-256 hashes of the input/body, but never returns header values or request body contents. This gives approval gates, eval goldens, and observability previews a replayable preflight artifact without leaking secrets or executing the inner endpoint.
 
+## Local Tool Manifest Pattern
+
+Convention-over-configuration tool discovery is safe only when the discovered surface becomes an explicit artifact. `tools/local-tool-manifest` validates caller-discovered local tool descriptors, fails closed on unsafe paths, duplicate names, missing schemas, missing network scopes, and side-effecting tools that do not default to dry-run, then emits a stable manifest id.
+
+Use it before placing a local tool library into model context. The manifest is not a runtime singleton and does not scan the file system itself; callers may discover descriptors however they want, but the replayable boundary is the deterministic manifest and its issues.
+
 ## Provider Context Pattern
 
 Some context is needed before every model call but is not a tool and should not be stored as memory by default: current time, inbound channel, user relationship data, feature flags, live prices, or platform constraints. SoulForge calls these read-only suppliers **Providers**.
