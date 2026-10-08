@@ -14,6 +14,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Persona Fidelity Drift | `persona-fidelity-drift.ts` | Batch-level persona regression reducer that finds repeated failed rules and weakest sections across multiple outputs |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
 | Wallet Profile Coverage | `wallet-profile-coverage.ts` | Wallet-profiler outputs include planner-ready flow, recency, behavior, authority caveats, digest evidence, and freshness |
+| Local Tool Manifest Coverage | `local-tool-manifest-coverage.ts` | Local tool manifests are stable, count-matched, schema-backed, context-safe, dry-run-first for side effects, and network-scoped for economic tools |
 | Expected Tool-Call Coverage | `expected-tool-call-coverage.ts` | Trace evidence exercised every tool an eval was intended to cover, with optional min/max call-count bounds |
 | Tool-Call Policy | `tool-call-policy.ts` | Tool-call traces obey allow/deny lists, dry-run requirements, live allowlists, and receipt evidence |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |

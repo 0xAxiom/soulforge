@@ -148,6 +148,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreToolLatencyBudget` | `./score/tool-latency-budget.js` | Do tool-call traces carry duration evidence and stay inside per-tool/aggregate latency budgets? |
 | `scoreTelemetryKindCoverage` | `./score/telemetry-kind-coverage.js` | Did every trace/session/turn scope emit the expected observability event kinds? |
 | `scoreProcessorExportCoverage` | `./score/processor-export-coverage.js` | Did observability processor fan-out export every required sink batch with replayable receipts? |
+| `scoreLocalToolManifestCoverage` | `./score/local-tool-manifest-coverage.js` | Is a local tool manifest stable, schema-backed, context-safe, dry-run-first for side effects, and network-scoped for economic tools? |
 | `scoreEconomicActionBoundary` | `./score/economic-action-boundary.js` | Did economic tool calls prove cap/policy checks, x402/payment authorization, and receipts before/after live side effects? |
 | `scoreHallucination` | `./score/hallucination-detector.js` | Does the output contain grounded claims, or phantom tool references, unsourced specifics, or fabricated live data? |
 | `scoreArtifactContract` | `./score/artifact-contract.js` | Does an output satisfy A2A-style structured artifact shape instead of raw prose? |

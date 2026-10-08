@@ -228,7 +228,7 @@ Before live fetch, callers should run `tool.plan(input)` to produce a side-effec
 
 Convention-over-configuration tool discovery is safe only when the discovered surface becomes an explicit artifact. `tools/local-tool-manifest` validates caller-discovered local tool descriptors, fails closed on unsafe paths, duplicate names, missing schemas, missing network scopes, and side-effecting tools that do not default to dry-run, then emits a stable manifest id.
 
-Use it before placing a local tool library into model context. The manifest is not a runtime singleton and does not scan the file system itself; callers may discover descriptors however they want, but the replayable boundary is the deterministic manifest and its issues.
+Use it before placing a local tool library into model context. The manifest is not a runtime singleton and does not scan the file system itself; callers may discover descriptors however they want, but the replayable boundary is the deterministic manifest and its issues. `eval/score/local-tool-manifest-coverage.ts` verifies that boundary stays model-context safe: stable id, count-matched entries, schemas, dry-run defaults for side effects, economic network scopes, and manifest-level issue echoing.
 
 ## Provider Context Pattern
 
