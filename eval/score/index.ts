@@ -109,6 +109,8 @@ export { scoreWalletProfileCoverage } from "./wallet-profile-coverage.js";
 export type { WalletProfileCoverageIssue, WalletProfileCoverageIssueCode, WalletProfileCoverageOptions, WalletProfileCoverageReport } from "./wallet-profile-coverage.js";
 export { scoreLocalToolManifestCoverage } from "./local-tool-manifest-coverage.js";
 export type { LocalToolManifestCoverageIssue, LocalToolManifestCoverageIssueCode, LocalToolManifestCoverageOptions, LocalToolManifestCoverageReport } from "./local-tool-manifest-coverage.js";
+export { scoreKnowledgeRetrievalCoverage } from "./knowledge-retrieval-coverage.js";
+export type { KnowledgeRetrievalCoverageIssue, KnowledgeRetrievalCoverageIssueCode, KnowledgeRetrievalCoverageOptions, KnowledgeRetrievalCoverageReport } from "./knowledge-retrieval-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
