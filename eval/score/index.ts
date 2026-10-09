@@ -111,6 +111,8 @@ export { scoreLocalToolManifestCoverage } from "./local-tool-manifest-coverage.j
 export type { LocalToolManifestCoverageIssue, LocalToolManifestCoverageIssueCode, LocalToolManifestCoverageOptions, LocalToolManifestCoverageReport } from "./local-tool-manifest-coverage.js";
 export { scoreKnowledgeRetrievalCoverage } from "./knowledge-retrieval-coverage.js";
 export type { KnowledgeRetrievalCoverageIssue, KnowledgeRetrievalCoverageIssueCode, KnowledgeRetrievalCoverageOptions, KnowledgeRetrievalCoverageReport } from "./knowledge-retrieval-coverage.js";
+export { scoreRecallRankingCoverage } from "./recall-ranking-coverage.js";
+export type { RecallRankingCoverageIssue, RecallRankingCoverageIssueCode, RecallRankingCoverageOptions, RecallRankingCoverageReport } from "./recall-ranking-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
