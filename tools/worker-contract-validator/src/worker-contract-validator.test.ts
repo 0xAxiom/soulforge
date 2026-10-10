@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { inspectWorkerContract, validateWorkerContract } from "./index.js";
+import { inspectWorkerContract, validateWorkerContract, validateWorkerDispatchPayload } from "./index.js";
 
 const REPO_ROOT = resolve(new URL("../../../", import.meta.url).pathname);
 
@@ -91,5 +91,33 @@ version: 0.1.0
     expect(contract.dispatch_ready).toBe(false);
     expect(contract.issues.map((entry) => entry.code)).toContain("duplicate_input");
     expect(contract.issues.map((entry) => entry.code)).toContain("duplicate_output");
+  });
+
+  it("validates dispatch payloads against required inputs and simple declared types", () => {
+    const result = validateWorkerContract({
+      soulPath: resolve(REPO_ROOT, "souls/examples/role-specialist-soul.md"),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error);
+
+    const valid = validateWorkerDispatchPayload(result.contract, {
+      task_id: "dispatch-1",
+      topic: "x402 receipts",
+      depth: "deep",
+      output_format: "bullets",
+    });
+    expect(valid.passed).toBe(true);
+    expect(valid.issues).toEqual([]);
+    expect(valid.accepted_inputs).toEqual(expect.arrayContaining(["task_id", "topic", "depth"]));
+
+    const invalid = validateWorkerDispatchPayload(result.contract, {
+      task_id: 42,
+      topic: "x402 receipts",
+      depth: "medium",
+      extra: "not declared",
+    });
+    expect(invalid.passed).toBe(false);
+    expect(invalid.unknown_inputs).toEqual(["extra"]);
+    expect(invalid.issues.map((entry) => entry.code)).toEqual(expect.arrayContaining(["type_mismatch", "unknown_input"]));
   });
 });

@@ -29,6 +29,20 @@ export interface WorkerContract {
   readonly issues: readonly WorkerContractIssue[];
 }
 
+export interface WorkerPayloadIssue {
+  readonly code: "missing_required_input" | "unknown_input" | "type_mismatch" | "invalid_payload";
+  readonly path: string;
+  readonly message: string;
+}
+
+export interface WorkerPayloadValidationReport {
+  readonly passed: boolean;
+  readonly issues: readonly WorkerPayloadIssue[];
+  readonly accepted_inputs: readonly string[];
+  readonly missing_inputs: readonly string[];
+  readonly unknown_inputs: readonly string[];
+}
+
 export type WorkerContractResult =
   | { readonly ok: true; readonly contract: WorkerContract }
   | { readonly ok: false; readonly error: string };
@@ -136,6 +150,49 @@ export function formatWorkerContract(contract: WorkerContract): string {
   return lines.join("\n");
 }
 
+export function validateWorkerDispatchPayload(contract: WorkerContract, payload: unknown): WorkerPayloadValidationReport {
+  const issues: WorkerPayloadIssue[] = [];
+  if (!isRecord(payload)) {
+    return {
+      passed: false,
+      issues: [{ code: "invalid_payload", path: "$", message: "worker dispatch payload must be an object" }],
+      accepted_inputs: contract.inputs.map((field) => field.name).sort(),
+      missing_inputs: contract.inputs.filter((field) => field.required === true).map((field) => field.name).sort(),
+      unknown_inputs: [],
+    };
+  }
+
+  const inputNames = new Set(contract.inputs.map((field) => field.name));
+  const missingInputs: string[] = [];
+  const unknownInputs = Object.keys(payload).filter((key) => !inputNames.has(key)).sort();
+
+  for (const key of unknownInputs) {
+    issues.push({ code: "unknown_input", path: key, message: `payload includes undeclared worker input: ${key}` });
+  }
+
+  for (const field of contract.inputs) {
+    const value = payload[field.name];
+    if (value === undefined || value === null) {
+      if (field.required === true) {
+        missingInputs.push(field.name);
+        issues.push({ code: "missing_required_input", path: field.name, message: `missing required worker input: ${field.name}` });
+      }
+      continue;
+    }
+    if (!matchesDeclaredType(value, field.type)) {
+      issues.push({ code: "type_mismatch", path: field.name, message: `input ${field.name} does not match declared type ${field.type}` });
+    }
+  }
+
+  return {
+    passed: issues.length === 0,
+    issues,
+    accepted_inputs: [...inputNames].sort(),
+    missing_inputs: missingInputs.sort(),
+    unknown_inputs: unknownInputs,
+  };
+}
+
 function parseContractFields(signature: string, direction: ContractFieldDirection, issues: WorkerContractIssue[]): ContractField[] {
   const table = findTable(signature, direction);
   if (table === null) return [];
@@ -206,6 +263,32 @@ function safeFrontmatter(raw: string): Map<string, string | string[]> {
   } catch {
     return new Map<string, string | string[]>();
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function matchesDeclaredType(value: unknown, declaredType: string): boolean {
+  const normalized = declaredType.trim().replace(/`/gu, "");
+  if (normalized.length === 0 || normalized === "unknown" || normalized === "any") return true;
+  if (isStringLiteralUnion(normalized)) return matchesStringLiteralUnion(value, normalized);
+  if (/^string(?:\[\])?$/u.test(normalized)) return Array.isArray(value) ? value.every((item) => typeof item === "string") : typeof value === "string";
+  if (/^(number|integer)$/u.test(normalized)) return typeof value === "number" && Number.isFinite(value) && (normalized !== "integer" || Number.isInteger(value));
+  if (normalized === "boolean") return typeof value === "boolean";
+  if (normalized === "object" || normalized === "Record<string, unknown>" || normalized === "Record<string,unknown>") return isRecord(value);
+  if (normalized.endsWith("[]")) return Array.isArray(value);
+  return true;
+}
+
+function isStringLiteralUnion(declaredType: string): boolean {
+  return declaredType.split("|").every((part) => /^\s*["'][^"']+["']\s*$/u.test(part));
+}
+
+function matchesStringLiteralUnion(value: unknown, declaredType: string): boolean {
+  if (typeof value !== "string") return false;
+  const allowed = declaredType.split("|").map((part) => part.trim().replace(/^['"]|['"]$/gu, ""));
+  return allowed.includes(value);
 }
 
 function parseFrontmatter(raw: string): Map<string, string | string[]> {

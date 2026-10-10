@@ -14,11 +14,12 @@ CrewAI's role/goal/backstory pattern makes workers easy to name, but production 
 | --- | --- | --- | --- | --- |
 | `validateWorkerContract` | path to a soul markdown file, optional requirements | `WorkerContractResult` with parsed inputs/outputs and issues | File read only | Deterministic given same soul |
 | `inspectWorkerContract` | raw soul markdown, source label, optional requirements | `WorkerContract` | None | Deterministic pure function |
+| `validateWorkerDispatchPayload` | parsed `WorkerContract` plus candidate dispatch payload | `WorkerPayloadValidationReport` with missing, unknown, and simple type issues | None | Deterministic pure function |
 
 ## API
 
 ```ts
-import { validateWorkerContract, formatWorkerContract } from "./tools/worker-contract-validator/src/index.js";
+import { validateWorkerContract, validateWorkerDispatchPayload, formatWorkerContract } from "./tools/worker-contract-validator/src/index.js";
 
 const result = validateWorkerContract({
   soulPath: "souls/examples/role-specialist-soul.md",
@@ -30,6 +31,15 @@ if (!result.contract.dispatch_ready) {
 }
 
 console.log(formatWorkerContract(result.contract));
+
+const payloadReport = validateWorkerDispatchPayload(result.contract, {
+  task_id: "dispatch-1",
+  topic: "x402 receipts",
+  depth: "deep",
+});
+if (!payloadReport.passed) {
+  console.error(payloadReport.issues);
+}
 ```
 
 ## What it checks
@@ -42,6 +52,9 @@ console.log(formatWorkerContract(result.contract));
 - duplicate input/output names fail closed
 - worker/hierarchical souls require `task_id` input and should echo `task_id` output for correlation
 - optional `requireWorkerTag` enforces worker/specialist/hierarchical tags
+- dispatch payloads are objects with declared inputs only
+- required inputs are present before orchestrator dispatch
+- simple declared types (`string`, `number`, `integer`, `boolean`, arrays, objects, and string literal unions) match payload values
 
 ## Expected signature table shapes
 
