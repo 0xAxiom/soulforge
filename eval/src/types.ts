@@ -38,7 +38,8 @@ export type ScorerKind =
   | "processor_export_coverage"
   | "coordination_mode_coverage"
   | "economic_action_boundary"
-  | "schema_retry_boundary";
+  | "schema_retry_boundary"
+  | "tool_selection_brief_coverage";
 
 export interface GoldenCriterion {
   readonly name: string;
@@ -176,6 +177,18 @@ export interface GoldenCriterion {
   readonly require_schema_retry_receipt?: boolean;
   /** For schema_retry_boundary: permit response_sent before final valid output. Defaults false. */
   readonly allow_response_before_valid_output?: boolean;
+  /** For tool_selection_brief_coverage: tools that must appear in planner selection output. */
+  readonly expected_tool_selection_briefs?: readonly (string | { readonly tool: string; readonly requireReady?: boolean; readonly allowedSideEffectClasses?: readonly string[] })[];
+  /** For tool_selection_brief_coverage: minimum ranked candidates required. */
+  readonly min_tool_selection_candidates?: number;
+  /** For tool_selection_brief_coverage: require schema_readiness/status evidence. Defaults true. */
+  readonly require_tool_selection_schema_readiness?: boolean;
+  /** For tool_selection_brief_coverage: require side_effect_class evidence. Defaults true. */
+  readonly require_tool_selection_side_effect_class?: boolean;
+  /** For tool_selection_brief_coverage: require a reason/rationale for every candidate. Defaults true. */
+  readonly require_tool_selection_reason?: boolean;
+  /** For tool_selection_brief_coverage: side-effecting tools must default to dry_run. Defaults true. */
+  readonly require_tool_selection_dry_run_default?: boolean;
   /** For typed_assertion: machine-readable metric assertions over JSON output. */
   readonly typed_assertions?: readonly {
     readonly name?: string;

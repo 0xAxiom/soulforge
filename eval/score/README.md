@@ -17,6 +17,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Local Tool Manifest Coverage | `local-tool-manifest-coverage.ts` | Local tool manifests are stable, count-matched, schema-backed, context-safe, dry-run-first for side effects, and network-scoped for economic tools |
 | Knowledge Retrieval Coverage | `knowledge-retrieval-coverage.ts` | Knowledge-retriever outputs include expected corpus documents, matched terms, chunk provenance, excerpts, and deterministic score components |
 | Recall Ranking Coverage | `recall-ranking-coverage.ts` | Recall query outputs expose expected memories, provenance, semantic/recency/importance score components, normalized weights, and matching composite scores |
+| Tool Selection Brief Coverage | `tool-selection-brief-coverage.ts` | Planner/tool-selector outputs expose candidate names, reasons, schema readiness, side-effect classes, dry-run defaults, and expected tools |
 | Expected Tool-Call Coverage | `expected-tool-call-coverage.ts` | Trace evidence exercised every tool an eval was intended to cover, with optional min/max call-count bounds |
 | Tool-Call Policy | `tool-call-policy.ts` | Tool-call traces obey allow/deny lists, dry-run requirements, live allowlists, and receipt evidence |
 | Planning Trace | `planning-trace.ts` | A scratchpad/plan event exists before tool calls and does not leak into final output |

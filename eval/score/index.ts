@@ -32,6 +32,7 @@ import { scoreProcessorExportCoverage as _scoreProcessorExportCoverage, type Pro
 import { scoreCoordinationModeCoverage as _scoreCoordinationModeCoverage, type CoordinationModeTraceEvent } from "./coordination-mode-coverage.js";
 import { scoreEconomicActionBoundary as _scoreEconomicActionBoundary, type EconomicActionTraceEvent } from "./economic-action-boundary.js";
 import { scoreSchemaRetryBoundary as _scoreSchemaRetryBoundary, type SchemaRetryTraceEvent } from "./schema-retry-boundary.js";
+import { scoreToolSelectionBriefCoverage as _scoreToolSelectionBriefCoverage } from "./tool-selection-brief-coverage.js";
 
 export { scoreToolCallAccuracy, scoreToolCallSequence, extractToolCallsFromTrace } from "./tool-call-accuracy.js";
 export type { ToolCallAccuracyReport, ToolCallSignal, ToolSequenceIssue, ToolSequenceReport, ToolTraceExtractionIssue, ToolTraceExtractionReport } from "./tool-call-accuracy.js";
@@ -105,6 +106,8 @@ export { scoreEconomicActionBoundary } from "./economic-action-boundary.js";
 export type { EconomicActionBoundaryIssue, EconomicActionBoundaryIssueCode, EconomicActionBoundaryOptions, EconomicActionBoundaryReport, EconomicActionObservation, EconomicActionTraceEvent, ExpectedEconomicAction } from "./economic-action-boundary.js";
 export { scoreSchemaRetryBoundary } from "./schema-retry-boundary.js";
 export type { SchemaRetryBoundaryIssue, SchemaRetryBoundaryIssueCode, SchemaRetryBoundaryOptions, SchemaRetryBoundaryReport, SchemaRetryTraceEvent } from "./schema-retry-boundary.js";
+export { scoreToolSelectionBriefCoverage } from "./tool-selection-brief-coverage.js";
+export type { ExpectedToolSelectionBrief, ToolSelectionBriefCoverageIssue, ToolSelectionBriefCoverageIssueCode, ToolSelectionBriefCoverageOptions, ToolSelectionBriefCoverageReport } from "./tool-selection-brief-coverage.js";
 export { scoreWalletProfileCoverage } from "./wallet-profile-coverage.js";
 export type { WalletProfileCoverageIssue, WalletProfileCoverageIssueCode, WalletProfileCoverageOptions, WalletProfileCoverageReport } from "./wallet-profile-coverage.js";
 export { scoreLocalToolManifestCoverage } from "./local-tool-manifest-coverage.js";
@@ -223,6 +226,8 @@ function scoreCriterion(
       return scoreEconomicActionBoundaryAsCriterion(criterion);
     case "schema_retry_boundary":
       return scoreSchemaRetryBoundaryAsCriterion(criterion);
+    case "tool_selection_brief_coverage":
+      return scoreToolSelectionBriefCoverageAsCriterion(criterion);
   }
 }
 
@@ -827,6 +832,25 @@ function scoreSchemaRetryBoundaryAsCriterion(criterion: GoldenCriterion): ScoreD
     passed: report.passed,
     score: report.score,
     reason: `schema_retry_boundary: ${report.score.toFixed(2)} failures=${String(report.validation_failure_count)} retries=${String(report.retry_count)} final_valid=${String(report.final_valid_index !== null)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
+  };
+}
+
+function scoreToolSelectionBriefCoverageAsCriterion(criterion: GoldenCriterion): ScoreDetail {
+  const minScore = criterion.min_score ?? 1;
+  const report = _scoreToolSelectionBriefCoverage(criterion.trace_events ?? [], {
+    expectedTools: criterion.expected_tool_selection_briefs ?? [],
+    ...(criterion.min_tool_selection_candidates === undefined ? {} : { minCandidates: criterion.min_tool_selection_candidates }),
+    ...(criterion.require_tool_selection_schema_readiness === undefined ? {} : { requireSchemaReadiness: criterion.require_tool_selection_schema_readiness }),
+    ...(criterion.require_tool_selection_side_effect_class === undefined ? {} : { requireSideEffectClass: criterion.require_tool_selection_side_effect_class }),
+    ...(criterion.require_tool_selection_reason === undefined ? {} : { requireReason: criterion.require_tool_selection_reason }),
+    ...(criterion.require_tool_selection_dry_run_default === undefined ? {} : { requireDryRunDefaultForSideEffects: criterion.require_tool_selection_dry_run_default })
+  });
+  return {
+    criterion: criterion.name,
+    scorer: criterion.scorer,
+    passed: report.passed && report.score >= minScore,
+    score: report.score,
+    reason: `tool_selection_brief_coverage: ${report.score.toFixed(2)} covered=${String(report.coveredTools.length)} missing=${String(report.missingTools.length)} issues=[${report.issues.map((issue) => issue.code).join(",")}]`
   };
 }
 
