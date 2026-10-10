@@ -16,13 +16,18 @@ Before changing architecture boundaries, module ownership, or cross-primitive da
   "side_effect_order": ["validate input", "open receipt sink", "perform side effect", "persist final receipt", "flush before response"],
   "validation_before_side_effects": true,
   "receipt_persistence_before_side_effect_claim": true,
+  "receipt_redaction": {
+    "raw_prompt_or_secret_fields_allowed": false,
+    "forbidden_fields": ["raw_prompt", "raw_untrusted_context", "authorization", "api_key", "payment_header", "private_key", "secret_env"],
+    "allowed_payload_shapes": ["hash", "stable enum", "bucket", "error code", "relative path"]
+  },
   "docs_to_update": ["nearest README", ".ai/repo-map.json when paths change"],
   "verification_commands": ["npm run test -- tools/registry-scanner"],
   "blocker_reason": null
 }
 ```
 
-Set `architecture_ready_status` to `"blocked"` and fill `blocker_reason` before implementation when ownership is ambiguous, a request creates a new top-level path without updating `README.md`, `docs/ARCHITECTURE.md`, and `.ai/repo-map.json`, the output contract is missing, credentials/network/write/spend side effects would happen before validation, the receipt sink/final receipt/flush order is not explicit, or the change would claim a side effect completed before durable receipt persistence is named.
+Set `architecture_ready_status` to `"blocked"`, keep `receipt_redaction.raw_prompt_or_secret_fields_allowed` false, and fill `blocker_reason` before implementation when ownership is ambiguous, a request creates a new top-level path without updating `README.md`, `docs/ARCHITECTURE.md`, and `.ai/repo-map.json`, the output contract is missing, credentials/network/write/spend side effects would happen before validation, the receipt sink/final receipt/flush order is not explicit, receipts would persist raw prompts, raw untrusted context, authorization headers, API keys, payment headers, private keys, or secret environment values instead of hashes/buckets/stable enums/error codes/relative paths, or the change would claim a side effect completed before durable receipt persistence is named.
 
 Implementation primitives:
 
