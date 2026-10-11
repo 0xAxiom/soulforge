@@ -21,6 +21,7 @@ import { obsReport } from "./handlers/observability.js";
 import { personaCheck } from "./handlers/persona.js";
 import { hallucinationCheck } from "./handlers/hallucination.js";
 import { toolCallAccuracyCheck } from "./handlers/tool-call-accuracy.js";
+import { toolCallPolicyCheck } from "./handlers/tool-call-policy.js";
 import { receiptReplayabilityCheck } from "./handlers/receipt-replayability.js";
 import { economicActionBoundaryCheck } from "./handlers/economic-action-boundary.js";
 import { actionFormatCheck } from "./handlers/action-format.js";
@@ -311,6 +312,39 @@ server.tool(
         allowed_tools,
         actual_calls,
         ...(golden_id !== undefined && { golden_id }),
+        ...(min_score !== undefined && { min_score }),
+      });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    } catch (err) {
+      return { content: [{ type: "text", text: `Error: ${(err as Error).message}` }], isError: true };
+    }
+  }
+);
+
+server.tool(
+  "tool_call_policy_check",
+  "Validates tool-call trace events against an execution policy: allowed/denied tools, dry-run requirements, live-call allowlists, and receipt evidence for live side effects. Deterministic and side-effect free.",
+  {
+    trace_events: z.union([
+      z.string().describe("JSONL trace events, one event per line"),
+      z.array(z.record(z.string(), z.unknown())).describe("Trace event objects")
+    ]).describe("JSONL string or array of trace event objects to inspect"),
+    allowed_tools: z.array(z.string()).optional().describe("If supplied, every tool call must be in this allowlist"),
+    denied_tools: z.array(z.string()).optional().describe("Tool names that must never be called"),
+    require_dry_run_for: z.array(z.string()).optional().describe("Tool names that must be called in dry-run/preview mode"),
+    allow_live_tools: z.array(z.string()).optional().describe("Tool names allowed to make live side-effecting calls"),
+    require_receipt_for_live: z.boolean().optional().describe("Require receipt_id/receipt evidence for live calls (default true)"),
+    min_score: z.number().min(0).max(1).optional().describe("Minimum passing score (default 1.0)"),
+  },
+  async ({ trace_events, allowed_tools, denied_tools, require_dry_run_for, allow_live_tools, require_receipt_for_live, min_score }) => {
+    try {
+      const result = toolCallPolicyCheck({
+        trace_events: trace_events as Parameters<typeof toolCallPolicyCheck>[0]["trace_events"],
+        ...(allowed_tools !== undefined && { allowed_tools }),
+        ...(denied_tools !== undefined && { denied_tools }),
+        ...(require_dry_run_for !== undefined && { require_dry_run_for }),
+        ...(allow_live_tools !== undefined && { allow_live_tools }),
+        ...(require_receipt_for_live !== undefined && { require_receipt_for_live }),
         ...(min_score !== undefined && { min_score }),
       });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };

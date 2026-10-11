@@ -16,6 +16,7 @@ import { socketValidate } from "../handlers/socket-validate.js";
 import { receiptReplayabilityCheck } from "../handlers/receipt-replayability.js";
 import { economicActionBoundaryCheck } from "../handlers/economic-action-boundary.js";
 import { actionFormatCheck } from "../handlers/action-format.js";
+import { toolCallPolicyCheck } from "../handlers/tool-call-policy.js";
 import { mcpJsonResource, mcpMarkdownResource, mcpResourceNotFound } from "../handlers/resource-response.js";
 
 // ── MCP resource response metadata ────────────────────────────────────────────
@@ -419,6 +420,44 @@ describe("memory handlers", () => {
         new Date(records[1]!.created_at).getTime()
       );
     }
+  });
+});
+
+// ── tool-call policy handler ──────────────────────────────────────────────────
+
+describe("tool_call_policy_check handler", () => {
+  it("passes authorized dry-run and receipt-backed live calls", () => {
+    const result = toolCallPolicyCheck({
+      allowed_tools: ["wallet-profiler", "x402-charge"],
+      require_dry_run_for: ["wallet-profiler"],
+      allow_live_tools: ["x402-charge"],
+      trace_events: [
+        { type: "tool_call", tool: "wallet-profiler", mode: "dry_run" },
+        { type: "tool_call", tool: "x402-charge", mode: "live", receipt_id: "rcpt-1" },
+      ],
+    });
+
+    expect(result.passed).toBe(true);
+    expect(result.score).toBe(1);
+    expect(result.tool_call_count).toBe(2);
+    expect(result.issues).toEqual([]);
+  });
+
+  it("fails denied tools and live calls without receipts", () => {
+    const result = toolCallPolicyCheck({
+      allowed_tools: ["bankr-swap"],
+      denied_tools: ["post-to-x"],
+      trace_events: [
+        { type: "tool_call", tool: "post-to-x", mode: "dry_run" },
+        { type: "tool_call", tool: "bankr-swap", mode: "live" },
+      ],
+    });
+
+    expect(result.passed).toBe(false);
+    expect(result.denied_count).toBe(1);
+    expect(result.live_without_receipt_count).toBe(1);
+    expect(result.issues.map((issue) => issue.code)).toContain("denied_tool_called");
+    expect(result.issues.map((issue) => issue.code)).toContain("live_without_receipt");
   });
 });
 

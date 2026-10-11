@@ -20,6 +20,7 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Tool | `persona_check` | Score whether agent output matches soul personality (Voice/Values/Refuses) |
 | Tool | `hallucination_check` | Detect hallucination signals in agent output — deterministic, no model required |
 | Tool | `tool_call_accuracy_check` | Validate tool invocations against an authorized list |
+| Tool | `tool_call_policy_check` | Validate trace events against allowed/denied tools, dry-run/live rules, and receipt-backed side effects |
 | Tool | `receipt_replayability_check` | Verify economic actions have matching durable replay receipts |
 | Tool | `economic_action_boundary_check` | Verify cap/payment/live-call/receipt ordering for economic traces |
 | Tool | `action_format_check` | Validate an output against a soul `action_format` contract or explicit `code`/`json`/`text` expectation |
@@ -94,6 +95,7 @@ The server listens on **stdio** by default — paste it into an MCP client confi
 - `soulforge://memory/modules` is the memory primitive discovery entrypoint. Clients can inspect persistence, recall, context, snapshot, and state modules with exact source/test/example paths before wiring agent state.
 - `soulforge://endpoints/primitives` is the endpoint primitive discovery entrypoint. Clients can choose source boundaries, runnable examples, and copyable templates with exact tests/commands before wiring an HTTP or local service surface.
 - `soulforge://research/notes` is the implementation-research discovery entrypoint. Clients can inspect prior framework notes and their extracted “what soulforge can learn” bullets before selecting a build target, without grepping the repo.
+- `tool_call_policy_check` is the MCP-safe runtime form of the tool-call policy scorer; call it on traces before trusting an agent to have stayed inside its tool allowlist, dry-run requirements, live-call allowlist, and receipt-backed side-effect boundary.
 - `receipt_replayability_check` is the MCP-safe runtime form of the receipt replayability scorer; call it on economic-action traces before reporting paid or on-chain execution as replayable.
 - `economic_action_boundary_check` is the MCP-safe runtime form of the economic-action boundary scorer; call it before trusting a paid/on-chain trace to prove cap checks, payment authorization, live side effects, and receipts happened in order.
 - `action_format_check` is the MCP-safe runtime form of the action-format scorer; call it before trusting a model output that must be machine-readable JSON/code or soul-declared text.
@@ -137,6 +139,7 @@ soulforge-mcp-server/
 │   ├── persona.ts          ← persona_check
 │   ├── hallucination.ts    ← hallucination_check
 │   ├── tool-call-accuracy.ts ← tool_call_accuracy_check
+│   ├── tool-call-policy.ts ← tool_call_policy_check
 │   ├── receipt-replayability.ts ← receipt_replayability_check
 │   ├── economic-action-boundary.ts ← economic_action_boundary_check
 │   └── action-format.ts    ← action_format_check
