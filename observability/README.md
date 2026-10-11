@@ -38,6 +38,7 @@ Local-first observability primitives for SoulForge agents. The default sink is a
 | Telemetry coverage | `src/telemetry-coverage.ts` | Audits trace/session scopes for required observability event kinds before an operator trusts replay completeness. |
 | Guardrail coverage | `src/guardrail-coverage.ts` | Audits guardrail telemetry against expected safety checks, block receipts, malformed events, and missing enforcement. |
 | Throughput dashboard | `src/throughput-dashboard.ts` | Counts event volume, success/failure rates, and per-minute throughput by standard operator dimensions. |
+| Idle gap audit | `src/idle-gap-audit.ts` | Finds long quiet gaps between trace events so stalled runs and missing receipts do not hide inside otherwise healthy telemetry. |
 | Availability SLO | `src/availability-slo.ts` | Computes success-rate and latency-SLO status plus error-budget remaining by standard operator dimensions. |
 | Error budget burn | `src/error-budget-burn.ts` | Compares short and long failure windows against an availability error budget and ranks paging/watch buckets by burn rate. |
 | Cost per success | `src/cost-per-success.ts` | Ranks spend against successful outcome counts so operators can spot paid loops with zero useful receipts. |
@@ -527,6 +528,26 @@ npx tsx observability/examples/throughput-dashboard.ts
 ```
 
 Failure behavior: invalid clocks, windows, or limits throw synchronously; malformed timestamps are counted and excluded from the window so bad clocks do not fabricate throughput.
+
+## Idle gap audit
+
+Use `auditIdleGaps` when a trace has enough events to look alive but the useful work paused too long between receipts, tool calls, or agent steps:
+```ts
+import { auditIdleGaps, formatIdleGapAudit } from "./src/index.js";
+
+const report = auditIdleGaps(events, {
+  thresholdMs: 5 * 60 * 1000,
+  criticalThresholdMs: 15 * 60 * 1000
+});
+console.log(formatIdleGapAudit(report, "today"));
+```
+
+Runnable demo:
+```bash
+npx tsx observability/examples/idle-gap-audit.ts
+```
+
+Failure behavior: malformed timestamps are counted and skipped, thresholds and limits fail closed synchronously, and gaps are sorted largest-first so operator attention goes to the quietest part of the run.
 
 ## Availability SLO
 

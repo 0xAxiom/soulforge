@@ -189,6 +189,14 @@ export type {
   ThroughputDashboardReport,
   ThroughputDimension
 } from "./throughput-dashboard.js";
+export { auditIdleGaps, formatIdleGapAudit } from "./idle-gap-audit.js";
+export type {
+  IdleGapAuditOptions,
+  IdleGapAuditReport,
+  IdleGapIssue,
+  IdleGapSeverity,
+  IdleGapTraceSummary
+} from "./idle-gap-audit.js";
 export { buildCostPerSuccessReport, formatCostPerSuccessReport } from "./cost-per-success.js";
 export type {
   CostPerSuccessBucket,
