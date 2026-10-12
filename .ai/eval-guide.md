@@ -18,12 +18,20 @@ Before claiming an agent is eval-ready, emit an eval receipt in this exact shape
   "eval_status": "ready",
   "golden_files": ["eval/goldens/base-research.jsonl"],
   "refusal_golden_ids": ["unsupported-claim-refusal"],
-  "criteria_kinds": ["persona_fidelity", "tool_call_accuracy", "refusal_boundary", "tool_latency_budget", "model_fallback_coverage"],
+  "criteria_kinds": ["persona_fidelity", "tool_call_accuracy", "refusal_boundary", "tool_latency_budget", "model_fallback_coverage", "provider_context_coverage"],
   "tool_latency_budget": {
     "required_for_tool_paths": true,
     "duration_evidence_required": true,
     "budget_fields": ["max_tool_latency_ms", "max_total_tool_latency_ms", "tool_latency_budgets_ms"],
     "over_budget_ids": []
+  },
+  "provider_context_coverage": {
+    "required_for_provider_context_paths": true,
+    "expected_provider_names": ["current_time", "relationship", "feature_flags"],
+    "read_only_current_turn_label_required": true,
+    "static_dynamic_prompt_separation_required": true,
+    "provider_issue_ids": [],
+    "leaked_dynamic_context_ids": []
   },
   "model_fallback_coverage": {
     "required_for_multi_provider_paths": true,
@@ -54,6 +62,7 @@ Rules:
 - Eval replay must not move money or call live social APIs.
 - Set `eval_status` to `"blocked"`, set `handoff_safe` to `false`, set `eval_tool_called` to `null` when replay cannot safely run, and fill `blocker_reason` when there are no refusal goldens, no structured criteria, no concrete replay command, absent pass/fail/skip totals, untriaged `failure_ids`, or the replay path would hit live payments/social APIs. Use `out_of_scope` only for named cases the eval intentionally does not cover; do not use it to hide missing required coverage.
 - For any agent/tool path that invokes external or local tools, include the `tool_latency_budget` block and at least one `tool_latency_budget` criterion. Keep `eval_status` blocked when measured tool events lack duration evidence, omit the relevant budget fields (`max_tool_latency_ms`, `max_total_tool_latency_ms`, or per-tool `tool_latency_budgets_ms`), or leave `over_budget_ids` untriaged after replay.
+- For any agent path that injects Provider-style current-turn context before a model call, include the `provider_context_coverage` block and at least one `provider_context_coverage` criterion. Keep `eval_status` blocked when expected providers are unnamed, current-turn values are not labeled read-only, dynamic provider values can leak into the cacheable static instruction prefix, provider issues are untriaged in `provider_issue_ids`, or `leaked_dynamic_context_ids` remains non-empty after replay.
 - For any agent path that can switch model/provider/backends, include the `model_fallback_coverage` block and at least one `model_fallback_coverage` criterion. Keep `eval_status` blocked when the expected source→target fallback routes are unnamed, fallback receipts omit source/target provider and model fields, `fallback_reason`, `recovery_status`, or `receipt_id`, or `uncovered_route_ids` / `unrecovered_route_ids` remain non-empty after replay.
 - Keep `live_side_effects_allowed` false for replay. If a scenario needs live verification, make it a separate smoke command outside eval and report it separately.
 
