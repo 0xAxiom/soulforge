@@ -238,7 +238,7 @@ Provider context also owns the static/dynamic instruction boundary: stable soul 
 
 A Provider runs at the request boundary, before the model sees the turn. It returns a serializable value plus a stable `snake_case` name and purpose. Providers must be side-effect free; if they can mutate state, charge money, post, sign, or call a user-facing capability, they are tools instead. If the value must survive the turn, persist the resolved artifact through `memory/` explicitly.
 
-Reference implementation: `tools/provider-context` resolves Provider lists into typed context artifacts and deterministic prompt blocks, with fail-closed issue reporting for missing requirements, bad names, resolver failures, and non-serializable values. The pattern is drawn from ElizaOS provider context research (`research/2026-05-26-elizaos.md`).
+Reference implementation: `tools/provider-context` resolves Provider lists into typed context artifacts and deterministic prompt blocks, with fail-closed issue reporting for missing requirements, bad names, resolver failures, and non-serializable values. `eval/score/provider-context-coverage.ts` verifies expected providers, typed issue evidence, read-only current-turn prompt labels, and static/dynamic prompt separation. The pattern is drawn from ElizaOS provider context research (`research/2026-05-26-elizaos.md`).
 
 ## Trust Boundary Labeling Pattern
 

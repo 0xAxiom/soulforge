@@ -116,6 +116,8 @@ export { scoreSocketValidationCoverage } from "./socket-validation-coverage.js";
 export type { SocketValidationCoverageIssue, SocketValidationCoverageIssueCode, SocketValidationCoverageOptions, SocketValidationCoverageReport } from "./socket-validation-coverage.js";
 export { scoreKnowledgeRetrievalCoverage } from "./knowledge-retrieval-coverage.js";
 export type { KnowledgeRetrievalCoverageIssue, KnowledgeRetrievalCoverageIssueCode, KnowledgeRetrievalCoverageOptions, KnowledgeRetrievalCoverageReport } from "./knowledge-retrieval-coverage.js";
+export { scoreProviderContextCoverage } from "./provider-context-coverage.js";
+export type { ProviderContextCoverageIssue, ProviderContextCoverageIssueCode, ProviderContextCoverageOptions, ProviderContextCoverageReport } from "./provider-context-coverage.js";
 export { scoreRecallRankingCoverage } from "./recall-ranking-coverage.js";
 export type { RecallRankingCoverageIssue, RecallRankingCoverageIssueCode, RecallRankingCoverageOptions, RecallRankingCoverageReport } from "./recall-ranking-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
