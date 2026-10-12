@@ -15,6 +15,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
 | Wallet Profile Coverage | `wallet-profile-coverage.ts` | Wallet-profiler outputs include planner-ready flow, recency, behavior, authority caveats, digest evidence, and freshness |
 | Local Tool Manifest Coverage | `local-tool-manifest-coverage.ts` | Local tool manifests are stable, count-matched, schema-backed, context-safe, dry-run-first for side effects, and network-scoped for economic tools |
+| Socket Validation Coverage | `socket-validation-coverage.ts` | Socket-validator results expose valid/invalid status, structured error/warning issue evidence, issue echoing, and final handoff keys |
 | Knowledge Retrieval Coverage | `knowledge-retrieval-coverage.ts` | Knowledge-retriever outputs include expected corpus documents, matched terms, chunk provenance, excerpts, and deterministic score components |
 | Recall Ranking Coverage | `recall-ranking-coverage.ts` | Recall query outputs expose expected memories, provenance, semantic/recency/importance score components, normalized weights, and matching composite scores |
 | Tool Selection Brief Coverage | `tool-selection-brief-coverage.ts` | Planner/tool-selector outputs expose candidate names, reasons, schema readiness, side-effect classes, dry-run defaults, and expected tools |
