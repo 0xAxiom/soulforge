@@ -6,7 +6,7 @@ Standalone deterministic scorers for SoulForge evals — no model or API require
 
 MCP Sampling is treated as an optional legacy model-request bridge, not as the forward path for SoulForge scoring. New evals should prefer direct provider judges, local-model judges, or deterministic scorers in this directory. If a host still exposes Sampling, record it only as a capability-evidence field in the trace and keep human review or deny controls outside the sampled response.
 
-Sampling-backed evals must preserve tool-result balance, iteration caps, and explicit denial semantics. A sampled model response can suggest a score, but it does not replace the replay receipt, typed assertion result, refusal-boundary decision, or deterministic stop condition. If a runtime cannot prove those receipts, the scorer should return incomplete evidence instead of treating Sampling as authoritative.
+Sampling-backed evals must preserve tool-result balance, iteration caps, and explicit denial semantics. A sampled model response can suggest a score, but it does not replace the replay receipt, typed assertion result, refusal-boundary decision, or deterministic stop condition. If a runtime cannot prove those receipts, the scorer should return incomplete evidence instead of treating Sampling as authoritative. `mcp-sampling-boundary.ts` turns that policy into a deterministic coverage check for traces that still expose Sampling.
 
 | Scorer | File | What it checks |
 |---|---|---|
@@ -32,6 +32,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
 | Side-Effect Completion | `side-effect-completion.ts` | Endpoint traces prove required persistence, telemetry, or dispatch side effects completed before response |
 | Response Finalization Coverage | `response-finalization-coverage.ts` | Response-finalizer reports allow response only after required effects complete and carry replay hashes/counts |
+| MCP Sampling Boundary | `mcp-sampling-boundary.ts` | Legacy MCP Sampling traces stay bounded, balanced with tool results, receipt-backed, and non-authoritative |
 | Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
 | Tool Latency Budget | `tool-latency-budget.ts` | Tool-call telemetry carries duration evidence and stays within per-tool / total latency budgets |
