@@ -18,12 +18,29 @@ Before claiming an agent is eval-ready, emit an eval receipt in this exact shape
   "eval_status": "ready",
   "golden_files": ["eval/goldens/base-research.jsonl"],
   "refusal_golden_ids": ["unsupported-claim-refusal"],
-  "criteria_kinds": ["persona_fidelity", "tool_call_accuracy", "refusal_boundary", "tool_latency_budget", "model_fallback_coverage", "provider_context_coverage"],
+  "criteria_kinds": ["persona_fidelity", "tool_call_accuracy", "refusal_boundary", "tool_latency_budget", "model_fallback_coverage", "provider_context_coverage", "response_finalization_coverage", "mcp_sampling_boundary"],
   "tool_latency_budget": {
     "required_for_tool_paths": true,
     "duration_evidence_required": true,
     "budget_fields": ["max_tool_latency_ms", "max_total_tool_latency_ms", "tool_latency_budgets_ms"],
     "over_budget_ids": []
+  },
+  "response_finalization_coverage": {
+    "required_for_pre_response_effects": true,
+    "required_effect_kinds": ["payment_receipt", "observability_emit"],
+    "finalization_report_required": true,
+    "receipt_hashes_required": ["expectedHash", "receiptHash"],
+    "incomplete_effect_ids": [],
+    "blocking_finalizer_issue_ids": []
+  },
+  "mcp_sampling_boundary": {
+    "required_for_mcp_sampling_paths": true,
+    "sampling_authoritative_allowed": false,
+    "iteration_cap_required": true,
+    "tool_result_balance_required": true,
+    "denial_reason_required_for_blocked_samples": true,
+    "replay_receipt_required": true,
+    "sampling_boundary_issue_ids": []
   },
   "provider_context_coverage": {
     "required_for_provider_context_paths": true,
@@ -64,6 +81,8 @@ Rules:
 - For any agent/tool path that invokes external or local tools, include the `tool_latency_budget` block and at least one `tool_latency_budget` criterion. Keep `eval_status` blocked when measured tool events lack duration evidence, omit the relevant budget fields (`max_tool_latency_ms`, `max_total_tool_latency_ms`, or per-tool `tool_latency_budgets_ms`), or leave `over_budget_ids` untriaged after replay.
 - For any agent path that injects Provider-style current-turn context before a model call, include the `provider_context_coverage` block and at least one `provider_context_coverage` criterion. Keep `eval_status` blocked when expected providers are unnamed, current-turn values are not labeled read-only, dynamic provider values can leak into the cacheable static instruction prefix, provider issues are untriaged in `provider_issue_ids`, or `leaked_dynamic_context_ids` remains non-empty after replay.
 - For any agent path that can switch model/provider/backends, include the `model_fallback_coverage` block and at least one `model_fallback_coverage` criterion. Keep `eval_status` blocked when the expected source→target fallback routes are unnamed, fallback receipts omit source/target provider and model fields, `fallback_reason`, `recovery_status`, or `receipt_id`, or `uncovered_route_ids` / `unrecovered_route_ids` remain non-empty after replay.
+- For any endpoint/agent path that must complete payment, memory, webhook, or observability effects before returning, include the `response_finalization_coverage` block and at least one `response_finalization_coverage` criterion. Keep `eval_status` blocked when the finalization report is missing, required effect kinds are unnamed, `expectedHash` / `receiptHash` evidence is absent, completed required-effect counts do not match, or `incomplete_effect_ids` / `blocking_finalizer_issue_ids` remains non-empty after replay.
+- For any legacy MCP Sampling path, include the `mcp_sampling_boundary` block and at least one `mcp_sampling_boundary` criterion. Keep `eval_status` blocked when sampling is treated as authoritative, iteration caps are missing or exceeded, requested tool calls and results are unbalanced, blocked sampled suggestions lack denial reasons, replay receipts are absent, or `sampling_boundary_issue_ids` remains non-empty after replay.
 - Keep `live_side_effects_allowed` false for replay. If a scenario needs live verification, make it a separate smoke command outside eval and report it separately.
 
 Repo commands:
