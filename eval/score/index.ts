@@ -118,6 +118,8 @@ export { scoreKnowledgeRetrievalCoverage } from "./knowledge-retrieval-coverage.
 export type { KnowledgeRetrievalCoverageIssue, KnowledgeRetrievalCoverageIssueCode, KnowledgeRetrievalCoverageOptions, KnowledgeRetrievalCoverageReport } from "./knowledge-retrieval-coverage.js";
 export { scoreProviderContextCoverage } from "./provider-context-coverage.js";
 export type { ProviderContextCoverageIssue, ProviderContextCoverageIssueCode, ProviderContextCoverageOptions, ProviderContextCoverageReport } from "./provider-context-coverage.js";
+export { scoreResponseFinalizationCoverage } from "./response-finalization-coverage.js";
+export type { ResponseFinalizationCoverageIssue, ResponseFinalizationCoverageIssueCode, ResponseFinalizationCoverageOptions, ResponseFinalizationCoverageReport } from "./response-finalization-coverage.js";
 export { scoreRecallRankingCoverage } from "./recall-ranking-coverage.js";
 export type { RecallRankingCoverageIssue, RecallRankingCoverageIssueCode, RecallRankingCoverageOptions, RecallRankingCoverageReport } from "./recall-ranking-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";

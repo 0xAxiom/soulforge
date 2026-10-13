@@ -31,6 +31,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Idempotency Boundary | `idempotency-boundary.ts` | Endpoint traces reserve idempotency before handler work, replay cached responses without side effects, and commit only after execution |
 | Rate Limit Boundary | `rate-limit-boundary.ts` | Endpoint traces enforce quota exhaustion, retry headers, and no handler work after block receipts |
 | Side-Effect Completion | `side-effect-completion.ts` | Endpoint traces prove required persistence, telemetry, or dispatch side effects completed before response |
+| Response Finalization Coverage | `response-finalization-coverage.ts` | Response-finalizer reports allow response only after required effects complete and carry replay hashes/counts |
 | Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
 | Tool Latency Budget | `tool-latency-budget.ts` | Tool-call telemetry carries duration evidence and stays within per-tool / total latency budgets |
