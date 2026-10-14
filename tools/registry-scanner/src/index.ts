@@ -23,6 +23,8 @@
  *   // inject `block` into agent system prompt
  */
 
+import { createHash } from "node:crypto";
+
 import {
   scanTools,
   checkAccess,
@@ -136,6 +138,27 @@ export interface ToolInvocationInputReport {
   readonly toolId: number;
   readonly toolName: string;
   readonly issueCount: number;
+  readonly issues: readonly ToolInvocationInputIssue[];
+}
+
+export interface ToolInvocationReceipt {
+  /** Stable replay identifier for this planned invocation boundary. */
+  readonly receiptId: string;
+  readonly toolId: number;
+  readonly toolName: string;
+  readonly network: Network;
+  readonly agentAddress: string;
+  readonly method: "POST";
+  readonly endpoint: string | null;
+  readonly ready: boolean;
+  readonly inputOk: boolean;
+  readonly inputHash: string;
+  readonly inputSchemaHash: string | null;
+  readonly outputSchemaHash: string | null;
+  readonly requiresX402Receipt: boolean;
+  readonly estimatedPriceUsdc: number | null;
+  readonly idempotencyKey: string;
+  readonly warnings: readonly string[];
   readonly issues: readonly ToolInvocationInputIssue[];
 }
 
@@ -633,6 +656,78 @@ export function validateToolInvocationInput(
   return inputReport(plan, issues);
 }
 
+export function createToolInvocationReceipt(
+  plan: ToolInvocationPlan,
+  input: unknown,
+  report: ToolInvocationInputReport = validateToolInvocationInput(plan, input),
+): ToolInvocationReceipt {
+  const inputHash = sha256Stable(input);
+  const inputSchemaHash = plan.inputSchema == null ? null : sha256Stable(plan.inputSchema);
+  const outputSchemaHash = plan.outputSchema == null ? null : sha256Stable(plan.outputSchema);
+  const receiptSeed = {
+    toolId: plan.toolId,
+    network: plan.network,
+    agentAddress: plan.agentAddress.toLowerCase(),
+    endpoint: plan.endpoint,
+    method: plan.method,
+    inputHash,
+    inputSchemaHash,
+    outputSchemaHash,
+  };
+  const receiptId = `erc8257-invoke-${sha256Stable(receiptSeed).slice(0, 16)}`;
+
+  return {
+    receiptId,
+    toolId: plan.toolId,
+    toolName: plan.name,
+    network: plan.network,
+    agentAddress: plan.agentAddress,
+    method: plan.method,
+    endpoint: plan.endpoint,
+    ready: plan.ready,
+    inputOk: report.ok,
+    inputHash,
+    inputSchemaHash,
+    outputSchemaHash,
+    requiresX402Receipt: plan.requiresX402Receipt,
+    estimatedPriceUsdc: plan.estimatedPriceUsdc,
+    idempotencyKey: receiptId,
+    warnings: plan.warnings,
+    issues: report.issues,
+  };
+}
+
+export function formatToolInvocationReceipt(receipt: ToolInvocationReceipt): string {
+  const lines = [
+    `ERC-8257 invocation receipt ${receipt.receiptId}`,
+    `tool: #${String(receipt.toolId)} ${receipt.toolName}`,
+    `ready: ${String(receipt.ready)}`,
+    `input_ok: ${String(receipt.inputOk)}`,
+    `endpoint: ${receipt.endpoint ?? "(missing)"}`,
+    `network: ${receipt.network}`,
+    `agent: ${truncateAddress(receipt.agentAddress)}`,
+    `input_hash: ${receipt.inputHash}`,
+    `input_schema_hash: ${receipt.inputSchemaHash ?? "missing"}`,
+    `output_schema_hash: ${receipt.outputSchemaHash ?? "missing"}`,
+    `requires_x402_receipt: ${String(receipt.requiresX402Receipt)}`,
+    `idempotency_key: ${receipt.idempotencyKey}`,
+  ];
+
+  if (receipt.warnings.length > 0) {
+    lines.push("warnings:");
+    for (const warning of receipt.warnings) lines.push(`  • ${warning}`);
+  }
+
+  if (receipt.issues.length > 0) {
+    lines.push("issues:");
+    for (const issue of receipt.issues) {
+      lines.push(`  • ${issue.code} at ${issue.path}: ${issue.message}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
 export function formatToolInvocationInputReport(report: ToolInvocationInputReport): string {
   const lines = [
     `ERC-8257 invocation input preflight for #${String(report.toolId)} ${report.toolName}`,
@@ -788,6 +883,22 @@ function matchesJsonSchemaType(value: unknown, schemaType: string): boolean {
     default:
       return true;
   }
+}
+
+function sha256Stable(value: unknown): string {
+  return createHash("sha256").update(stableStringify(value)).digest("hex");
+}
+
+function stableStringify(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (typeof value === "bigint") return JSON.stringify(value.toString());
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, entryValue]) => entryValue !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`).join(",")}}`;
 }
 
 function jsonValueType(value: unknown): string {

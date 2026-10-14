@@ -7,9 +7,11 @@
 import {
   createToolBrief,
   createToolInvocationPlan,
+  createToolInvocationReceipt,
   formatToolBrief,
   formatToolInvocationInputReport,
   formatToolInvocationPlan,
+  formatToolInvocationReceipt,
   validateToolInvocationInput,
 } from "../src/index.js";
 import type { ScanResult } from "../src/index.js";
@@ -66,6 +68,11 @@ const plan = createToolInvocationPlan(brief);
 console.log("\n--- invocation plan ---\n");
 console.log(formatToolInvocationPlan(plan));
 console.log("\n--- input preflight ---\n");
-console.log(formatToolInvocationInputReport(validateToolInvocationInput(plan, {
+const preflight = validateToolInvocationInput(plan, {
   wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
-})));
+});
+console.log(formatToolInvocationInputReport(preflight));
+console.log("\n--- redacted invocation receipt ---\n");
+console.log(formatToolInvocationReceipt(createToolInvocationReceipt(plan, {
+  wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+}, preflight)));

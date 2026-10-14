@@ -8,10 +8,12 @@ import { describe, expect, it } from "vitest";
 import {
   createToolBrief,
   createToolInvocationPlan,
+  createToolInvocationReceipt,
   formatForAgent,
   formatToolBrief,
   formatToolInvocationInputReport,
   formatToolInvocationPlan,
+  formatToolInvocationReceipt,
   summarizeScan,
   validateToolInvocationInput,
 } from "./index.js";
@@ -463,5 +465,41 @@ describe("validateToolInvocationInput", () => {
     expect(text).toContain("ERC-8257 invocation input preflight for #1 wallet-profiler");
     expect(text).toContain("ok: false");
     expect(text).toContain("field_type_mismatch at $.wallet");
+  });
+});
+
+// ─── createToolInvocationReceipt / formatToolInvocationReceipt ────────────────
+
+describe("createToolInvocationReceipt", () => {
+  it("builds a redacted deterministic invocation receipt for replay/idempotency", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }));
+    const plan = createToolInvocationPlan(brief);
+    const input = { wallet: "0x1111111111111111111111111111111111111111" };
+
+    const receipt = createToolInvocationReceipt(plan, input);
+    const sameReceipt = createToolInvocationReceipt(plan, {
+      wallet: "0x1111111111111111111111111111111111111111",
+    });
+
+    expect(receipt.receiptId).toBe(sameReceipt.receiptId);
+    expect(receipt.idempotencyKey).toBe(receipt.receiptId);
+    expect(receipt.inputOk).toBe(true);
+    expect(receipt.inputHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(receipt.inputSchemaHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(receipt.requiresX402Receipt).toBe(true);
+    expect(JSON.stringify(receipt)).not.toContain("0x1111111111111111111111111111111111111111");
+  });
+
+  it("formats invocation receipts without exposing input values", () => {
+    const brief = createToolBrief(makeResult({ accessible: [makeTool()] }));
+    const plan = createToolInvocationPlan(brief);
+    const receipt = createToolInvocationReceipt(plan, { wallet: "secret-wallet-value" });
+    const text = formatToolInvocationReceipt(receipt);
+
+    expect(text).toContain("ERC-8257 invocation receipt erc8257-invoke-");
+    expect(text).toContain("tool: #1 wallet-profiler");
+    expect(text).toContain("input_ok: true");
+    expect(text).toContain("idempotency_key: erc8257-invoke-");
+    expect(text).not.toContain("secret-wallet-value");
   });
 });

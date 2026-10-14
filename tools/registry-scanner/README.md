@@ -12,6 +12,7 @@ Agent self-discovery for ERC-8257 tools. Given a wallet address, scans the Base 
 - Builds task-focused `ToolBrief`s with deterministic tag/price/schema ranking before invocation
 - Emits a typed `ToolInvocationPlan` from a selected brief candidate so the caller sees endpoint, schemas, price, and x402 receipt requirements before business logic
 - Preflights proposed invocation input against the plan's simple manifest schema (`type`, `required`, `properties`) before an executor spends or calls the endpoint
+- Produces redacted invocation receipts with stable hashes/idempotency keys so execution handoffs are replayable without logging raw arguments
 
 ## Usage
 
@@ -32,9 +33,11 @@ const toolBlock = formatForAgent(result);
 import {
   createToolBrief,
   createToolInvocationPlan,
+  createToolInvocationReceipt,
   formatToolBrief,
   formatToolInvocationInputReport,
   formatToolInvocationPlan,
+  formatToolInvocationReceipt,
   validateToolInvocationInput,
 } from "./tools/registry-scanner/src/index.js";
 const brief = createToolBrief(result, {
@@ -51,6 +54,9 @@ console.log(formatToolInvocationPlan(plan));
 
 const preflight = validateToolInvocationInput(plan, { wallet: "0xWallet..." });
 console.log(formatToolInvocationInputReport(preflight));
+
+const receipt = createToolInvocationReceipt(plan, { wallet: "0xWallet..." }, preflight);
+console.log(formatToolInvocationReceipt(receipt));
 
 // Compact summary for observability
 import { summarizeScan } from "./tools/registry-scanner/src/index.js";
@@ -130,6 +136,14 @@ Preflights proposed executor input against the selected plan's manifest-declared
 ### `formatToolInvocationInputReport(report): string`
 
 Renders the input preflight as a compact handoff receipt for the executor step.
+
+### `createToolInvocationReceipt(plan, input, report?): ToolInvocationReceipt`
+
+Builds a redacted replay receipt for the planned invocation: stable `receiptId`/`idempotencyKey`, input/schema SHA-256 hashes, readiness state, x402 receipt requirement, warnings, and validation issues. It intentionally does not copy raw input values into the receipt.
+
+### `formatToolInvocationReceipt(receipt): string`
+
+Renders the redacted invocation receipt for logs, eval traces, or executor handoff context.
 
 ### `summarizeScan(result): object`
 
