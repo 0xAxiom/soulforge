@@ -33,6 +33,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Side-Effect Completion | `side-effect-completion.ts` | Endpoint traces prove required persistence, telemetry, or dispatch side effects completed before response |
 | Response Finalization Coverage | `response-finalization-coverage.ts` | Response-finalizer reports allow response only after required effects complete and carry replay hashes/counts |
 | MCP Sampling Boundary | `mcp-sampling-boundary.ts` | Legacy MCP Sampling traces stay bounded, balanced with tool results, receipt-backed, and non-authoritative |
+| MCP Resource Discovery Coverage | `mcp-resource-discovery-coverage.ts` | MCP resource indexes expose stable SoulForge primitive URIs, replayable read receipts, count-matched resources, and expected discovery coverage |
 | Context Budget | `context-budget.ts` | Prompt/model-context traces declare token or character budgets, stay under them, and receipt compression |
 | Handoff Context Filter | `handoff-context-filter.ts` | Specialist handoff traces pass summary-only briefings and do not leak raw parent transcripts |
 | Tool Latency Budget | `tool-latency-budget.ts` | Tool-call telemetry carries duration evidence and stays within per-tool / total latency budgets |
@@ -60,6 +61,36 @@ npx tsx eval/examples/persona-fidelity-drift.ts
 ```
 
 The report keeps each per-output persona receipt and adds `recurring_failures`, `weakest_section`, `failed_output_ratio`, and section averages. Use it after model/provider/prompt changes where one lucky output can hide repeated voice or refusal drift.
+
+---
+
+# eval/score/mcp-resource-discovery-coverage
+
+Deterministic scorer for MCP resource discovery indexes. It verifies that `endpoints/examples/soulforge-mcp-server`-style resource listings expose safe `soulforge://` URIs, primitive labels, descriptions, MIME types, count-matched `resource_count`, replayable `read_receipt_id` values, and any expected primitive resources needed by an eval.
+
+## Usage
+```typescript
+import { scoreMcpResourceDiscoveryCoverage } from "./mcp-resource-discovery-coverage.js";
+
+const report = scoreMcpResourceDiscoveryCoverage(index, {
+  expectedResources: [
+    { uri: "soulforge://tools/registry-scanner", primitive: "tools" },
+    "soulforge://endpoints/examples/soulforge-mcp-server"
+  ],
+});
+```
+
+Failure behavior: missing indexes, invalid or unsafe URIs, stale counts, duplicate resources, missing read receipts, unknown primitives, bad MIME types, and absent expected resources fail closed with typed issue codes.
+
+## Run example
+```bash
+npx tsx eval/examples/mcp-resource-discovery-coverage.ts
+```
+
+## Tests
+```bash
+npx vitest run eval/score/mcp-resource-discovery-coverage.test.ts
+```
 
 ---
 

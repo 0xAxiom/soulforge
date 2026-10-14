@@ -120,6 +120,8 @@ export { scoreProviderContextCoverage } from "./provider-context-coverage.js";
 export type { ProviderContextCoverageIssue, ProviderContextCoverageIssueCode, ProviderContextCoverageOptions, ProviderContextCoverageReport } from "./provider-context-coverage.js";
 export { scoreMcpSamplingBoundary } from "./mcp-sampling-boundary.js";
 export type { McpSamplingBoundaryIssue, McpSamplingBoundaryIssueCode, McpSamplingBoundaryOptions, McpSamplingBoundaryReport } from "./mcp-sampling-boundary.js";
+export { scoreMcpResourceDiscoveryCoverage } from "./mcp-resource-discovery-coverage.js";
+export type { ExpectedMcpResource, McpResourceDiscoveryIssue, McpResourceDiscoveryIssueCode, McpResourceDiscoveryOptions, McpResourceDiscoveryReport } from "./mcp-resource-discovery-coverage.js";
 export { scoreResponseFinalizationCoverage } from "./response-finalization-coverage.js";
 export type { ResponseFinalizationCoverageIssue, ResponseFinalizationCoverageIssueCode, ResponseFinalizationCoverageOptions, ResponseFinalizationCoverageReport } from "./response-finalization-coverage.js";
 export { scoreRecallRankingCoverage } from "./recall-ranking-coverage.js";

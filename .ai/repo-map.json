@@ -214,6 +214,7 @@
         "event-routing coverage reports",
         "model-fallback coverage reports",
         "coordination-mode coverage reports",
+        "MCP resource-discovery coverage reports",
         "receipt-latency reports",
         "artifact-handoff reports",
         "local tool manifest coverage reports"
