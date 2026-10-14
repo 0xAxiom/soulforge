@@ -69,7 +69,17 @@ describe("MCP spec documentation", () => {
       "cacheScope",
       "public",
       "private",
-      "input-required"
+      "input-required",
+      "elicitation/create",
+      "requestedSchema",
+      "InputRequiredResult",
+      "accept",
+      "decline",
+      "cancel",
+      "form | url",
+      "OAuth",
+      "payment authorization",
+      "Do not attach `cacheScope` hints"
     ]) {
       expect(spec).toContain(sentinel);
     }

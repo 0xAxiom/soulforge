@@ -319,6 +319,51 @@ Do not return prose outside the JSON object. If no deterministic check is needed
 
 ---
 
+## MCP Elicitation and Repair Flows
+
+MCP elicitation is the interactive repair boundary, not a general-purpose secret intake path. The current protocol shape is a server request named `elicitation/create` with a human-facing message and `requestedSchema`. A compliant client may answer with action `accept`, `decline`, or `cancel`. SoulForge adapters that translate failed tool calls into repair prompts must preserve that action as structured state instead of collapsing it into prose.
+
+Use elicitation only when all of these are true:
+
+- the client advertised elicitation capability for the current request;
+- the missing values are non-secret primitives such as enum choices, short text labels, bounded numbers, dates, or confirmation booleans;
+- the server can express the request with `requestedSchema` and can continue safely after `decline` or `cancel`;
+- no payment, OAuth credential, wallet signature, API key, seed phrase, raw token, or other secret would be typed into the model-visible conversation.
+
+When a repair needs a secret, OAuth grant, payment authorization, wallet signing action, or external policy approval, return URL mode instead of form mode. URL mode returns an `InputRequiredResult`-style handoff object with a stable request id, destination URL, expected callback or receipt shape, expiry, and safe display text. It must not include raw tokens, raw authorization codes, private keys, payment signatures, or bearer credentials.
+
+Recommended repair envelope:
+
+```json
+{
+  "status": "input-required",
+  "mode": "form | url",
+  "request_id": "repair_01J...",
+  "reason": "missing_non_secret_parameter | external_authorization_required",
+  "elicitation": {
+    "method": "elicitation/create",
+    "requestedSchema": { "type": "object", "properties": {} },
+    "allowed_actions": ["accept", "decline", "cancel"]
+  },
+  "url_handoff": {
+    "url": "https://example.com/authorize-or-pay",
+    "expires_at": "2026-10-14T10:00:00.000Z",
+    "receipt_required": true
+  },
+  "resume_contract": {
+    "on_accept": "validate schema, then retry exactly once",
+    "on_decline": "return declined without side effects",
+    "on_cancel": "return cancelled without side effects"
+  }
+}
+```
+
+Decline and cancel are terminal for the current side-effect attempt. Do not infer approval from silence, partial form data, a closed browser tab, or a previously completed payment. A resumed call must bind the `request_id` to the original failed operation, validate the accepted form data against `requestedSchema`, and emit a receipt before retrying. For payment, OAuth, or wallet flows, retry only after the external URL flow returns the declared receipt shape.
+
+Elicitation responses and `InputRequiredResult` handoffs are request-state artifacts. Do not attach `cacheScope` hints to them and do not serve them from caller-invariant caches.
+
+---
+
 ## Security Model
 
 **Default transport: stdio-only.** The reference server is meant to be launched by an MCP client with:
