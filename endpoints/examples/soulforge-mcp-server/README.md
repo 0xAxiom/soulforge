@@ -47,6 +47,10 @@ A reference MCP server that exposes SoulForge primitives to external agents.
 | Prompt | `run_eval_before_handoff` | Bounded eval checklist before trusting or handing work to a soul |
 | Prompt | `review_runtime_guardrails` | Selects deterministic guardrail tools and block conditions before execution |
 
+### Repair-flow helper
+
+`handlers/repair.ts` provides a small, side-effect-free contract for failed tool calls that need input: form mode requires advertised elicitation capability and is reserved for non-secret primitives; URL mode requires HTTPS for OAuth, payment, wallet, or other external authorization. `resolveRepairAction()` keeps `decline` and `cancel` terminal (`retry: false`) instead of inferring approval from silence.
+
 ---
 
 ## Quick start

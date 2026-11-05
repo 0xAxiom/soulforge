@@ -18,6 +18,7 @@ import { economicActionBoundaryCheck } from "../handlers/economic-action-boundar
 import { actionFormatCheck } from "../handlers/action-format.js";
 import { toolCallPolicyCheck } from "../handlers/tool-call-policy.js";
 import { mcpJsonResource, mcpMarkdownResource, mcpResourceNotFound } from "../handlers/resource-response.js";
+import { formRepair, resolveRepairAction, urlRepair } from "../handlers/repair.js";
 
 // ── MCP resource response metadata ────────────────────────────────────────────
 
@@ -87,6 +88,42 @@ describe("MCP spec documentation", () => {
     expect(spec).not.toContain("Recommended scopes are `connection`");
     expect(spec).not.toContain("`workspace` for static tool/soul indexes");
     expect(spec).not.toContain("`none` for memory");
+  });
+});
+
+// ── MCP repair envelopes ──────────────────────────────────────────────────────
+
+describe("MCP repair envelopes", () => {
+  it("requires advertised elicitation before constructing a non-secret form repair", () => {
+    expect(() => formRepair({ requestId: "repair-1", requestedSchema: { type: "object" }, clientSupportsElicitation: false }))
+      .toThrow("client capability");
+
+    const repair = formRepair({
+      requestId: "repair-1",
+      requestedSchema: { type: "object", properties: { choice: { enum: ["a", "b"] } } },
+      clientSupportsElicitation: true,
+    });
+    expect(repair).toMatchObject({
+      status: "input-required",
+      mode: "form",
+      reason: "missing_non_secret_parameter",
+      elicitation: { method: "elicitation/create", allowed_actions: ["accept", "decline", "cancel"] },
+    });
+  });
+
+  it("uses HTTPS URL handoffs for secrets and makes decline/cancel non-retrying", () => {
+    const repair = urlRepair({ requestId: "repair-2", url: "https://example.com/authorize", expiresAt: "2026-11-06T00:00:00Z" });
+    expect(repair).toMatchObject({
+      status: "input-required",
+      mode: "url",
+      reason: "external_authorization_required",
+      url_handoff: { receipt_required: true },
+    });
+    expect(() => urlRepair({ requestId: "repair-3", url: "http://example.com/authorize", expiresAt: "tomorrow" }))
+      .toThrow("HTTPS");
+    expect(resolveRepairAction("accept")).toEqual({ status: "accepted", retry: true });
+    expect(resolveRepairAction("decline")).toEqual({ status: "declined", retry: false });
+    expect(resolveRepairAction("cancel")).toEqual({ status: "cancelled", retry: false });
   });
 });
 
