@@ -64,6 +64,8 @@ export { scoreStepPreparationTrace } from "./step-preparation.js";
 export type { StepPreparationIssue, StepPreparationIssueCode, StepPreparationOptions, StepPreparationReport, StepPreparationSignal, StepPreparationTraceEvent } from "./step-preparation.js";
 export { extractRequiredStateKeys, scoreStateWriteCoverage } from "./state-write-coverage.js";
 export type { StateWriteCoverageIssue, StateWriteCoverageIssueCode, StateWriteCoverageOptions, StateWriteCoverageReport, StateWriteTraceEvent } from "./state-write-coverage.js";
+export { scoreStateSchemaRuntime } from "./state-schema-runtime.js";
+export type { StateSchemaRuntimeIssue, StateSchemaRuntimeIssueCode, StateSchemaRuntimeOptions, StateSchemaRuntimeReport, StateSchemaTraceEvent } from "./state-schema-runtime.js";
 export { scoreReceiptReplayability } from "./receipt-replayability.js";
 export type { ReceiptReplayabilityIssue, ReceiptReplayabilityIssueCode, ReceiptReplayabilityOptions, ReceiptReplayabilityReport, ReceiptReplayTraceEvent } from "./receipt-replayability.js";
 export { extractDeclaredActionFormat, scoreActionFormat } from "./action-format.js";
