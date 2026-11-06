@@ -76,6 +76,63 @@ export interface ShapeValidationIssue {
   readonly actual?: string;
 }
 
+export type StateSchemaChangeCode =
+  | "REQUIRED_KEY_REMOVED"
+  | "REQUIRED_KEY_ADDED"
+  | "OPTIONALITY_CHANGED"
+  | "TYPE_CHANGED"
+  | "OPTIONAL_KEY_REMOVED";
+
+export interface StateSchemaChange {
+  readonly code: StateSchemaChangeCode;
+  readonly key: string;
+  readonly breaking: boolean;
+  readonly message: string;
+  readonly before?: string;
+  readonly after?: string;
+}
+
+export interface StateSchemaCompatibilityResult {
+  readonly compatible: boolean;
+  readonly changes: readonly StateSchemaChange[];
+  readonly breakingChanges: readonly StateSchemaChange[];
+}
+
+/** Compare declarations before deploying a soul or resuming persisted state. */
+export function compareStateSchemas(
+  before: StateSchemaDeclaration,
+  after: StateSchemaDeclaration
+): StateSchemaCompatibilityResult {
+  const changes: StateSchemaChange[] = [];
+  const keys = [...new Set([...Object.keys(before.fields), ...Object.keys(after.fields)])].sort();
+  for (const key of keys) {
+    const beforeType = before.fields[key];
+    const afterType = after.fields[key];
+    const beforeOptional = before.optionalKeys.has(key);
+    const afterOptional = after.optionalKeys.has(key);
+    if (beforeType === undefined) {
+      const breaking = !afterOptional;
+      changes.push({
+        code: breaking ? "REQUIRED_KEY_ADDED" : "OPTIONALITY_CHANGED",
+        key,
+        breaking,
+        message: breaking ? `Required state key added: ${key}` : `Optional state key added: ${key}`
+      });
+    } else if (afterType === undefined) {
+      const breaking = !beforeOptional;
+      changes.push({ code: breaking ? "REQUIRED_KEY_REMOVED" : "OPTIONAL_KEY_REMOVED", key, breaking, before: beforeType, message: breaking ? `Required state key removed: ${key}` : `Optional state key removed: ${key}` });
+    } else {
+      if (beforeType !== afterType) changes.push({ code: "TYPE_CHANGED", key, breaking: true, before: beforeType, after: afterType, message: `State key type changed: ${key} (${beforeType} → ${afterType})` });
+      if (beforeOptional !== afterOptional) {
+        const breaking = beforeOptional && !afterOptional;
+        changes.push({ code: "OPTIONALITY_CHANGED", key, breaking, before: beforeOptional ? "optional" : "required", after: afterOptional ? "optional" : "required", message: breaking ? `State key became required: ${key}` : `State key became optional: ${key}` });
+      }
+    }
+  }
+  const breakingChanges = changes.filter((change) => change.breaking);
+  return { compatible: breakingChanges.length === 0, changes, breakingChanges };
+}
+
 // ─── Frontmatter parser ───────────────────────────────────────────────────────
 
 /**

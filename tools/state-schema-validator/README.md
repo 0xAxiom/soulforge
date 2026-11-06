@@ -42,8 +42,20 @@ import {
   checkCoverage,              // which declared keys were/weren't written
   checkType,                  // test a single value against a type string
   validateInlineShape,        // inspect first-level object shape mismatches
+  compareStateSchemas,        // classify changes before resuming old state
 } from "./tools/state-schema-validator/src/index.js";
 ```
+
+### Check schema evolution
+
+```ts
+const compatibility = compareStateSchemas(previousSchema, nextSchema);
+if (!compatibility.compatible) {
+  throw new Error(compatibility.breakingChanges.map((change) => change.message).join("; "));
+}
+```
+
+The comparison is conservative: type changes, required-key additions/removals, and optional-to-required changes are breaking. Adding an optional key or making a required key optional is compatible. Use this before deploying a new soul against persisted snapshots.
 
 ### Validate a state object
 

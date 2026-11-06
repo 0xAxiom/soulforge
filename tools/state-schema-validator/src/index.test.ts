@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkCoverage,
   checkType,
+  compareStateSchemas,
   parseStateSchemaFromMarkdown,
   validateInlineShape,
   validateState
@@ -64,5 +65,13 @@ describe("state-schema-validator", () => {
     const coverage = checkCoverage(schema!, ["report", "attempts", "scratch"]);
     expect(coverage.fullCoverage).toBe(true);
     expect([...coverage.undeclared]).toEqual(["scratch"]);
+  });
+
+  it("classifies schema evolution before old state is resumed", () => {
+    const before = parseStateSchemaFromMarkdown(`---\nstate_schema:\n  report: string\n  notes?: string[]\n---`)!;
+    const after = parseStateSchemaFromMarkdown(`---\nstate_schema:\n  report: "{ text: string }"\n  notes?: string[]\n  reviewer: string\n---`)!;
+    const result = compareStateSchemas(before, after);
+    expect(result.compatible).toBe(false);
+    expect(result.breakingChanges.map((change) => change.code)).toEqual(["TYPE_CHANGED", "REQUIRED_KEY_ADDED"]);
   });
 });
