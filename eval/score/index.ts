@@ -110,6 +110,8 @@ export { scoreSchemaRetryBoundary } from "./schema-retry-boundary.js";
 export type { SchemaRetryBoundaryIssue, SchemaRetryBoundaryIssueCode, SchemaRetryBoundaryOptions, SchemaRetryBoundaryReport, SchemaRetryTraceEvent } from "./schema-retry-boundary.js";
 export { scoreToolSelectionBriefCoverage } from "./tool-selection-brief-coverage.js";
 export type { ExpectedToolSelectionBrief, ToolSelectionBriefCoverageIssue, ToolSelectionBriefCoverageIssueCode, ToolSelectionBriefCoverageOptions, ToolSelectionBriefCoverageReport } from "./tool-selection-brief-coverage.js";
+export { scoreCapabilityMatrixCoverage } from "./capability-matrix-coverage.js";
+export type { CapabilityMatrixCoverageIssue, CapabilityMatrixCoverageIssueCode, CapabilityMatrixCoverageOptions, CapabilityMatrixCoverageReport } from "./capability-matrix-coverage.js";
 export { scoreWalletProfileCoverage } from "./wallet-profile-coverage.js";
 export type { WalletProfileCoverageIssue, WalletProfileCoverageIssueCode, WalletProfileCoverageOptions, WalletProfileCoverageReport } from "./wallet-profile-coverage.js";
 export { scoreLocalToolManifestCoverage } from "./local-tool-manifest-coverage.js";
