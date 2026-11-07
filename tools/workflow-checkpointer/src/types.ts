@@ -22,6 +22,15 @@ export interface ResumePoint {
   all_checkpoints: StepCheckpoint[];
 }
 
+/** Reconstructed handoff state from the authoritative checkpoint sequence. */
+export interface HandoffReconstruction {
+  pipeline_id: string;
+  valid: boolean;
+  state: Readonly<Record<string, unknown>>;
+  checkpoint_count: number;
+  issues: readonly string[];
+}
+
 /** Result of an idempotent checkpoint write attempt. */
 export interface CheckpointWriteResult {
   written: boolean;

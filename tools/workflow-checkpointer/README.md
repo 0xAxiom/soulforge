@@ -16,6 +16,7 @@ The deterministic-workflow soul declares a checkpoint schema in prose and a resu
 | `shouldSkipCompletedStep` | dir, pipelineId, step name | boolean | None | Receipt existence acts as idempotency guard |
 | `loadCheckpoints` | dir, pipelineId | `StepCheckpoint[]` ordered by step_index | None | Deterministic sort on step_index |
 | `findResumePoint` | dir, pipelineId | `ResumePoint \| null` | None | next_step_index = last.step_index + 1 |
+| `reconstructHandoff` | dir, pipelineId | `HandoffReconstruction` | None | Rebuilds named state from ordered outputs; reports duplicate keys/sequence defects |
 | `validateSequence` | dir, pipelineId | `SequenceValidation` | None | Reports gaps, duplicates, out-of-order |
 | `clearCheckpoints` | dir, pipelineId | void | JSONL delete | Idempotent |
 | `listPipelines` | dir | `string[]` | None | Reads `.jsonl` filenames |
@@ -96,6 +97,11 @@ const seq = validateSequence(opts, "pipeline-run-abc123");
 if (!seq.valid) {
   console.error("Gaps:", seq.gaps, "Duplicates:", seq.duplicates);
 }
+
+// On resume, reconstruct the named handoff instead of passing an opaque payload:
+const handoff = reconstructHandoff(opts, "pipeline-run-abc123");
+if (!handoff.valid) throw new Error(`Ambiguous checkpoint state: ${handoff.issues.join(", ")}`);
+console.log(handoff.state.raw_content, handoff.state.structured_notes);
 
 // Clean up on success:
 clearCheckpoints(opts, "pipeline-run-abc123");

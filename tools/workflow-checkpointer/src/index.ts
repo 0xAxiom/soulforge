@@ -7,6 +7,7 @@ import type {
   CheckpointerOptions,
   CheckpointWriteResult,
   PendingWritesRecoveryPlan,
+  HandoffReconstruction,
 } from "./types.js";
 
 export type {
@@ -16,6 +17,7 @@ export type {
   CheckpointerOptions,
   CheckpointWriteResult,
   PendingWritesRecoveryPlan,
+  HandoffReconstruction,
 };
 
 function checkpointPath(dir: string, pipelineId: string): string {
@@ -113,6 +115,46 @@ export function findResumePoint(
     next_step_index: last.step_index + 1,
     last_checkpoint: last,
     all_checkpoints: checkpoints,
+  };
+}
+
+/**
+ * Rebuild the handoff record from the ordered checkpoint sequence.
+ *
+ * `full_handoff_snapshot` is intentionally ignored: the ordered checkpoints
+ * remain authoritative. Each output event type becomes a named state key.
+ * Duplicate event types and sequence defects are surfaced instead of hidden.
+ */
+export function reconstructHandoff(
+  options: CheckpointerOptions,
+  pipelineId: string
+): HandoffReconstruction {
+  const checkpoints = loadCheckpoints(options, pipelineId);
+  const state: Record<string, unknown> = {};
+  const seen = new Set<string>();
+  const issues: string[] = [];
+
+  for (const checkpoint of checkpoints) {
+    if (seen.has(checkpoint.output_event_type)) {
+      issues.push(`DUPLICATE_OUTPUT_EVENT_TYPE:${checkpoint.output_event_type}`);
+    }
+    seen.add(checkpoint.output_event_type);
+    state[checkpoint.output_event_type] = checkpoint.output_payload;
+  }
+
+  const sequence = validateSequence(options, pipelineId);
+  if (!sequence.valid) {
+    if (sequence.gaps.length > 0) issues.push(`SEQUENCE_GAPS:${sequence.gaps.join(",")}`);
+    if (sequence.duplicates.length > 0) issues.push(`SEQUENCE_DUPLICATES:${sequence.duplicates.join(",")}`);
+    if (sequence.out_of_order) issues.push("SEQUENCE_OUT_OF_ORDER");
+  }
+
+  return {
+    pipeline_id: pipelineId,
+    valid: issues.length === 0,
+    state,
+    checkpoint_count: checkpoints.length,
+    issues,
   };
 }
 
