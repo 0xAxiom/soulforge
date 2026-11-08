@@ -93,6 +93,7 @@
         "tools/production-evaluator/",
         "tools/registry-scanner/",
         "tools/response-finalizer/",
+        "tools/soul-signature/",
         "tools/state-schema-validator/",
         "tools/tool-planner/",
         "tools/tool-registry/",
