@@ -170,6 +170,15 @@ tsx tools/network-capability-filter/examples/bankr-filter.ts
 
 See `examples/bankr-filter.ts` — demonstrates filtering the bankr tool pool across `base`, `base-sepolia`, and an unsupported network.
 
+### Validate the pool before publication
+
+`CapabilityFilter.validate()` fails closed on empty `networks` arrays, duplicate tool names, and unknown network declarations. Run it before exposing a tool pool to an agent or MCP `tools/list`; otherwise a typo can silently make a capability unavailable or two descriptors can make lookup ambiguous.
+
+```ts
+const report = filter.validate();
+if (!report.valid) throw new Error(report.issues.join("; "));
+```
+
 ## Research source
 
 `research/2026-05-27-coinbase-agentkit.md` — § "Capability scoping":

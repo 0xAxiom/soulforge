@@ -243,15 +243,27 @@ export class CapabilityFilter<T extends NetworkScopedTool> {
 
   /**
    * Validate the registered tool pool.
-   * Surfaces tools with empty networks arrays that will always be pruned.
+   * Surfaces ambiguous or unknown declarations before the pool is exposed.
    */
   validate(): ValidationReport {
     const issues: string[] = [];
+    const names = new Set<string>();
     for (const tool of this.tools) {
+      if (names.has(tool.name)) {
+        issues.push(`Tool "${tool.name}" is declared more than once — capability lookup is ambiguous`);
+      }
+      names.add(tool.name);
       if (tool.networks.length === 0) {
         issues.push(
           `Tool "${tool.name}" has an empty networks array — it will be pruned from every network`
         );
+      }
+      for (const declaredNetwork of tool.networks) {
+        if (getKnownNetwork(declaredNetwork) === undefined) {
+          issues.push(
+            `Tool "${tool.name}" declares unknown network "${declaredNetwork}" — use a canonical id, chain id, or CAIP-2 alias`
+          );
+        }
       }
     }
     return { valid: issues.length === 0, issues };

@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  CapabilityFilter,
   filterByNetwork,
   fromAgentKitProvider,
   fromAgentKitProviders,
@@ -84,5 +85,22 @@ describe("AgentKit provider adapter", () => {
     expect(readme.indexOf("filterByNetwork(networkScopedProviders, \"eip155:8453\")")).toBeLessThan(
       readme.lastIndexOf("getMcpTools(agentKit)")
     );
+  });
+});
+
+describe("capability pool validation", () => {
+  it("rejects duplicate names and unknown network declarations before dispatch", () => {
+    const report = new CapabilityFilter([
+      { name: "duplicate", networks: ["base"] },
+      { name: "duplicate", networks: ["not-a-real-network"] },
+      { name: "empty", networks: [] },
+    ]).validate();
+
+    expect(report.valid).toBe(false);
+    expect(report.issues).toEqual([
+      'Tool "duplicate" is declared more than once — capability lookup is ambiguous',
+      'Tool "duplicate" declares unknown network "not-a-real-network" — use a canonical id, chain id, or CAIP-2 alias',
+      'Tool "empty" has an empty networks array — it will be pruned from every network',
+    ]);
   });
 });
