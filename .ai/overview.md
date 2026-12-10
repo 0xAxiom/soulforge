@@ -33,6 +33,8 @@ When building a new agent, emit this orientation receipt before implementation s
   "generator_used": false,
   "generator_primary_interface": false,
   "implementation_start_allowed": true,
+  "verification_plan": ["npm run typecheck", "npm run test -- <changed-module>"],
+  "completion_receipt_required": true,
   "blocker_reason": null
 }
 ```
