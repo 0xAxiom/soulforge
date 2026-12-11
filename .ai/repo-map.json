@@ -100,6 +100,7 @@
         "tools/tool-taxonomy/",
         "tools/trust-boundary-labeler/",
         "tools/voice-gate/",
+        "tools/wallet-boundary/",
         "tools/wallet-profiler/",
         "tools/worker-contract-validator/",
         "tools/workflow-checkpointer/",
