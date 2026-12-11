@@ -107,6 +107,8 @@ console.log(handoff.state.raw_content, handoff.state.structured_notes);
 clearCheckpoints(opts, "pipeline-run-abc123");
 ```
 
+`validateSequence` preserves the JSONL append order while `loadCheckpoints` sorts records for deterministic reconstruction. This means a log written as step 1 then step 0 is reported as `out_of_order` instead of being silently normalized away.
+
 ## Storage
 
 One JSONL file per pipeline, named `<pipeline_id>.jsonl` with special characters replaced by `_`. Append-only during a run; deleted on `clearCheckpoints`. No database, no dependencies beyond Node.js built-ins.

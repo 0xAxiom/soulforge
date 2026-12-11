@@ -221,6 +221,14 @@ export function validateSequence(
   pipelineId: string
 ): SequenceValidation {
   const checkpoints = loadCheckpoints(options, pipelineId);
+  const filePath = checkpointPath(options.dir, pipelineId);
+  const persistedOrder = fs.existsSync(filePath)
+    ? fs.readFileSync(filePath, "utf8")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => (JSON.parse(line) as StepCheckpoint).step_index)
+    : [];
   const indexCounts = new Map<number, number>();
 
   for (const cp of checkpoints) {
@@ -240,10 +248,10 @@ export function validateSequence(
     if (count > 1) duplicates.push(i);
   }
 
-  // Check if the sorted sequence is monotonically increasing (no anomalies from sort)
+  // Preserve append-order evidence before loadCheckpoints sorts for deterministic replay.
   let out_of_order = false;
-  for (let i = 1; i < checkpoints.length; i++) {
-    if ((checkpoints[i]?.step_index ?? 0) <= (checkpoints[i - 1]?.step_index ?? 0)) {
+  for (let i = 1; i < persistedOrder.length; i++) {
+    if ((persistedOrder[i] ?? 0) <= (persistedOrder[i - 1] ?? 0)) {
       out_of_order = true;
       break;
     }
