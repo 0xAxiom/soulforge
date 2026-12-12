@@ -315,6 +315,25 @@ Output: Prompt messages. Return exactly one JSON object:
 }
 ```
 
+For an economic trace, the selected check must be concrete rather than implied by the task wording. For example, a planned Base swap should produce a branchable check like this before any live call:
+
+```json
+{
+  "tool": "economic_action_boundary_check",
+  "why_needed": "the trace must prove the spend cap, payment authorization, live swap, and durable receipt occurred in order",
+  "input": {
+    "trace_events": "exact trace or receipt path",
+    "economic_tools": ["swap"],
+    "payment_tools": ["payment_authorize"],
+    "receipt_tools": ["receipt_write"],
+    "required_cap_fields": ["spend_cap", "payer", "idempotency_key"]
+  },
+  "blocks_when": "missing_cap_tools.length>0 or payment_after_action_tools.length>0 or receipt_after_response_tools.length>0"
+}
+```
+
+Keep `execution_allowed=false` until that check has been called and its `guardrail_results` entry has `called=true`, `passed=true`, and a durable `receipt_path`; a prose statement that a swap was capped or paid is not evidence. This example is intentionally a planning receipt, not permission to execute a live swap.
+
 Do not return prose outside the JSON object. If no deterministic check is needed, return `minimum_checks: []` and explain every skipped check in `skipped_checks`. Populate `guardrail_results` for every selected check before setting `execution_allowed=true`; if a selected check was not called, returned no result, lacks a durable receipt for live-money/write/social/external-API execution, or returned its `blocks_when` condition, keep `execution_allowed=false` and name the blocker in `unresolved_inputs` or `block_execution_if`. Select `action_format_check` whenever the next step depends on parseable JSON/code/text or a soul-declared `action_format`; select `receipt_replayability_check` before reporting paid, on-chain, or other economic actions as complete or replayable; select `economic_action_boundary_check` before trusting a paid, on-chain, swap, registration, purchase, or other tool-spend trace to prove caps, payment authorization, live side effects, and durable receipts happened in that order. Set `execution_allowed=false` when any required check cannot be given exact inputs, the task has irreversible side effects, a network-scoped dispatch has no network, any selected check would block, or `blocker_reason` is still null. Silence is not permission to execute.
 
 ---
