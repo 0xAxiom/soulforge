@@ -370,6 +370,8 @@ output_event_types:
 
 Event type names should be PascalCase, globally unique within the pipeline, and map to a schema defined in the pipeline's event registry (a shared JSON file, not embedded per-soul). The soul's `# Handoff Record` or `# Output Schema` section defines the payload for each output event type it declares. Use `tools/event-routing-graph` to validate both the routing graph and the registry coverage before execution; emitted events with no handler must be marked `terminal: true` in the registry.
 
+For A2A endpoints, validate task transitions before persistence and validate structured artifacts before response emission. `tools/a2a-task-lifecycle` keeps the protocol's pause states (`input-required`, `auth-required`) and terminal states explicit, rejecting illegal transitions and empty artifacts without performing I/O.
+
 An orchestrator discovers the routing graph by: (1) scanning souls for `input_event_types` and `output_event_types` declarations, (2) building a map from event type to handling soul, (3) executing steps in topological order. Step N's `output_event_types` must be a subset of Step N+1's `input_event_types`.
 
 ## Typed State Schema

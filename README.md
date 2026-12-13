@@ -137,6 +137,7 @@ The implementation folders are peers. No primitive secretly owns the others.
 | `tools/production-evaluator/` | In-production post-response evaluators: extract facts and quality signals from live turns | `npm run test -- tools/production-evaluator` |
 | `tools/event-dispatcher/` | Typed pub-sub event dispatcher with idempotent publish receipts and side-effect-free subscriber delivery planning | `npx tsx tools/event-dispatcher/examples/publish-document-extracted.ts` |
 | `tools/event-routing-graph/` | Type-declared multi-soul routing graph with shared event schema registry validation | `npm run test -- event-routing-graph` |
+| `tools/a2a-task-lifecycle/` | Deterministic A2A task transition and structured artifact validation before endpoint state writes | `npx tsx tools/a2a-task-lifecycle/examples/demo.ts` |
 | `tools/tool-registry/` | ERC-8257 Agent Tool Registry — scan, lookup, validate, and plan on-chain tool registration (Base + Ethereum) | `npx tsx tools/tool-registry/examples/demo.ts` |
 | `tools/voice-gate/` | VoiceOS-style public text gate: locked fact preservation, integrity checks, voice eval, authority handoff, and exact-text receipts | `npx tsx tools/voice-gate/examples/demo.ts` |
 | `tools/registry-scanner/` | ERC-8257 agent self-discovery with access checks, manifest fetches, task-focused tool briefs, typed pre-invocation plans, JSON-schema-lite input preflight (including nested object and array-item checks), and redacted invocation receipts before endpoint execution | `npx tsx tools/registry-scanner/examples/static-brief.ts` |

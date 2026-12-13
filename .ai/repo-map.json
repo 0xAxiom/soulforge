@@ -82,6 +82,7 @@
         "tools/evaluator-optimizer/",
         "tools/event-dispatcher/",
         "tools/event-routing-graph/",
+        "tools/a2a-task-lifecycle/",
         "tools/execution-filter/",
         "tools/fanout-runner/",
         "tools/handoff-router/",
@@ -122,6 +123,7 @@
         "local tool manifests with stable ids and context-safe selections",
         "redacted endpoint request plans",
         "pre-response side-effect completion reports",
+        "A2A task transition and artifact validation reports",
         "trust-boundary reports for quoted untrusted context",
         "receipts",
         "observability events"
