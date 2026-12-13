@@ -625,7 +625,7 @@ export function formatToolInvocationPlan(plan: ToolInvocationPlan): string {
  * Preflight caller input against a selected invocation plan's JSON-schema-lite contract.
  *
  * This intentionally supports the simple schema subset used by ERC-8257 tool
- * manifests (`type`, `required`, and object `properties`) without executing the
+ * manifests (`type`, `required`, object `properties`, and array `items`) without executing the
  * endpoint or importing a full validator. The endpoint remains responsible for
  * full Zod/JSON Schema validation before business logic.
  */
@@ -833,6 +833,11 @@ function validateValueAgainstSchema(
   }
 
   if (schemaType !== "object") {
+    if (schemaType === "array" && isPlainRecord(schema.items)) {
+      for (const [index, item] of (value as unknown[]).entries()) {
+        validateValueAgainstSchema(schema.items, item, `${path}[${String(index)}]`, issues);
+      }
+    }
     if (!["string", "number", "integer", "boolean", "array", "null"].includes(schemaType)) {
       issues.push({ code: "unsupported_schema_type", path, message: `Unsupported schema type ${schemaType}` });
     }

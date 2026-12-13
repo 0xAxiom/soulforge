@@ -457,6 +457,41 @@ describe("validateToolInvocationInput", () => {
     ]);
   });
 
+  it("validates array item schemas with indexed paths", () => {
+    const brief = createToolBrief(
+      makeResult({
+        accessible: [
+          makeTool({
+            manifest: {
+              name: "batch-wallet-profiler",
+              description: "Profile multiple wallets.",
+              endpoint: "https://agentic.clawbots.org/api/batch-wallet-profiler",
+              inputs: {
+                type: "object",
+                required: ["wallets"],
+                properties: {
+                  wallets: { type: "array", items: { type: "string" } },
+                },
+              },
+            },
+          }),
+        ],
+      }),
+    );
+    const plan = createToolInvocationPlan(brief);
+
+    const report = validateToolInvocationInput(plan, { wallets: ["0xabc", 42] });
+
+    expect(report.ok).toBe(false);
+    expect(report.issues).toEqual([
+      {
+        code: "field_type_mismatch",
+        path: "$.wallets[1]",
+        message: "Expected string but received number",
+      },
+    ]);
+  });
+
   it("formats input preflight reports for executor handoff", () => {
     const brief = createToolBrief(makeResult({ accessible: [makeTool()] }));
     const plan = createToolInvocationPlan(brief);

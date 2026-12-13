@@ -131,7 +131,7 @@ Renders the invocation plan for the executor or router that will perform the act
 
 ### `validateToolInvocationInput(plan, input): ToolInvocationInputReport`
 
-Preflights proposed executor input against the selected plan's manifest-declared input schema without calling the endpoint. The checker intentionally supports the lightweight JSON Schema subset commonly found in ERC-8257 manifests: `type`, object `required`, and object `properties`. It returns named issues such as `plan_not_ready`, `input_schema_missing`, `required_field_missing`, and `field_type_mismatch`; endpoint code must still run full validation before business logic.
+Preflights proposed executor input against the selected plan's manifest-declared input schema without calling the endpoint. The checker intentionally supports the lightweight JSON Schema subset commonly found in ERC-8257 manifests: `type`, object `required`, object `properties`, and array `items`. It returns named issues such as `plan_not_ready`, `input_schema_missing`, `required_field_missing`, and `field_type_mismatch` with indexed paths for invalid array elements; endpoint code must still run full validation before business logic.
 
 ### `formatToolInvocationInputReport(report): string`
 
