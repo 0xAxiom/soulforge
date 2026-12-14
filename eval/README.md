@@ -76,6 +76,24 @@ const summary = await runEvalConcurrent({
 
 Failure behavior: `concurrency` must be a positive integer; missing output resolvers fall back to deterministic `expected_behavior.replay_output`.
 
+## Deferred scoring
+
+Provider-backed evals can re-score persisted outputs after changing a rubric or scorer implementation, without calling the agent again. Run a normal eval first, then reuse its `evalDir` with `scoreOnly: true`:
+
+```typescript
+import { runEval } from "./src/runner.js";
+
+runEval({ soulPath: "souls/examples/starter-soul.md", evalDir: ".tmp/eval" });
+const rescored = runEval({
+  soulPath: "souls/examples/starter-soul.md",
+  evalDir: ".tmp/eval",
+  scoreOnly: true
+});
+console.log(rescored.passed, rescored.failed);
+```
+
+`scoreOnly` reads each cached output, applies the current scorer, writes a fresh cache result, and emits a new trace. It fails closed when a golden has no cached output for the current cache key; it never falls back to replay output or invokes an `outputResolver`.
+
 ## Trajectory Export
 
 SoulForge traces can be exported as ShareGPT-style training trajectories. By default the exporter keeps only passing traces so training datasets favor verified behavior; pass `--include-failed` when building debugging datasets.

@@ -36,6 +36,28 @@ describe("runEval", () => {
     expect(readFileSync(second.tracePath, "utf8")).toContain("\"cache_hit\":true");
   });
 
+  it("re-scores cached outputs without invoking the output resolver", () => {
+    const evalDir = makeTempDir();
+    const first = runEval({
+      soulPath: "souls/examples/starter-soul.md",
+      evalDir,
+      tracePath: join(evalDir, "first.jsonl"),
+      sessionId: "session-score-first"
+    });
+    const second = runEval({
+      soulPath: "souls/examples/starter-soul.md",
+      evalDir,
+      tracePath: join(evalDir, "score-only.jsonl"),
+      sessionId: "session-score-only",
+      scoreOnly: true
+    });
+
+    expect(first.cacheHits).toBe(0);
+    expect(second.cacheHits).toBe(0);
+    expect(second.results.map((result) => result.output)).toEqual(first.results.map((result) => result.output));
+    expect(second.results.every((result) => result.cache_hit)).toBe(false);
+  });
+
   it("runs goldens concurrently with stable result and trace order", async () => {
     const evalDir = makeTempDir();
     const started: string[] = [];

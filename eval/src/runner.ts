@@ -16,6 +16,8 @@ export interface EvalRunOptions {
   readonly tracePath?: string;
   readonly sessionId?: string;
   readonly useCache?: boolean;
+  /** Re-score persisted outputs without invoking the agent/model again. */
+  readonly scoreOnly?: boolean;
 }
 
 export interface GoldenOutputResolverInput {
@@ -53,7 +55,8 @@ export function runEval(options: EvalRunOptions): EvalRunSummary {
       cache: context.cache,
       sessionId: context.sessionId,
       turnId: `turn-${String(index + 1)}`,
-      useCache: options.useCache ?? true
+      useCache: options.useCache ?? true,
+      scoreOnly: options.scoreOnly ?? false
     });
     context.recorder.append(evaluated.trace);
     return evaluated.result;
@@ -72,6 +75,7 @@ export async function runEvalConcurrent(options: ConcurrentEvalRunOptions): Prom
       sessionId: context.sessionId,
       turnId: `turn-${String(index + 1)}`,
       useCache: options.useCache ?? true,
+      scoreOnly: options.scoreOnly ?? false,
       ...(options.outputResolver === undefined ? {} : { outputResolver: options.outputResolver })
     };
     return runGoldenAsync(input);
@@ -134,6 +138,7 @@ interface RunGoldenInput {
   readonly sessionId: string;
   readonly turnId: string;
   readonly useCache: boolean;
+  readonly scoreOnly: boolean;
 }
 
 interface RunGoldenAsyncInput extends RunGoldenInput {
@@ -150,7 +155,7 @@ function runGolden(input: RunGoldenInput): EvaluatedGolden {
   const prepared = prepareGoldenRun(input, startedAt);
   if (prepared.cached !== null) return prepared.cached;
 
-  const output = input.golden.expected_behavior.replay_output;
+  const output = prepared.rescoreOutput ?? input.golden.expected_behavior.replay_output;
   return finishGoldenRun(input, prepared.cacheKey, output, startedAt, prepared.traceId);
 }
 
@@ -159,7 +164,7 @@ async function runGoldenAsync(input: RunGoldenAsyncInput): Promise<EvaluatedGold
   const prepared = prepareGoldenRun(input, startedAt);
   if (prepared.cached !== null) return prepared.cached;
 
-  const output = await (input.outputResolver?.({
+  const output = prepared.rescoreOutput ?? await (input.outputResolver?.({
     soul: input.soul,
     golden: input.golden,
     sessionId: input.sessionId,
@@ -172,6 +177,7 @@ interface PreparedGoldenRun {
   readonly cacheKey: string;
   readonly traceId: string;
   readonly cached: EvaluatedGolden | null;
+  readonly rescoreOutput: string | null;
 }
 
 function prepareGoldenRun(input: RunGoldenInput, startedAt: number): PreparedGoldenRun {
@@ -183,6 +189,13 @@ function prepareGoldenRun(input: RunGoldenInput, startedAt: number): PreparedGol
     tool_versions: toolVersions
   });
   const traceId = crypto.randomUUID();
+  if (input.scoreOnly) {
+    const cachedResult = input.cache.read(cacheKey);
+    if (cachedResult === null) {
+      throw new Error(`Cannot score-only eval ${input.golden.id}: no cached output for the current cache key.`);
+    }
+    return { cacheKey, traceId, cached: null, rescoreOutput: cachedResult.output };
+  }
   const cached = input.useCache ? input.cache.read(cacheKey) : null;
   if (cached !== null) {
     const result = {
@@ -199,10 +212,11 @@ function prepareGoldenRun(input: RunGoldenInput, startedAt: number): PreparedGol
       cached: {
         result,
         trace: traceFromResult(input.soul, input.golden, result, cacheKey)
-      }
+      },
+      rescoreOutput: null
     };
   }
-  return { cacheKey, traceId, cached: null };
+  return { cacheKey, traceId, cached: null, rescoreOutput: null };
 }
 
 function finishGoldenRun(
