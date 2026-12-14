@@ -82,10 +82,13 @@ The implementation should produce a standalone agent or reference example with t
 The scaffold command is a supporting accelerator when the coding agent wants a known-good starting point:
 
 ```bash
-npx soulforge new base-research --template research-agent
-npx soulforge new paid-agent --template x402-paid-agent
-npx soulforge new dry-run-trader --template trading-agent
+# Run the checked-in generator directly; this repo is private and is not an npx package.
+node generator/cli.mjs new base-research --template research-agent
+node generator/cli.mjs new paid-agent --template x402-paid-agent
+node generator/cli.mjs new dry-run-trader --template trading-agent
 ```
+
+For a disposable end-to-end scaffold check, use `npm run scaffold:smoke`; it generates under `.tmp/scaffold/`, installs the generated project, and runs its typecheck and tests.
 
 Generated projects are examples of the expected structure. They are not the core product and they are not a runtime dependency.
 
