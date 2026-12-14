@@ -130,6 +130,8 @@ export { scoreResponseFinalizationCoverage } from "./response-finalization-cover
 export type { ResponseFinalizationCoverageIssue, ResponseFinalizationCoverageIssueCode, ResponseFinalizationCoverageOptions, ResponseFinalizationCoverageReport } from "./response-finalization-coverage.js";
 export { scoreRecallRankingCoverage } from "./recall-ranking-coverage.js";
 export type { RecallRankingCoverageIssue, RecallRankingCoverageIssueCode, RecallRankingCoverageOptions, RecallRankingCoverageReport } from "./recall-ranking-coverage.js";
+export { scoreMemoryPromotionCoverage } from "./memory-promotion-coverage.js";
+export type { MemoryPromotionCoverageIssue, MemoryPromotionCoverageIssueCode, MemoryPromotionCoverageOptions, MemoryPromotionCoverageReport, MemoryPromotionTraceEvent } from "./memory-promotion-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
