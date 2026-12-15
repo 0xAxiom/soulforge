@@ -231,6 +231,10 @@ export class SessionStore {
       conditions.push("(expires_at IS NULL OR expires_at > ?)");
       params.push(now);
     }
+    if (tag !== undefined) {
+      conditions.push("EXISTS (SELECT 1 FROM json_each(tags_json) WHERE json_each.value = ?)");
+      params.push(tag);
+    }
     if (conditions.length > 0) {
       query += " WHERE " + conditions.join(" AND ");
     }
@@ -240,11 +244,7 @@ export class SessionStore {
 
     const rows = this.db.prepare(query).all(...params) as SessionRow[];
 
-    const results = rows.map(rowToRecord);
-
-    if (tag === undefined) return results;
-
-    return results.filter(r => r.tags.includes(tag));
+    return rows.map(rowToRecord);
   }
 
   /**

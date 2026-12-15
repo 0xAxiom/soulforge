@@ -169,6 +169,18 @@ describe("SessionStore.list", () => {
     store.close();
   });
 
+  it("applies tag filtering before the limit", () => {
+    const store = new SessionStore(dbPath);
+    store.save({ sessionId: "match-old", transcript: [], tags: ["research"] });
+    store.save({ sessionId: "other-1", transcript: [] });
+    store.save({ sessionId: "other-2", transcript: [] });
+    store.save({ sessionId: "match-new", transcript: [], tags: ["research"] });
+
+    const research = store.list({ tag: "research", limit: 2 });
+    expect(research.map(session => session.sessionId)).toEqual(["match-new", "match-old"]);
+    store.close();
+  });
+
   it("excludes expired by default, includes with includeExpired", () => {
     const pastClock = makeClock("2024-01-01T00:00:00Z");
     const store = new SessionStore(dbPath, pastClock);
