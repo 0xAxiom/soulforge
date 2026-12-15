@@ -12,6 +12,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 |---|---|---|
 | Persona Fidelity | `persona-fidelity.ts` | Agent output matches soul's Voice, Values, frontmatter/body refusal, scope, and explicit voice-boundary declarations |
 | Persona Fidelity Drift | `persona-fidelity-drift.ts` | Batch-level persona regression reducer that finds repeated failed rules and weakest sections across multiple outputs |
+| State Schema Compatibility | `state-schema-compatibility.ts` | Persisted-state resume remains compatible across soul schema changes, with fail-closed missing-schema evidence and breaking-change counts |
 | Tool-Call Accuracy | `tool-call-accuracy.ts` | Actual tool calls comply with golden's `allowed_tools` policy and optional exact `expected_tool_sequence` |
 | Wallet Profile Coverage | `wallet-profile-coverage.ts` | Wallet-profiler outputs include planner-ready flow, recency, behavior, authority caveats, digest evidence, and freshness |
 | Local Tool Manifest Coverage | `local-tool-manifest-coverage.ts` | Local tool manifests are stable, count-matched, schema-backed, context-safe, dry-run-first for side effects, and network-scoped for economic tools |
