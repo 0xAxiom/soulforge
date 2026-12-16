@@ -78,6 +78,31 @@ describe("SessionStore.save + resume", () => {
   });
 });
 
+describe("SessionStore.appendTurn", () => {
+  it("appends a turn without rewriting the existing state", () => {
+    const store = new SessionStore(dbPath, makeClock("2026-12-15T19:00:00Z"));
+    store.save({ sessionId: "append-1", transcript: [{ role: "user", content: "start" }], state: { step: "draft" } });
+
+    const appended = store.appendTurn({ sessionId: "append-1", turn: { role: "assistant", content: "continued" } });
+
+    expect(appended?.transcript.map(turn => turn.content)).toEqual(["start", "continued"]);
+    expect(appended?.turnCount).toBe(2);
+    expect(store.resume("append-1")?.state).toEqual({ step: "draft" });
+    store.close();
+  });
+
+  it("returns null for missing or expired sessions", () => {
+    const store = new SessionStore(dbPath, makeClock("2026-12-15T19:00:00Z"));
+    expect(store.appendTurn({ sessionId: "missing", turn: { role: "user", content: "x" } })).toBeNull();
+    store.save({ sessionId: "expiring", transcript: [], ttlMs: 1 });
+    store.close();
+
+    const later = new SessionStore(dbPath, makeClock("2026-12-15T19:00:01Z"));
+    expect(later.appendTurn({ sessionId: "expiring", turn: { role: "user", content: "late" } })).toBeNull();
+    later.close();
+  });
+});
+
 describe("SessionStore expiry", () => {
   it("returns null for an expired session", () => {
     const pastClock = makeClock("2024-01-01T00:00:00Z");

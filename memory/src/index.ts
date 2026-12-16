@@ -43,6 +43,7 @@ export type {
 export type { Clock, JsonObject, JsonPrimitive, JsonValue, MemoryRecordProvenance } from "./types.js";
 export { SessionStore } from "./session-store.js";
 export type {
+  AppendSessionTurnInput,
   ListSessionsInput,
   SaveSessionInput,
   SessionRecord,

@@ -65,6 +65,11 @@ export interface SessionRecord {
   readonly turnCount: number;
 }
 
+export interface AppendSessionTurnInput {
+  readonly sessionId: string;
+  readonly turn: SessionTranscriptTurn;
+}
+
 export interface ListSessionsInput {
   readonly tag?: string | undefined;
   readonly limit?: number | undefined;
@@ -194,6 +199,28 @@ export class SessionStore {
       savedAt: now,
       expiresAt,
       turnCount: input.transcript.length
+    };
+  }
+
+  /**
+   * Append one transcript turn atomically without requiring callers to read and
+   * rewrite the full session. Returns null when the session is missing/expired.
+   */
+  appendTurn(input: AppendSessionTurnInput): SessionRecord | null {
+    const session = this.resume(input.sessionId);
+    if (session === null) return null;
+
+    const transcript = [...session.transcript, input.turn];
+    const savedAt = this.clock.now().toISOString();
+    this.db
+      .prepare("UPDATE sessions SET transcript_json = ?, saved_at = ?, turn_count = ? WHERE session_id = ?")
+      .run(JSON.stringify(transcript), savedAt, transcript.length, input.sessionId);
+
+    return {
+      ...session,
+      transcript,
+      savedAt,
+      turnCount: transcript.length
     };
   }
 
