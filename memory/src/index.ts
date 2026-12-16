@@ -41,7 +41,7 @@ export type {
   MemoryWriteStatus
 } from "./write-queue.js";
 export type { Clock, JsonObject, JsonPrimitive, JsonValue, MemoryRecordProvenance } from "./types.js";
-export { SessionStore } from "./session-store.js";
+export { SessionStore, hashSessionState } from "./session-store.js";
 export type {
   AppendSessionTurnInput,
   ListSessionsInput,

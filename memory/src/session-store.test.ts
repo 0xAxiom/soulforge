@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { SessionStore } from "./session-store.js";
+import { SessionStore, hashSessionState } from "./session-store.js";
 import type { Clock } from "./types.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -299,6 +299,20 @@ describe("SessionStore.writeState", () => {
     expect(receipt.stateAfter).toEqual({ stage: "old" });
     expect(futureStore.list({ includeExpired: true })[0]?.state).toEqual({ stage: "old" });
     futureStore.close();
+  });
+
+  it("fails closed when a specialist writes from stale shared state", () => {
+    const store = new SessionStore(dbPath);
+    store.save({ sessionId: "cas-1", transcript: [], state: { stage: "draft" } });
+    const expectedStateHash = hashSessionState({ stage: "draft" });
+
+    expect(store.writeState({ sessionId: "cas-1", set: { owner: "a" }, expectedStateHash }).ok).toBe(true);
+    const stale = store.writeState({ sessionId: "cas-1", set: { owner: "b" }, expectedStateHash });
+
+    expect(stale.ok).toBe(false);
+    expect(stale.issueCode).toBe("stale_state");
+    expect(stale.stateAfter).toEqual({ stage: "draft", owner: "a" });
+    store.close();
   });
 
   it("returns a replayable no-op receipt for empty writes", () => {

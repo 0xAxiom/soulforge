@@ -16,6 +16,7 @@
  * it stopped — same context window, same tool state, no re-derivation required.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,7 +77,11 @@ export interface ListSessionsInput {
   readonly includeExpired?: boolean | undefined;
 }
 
-export type SessionStateWriteIssueCode = "session_not_found" | "session_expired" | "no_state_changes";
+export type SessionStateWriteIssueCode =
+  | "session_not_found"
+  | "session_expired"
+  | "no_state_changes"
+  | "stale_state";
 
 export interface SessionStateWriteInput {
   readonly sessionId: string;
@@ -84,6 +89,8 @@ export interface SessionStateWriteInput {
   readonly set?: JsonObject | undefined;
   /** Keys to remove from the session's current state snapshot. */
   readonly deleteKeys?: readonly string[] | undefined;
+  /** Reject the write when the persisted state has changed since it was read. */
+  readonly expectedStateHash?: string | undefined;
   /** Optional correlation fields copied into the replay receipt. */
   readonly traceId?: string | undefined;
   readonly turnId?: string | undefined;
@@ -321,6 +328,9 @@ export class SessionStore {
     }
 
     const stateBefore = JSON.parse(row.state_json) as JsonObject;
+    if (input.expectedStateHash !== undefined && input.expectedStateHash !== hashSessionState(stateBefore)) {
+      return this.stateWriteReceipt(input, now, stateBefore, stateBefore, [], [], "stale_state");
+    }
     const nextState: Record<string, JsonValue> = { ...stateBefore };
     const setEntries = Object.entries(input.set ?? {}).sort(([a], [b]) => a.localeCompare(b));
     const deleteKeys = [...new Set(input.deleteKeys ?? [])].sort();
@@ -404,6 +414,10 @@ export class SessionStore {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+export function hashSessionState(state: JsonObject): string {
+  return createHash("sha256").update(JSON.stringify(state)).digest("hex");
+}
 
 function withDefinedReceiptFields(
   receipt: SessionStateWriteReceipt,
