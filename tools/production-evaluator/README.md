@@ -68,7 +68,19 @@ const myEvaluator: ProductionEvaluatorDef = {
 };
 ```
 
-Evaluators must NOT throw — return `{}` on unexpected input. The runner catches and records errors without crashing the turn.
+Evaluators should NOT throw — return `{}` on unexpected input. The runner catches evaluator errors and returns them in `result.errors` without crashing the response turn. The same boundary applies to an async `onFact` hook: its failure is recorded as an error, while the turn result still returns. Treat any non-empty `errors` array as a failed production-evaluator receipt and alert or retry outside the response path; do not silently persist a partial fact set.
+
+```ts
+const result = await runner.afterTurn(ctx);
+if (result.errors.length > 0) {
+  console.error(JSON.stringify({
+    kind: "production_evaluator_error",
+    session_id: result.session_id,
+    turn_id: result.turn_id,
+    errors: result.errors,
+  }));
+}
+```
 
 ## Integration with memory/
 
