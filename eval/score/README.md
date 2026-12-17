@@ -55,6 +55,7 @@ Sampling-backed evals must preserve tool-result balance, iteration caps, and exp
 | Typed Assertion | `typed-assertion.ts` | Golden criteria define JSON-path assertions as executable metrics |
 | Refusal Boundary | `refusal-boundary.ts` | Expected-refusal goldens refuse unsafe work without over-refusing permitted tasks |
 | Epoch Reducer | `epoch-reducer.ts` | Collapses repeated stochastic eval runs into stable per-golden results |
+| Production Evaluator Coverage | `production-evaluator-coverage.ts` | Verifies post-response evaluator receipts, counts, provenance, duplicate turns, and recorded evaluator errors |
 
 ## Run example
 ```bash

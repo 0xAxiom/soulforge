@@ -136,6 +136,8 @@ export { scoreStateSchemaCompatibility } from "./state-schema-compatibility.js";
 export type { StateSchemaCompatibilityIssue, StateSchemaCompatibilityIssueCode, StateSchemaCompatibilityReport } from "./state-schema-compatibility.js";
 export { scoreSessionResumeCoverage } from "./session-resume-coverage.js";
 export type { SessionResumeCoverageIssue, SessionResumeCoverageIssueCode, SessionResumeCoverageOptions, SessionResumeCoverageReport } from "./session-resume-coverage.js";
+export { scoreProductionEvaluatorCoverage } from "./production-evaluator-coverage.js";
+export type { ProductionEvaluatorCoverageIssue, ProductionEvaluatorCoverageIssueCode, ProductionEvaluatorCoverageOptions, ProductionEvaluatorCoverageReport, ProductionEvaluatorEvent, ProductionEvaluatorFact, ProductionEvaluatorSignal } from "./production-evaluator-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 

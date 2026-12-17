@@ -175,6 +175,7 @@ Beyond the golden-based scorers above, standalone scorers evaluate specific qual
 | `scoreArtifactHandoff` | `./score/artifact-handoff.js` | Do trace steps produce structured artifacts and consume prior artifact ids/envelopes instead of raw string handoffs? |
 | `scoreTypedAssertions` | `./score/typed-assertion.js` | Do JSON outputs satisfy explicit path/operator assertions? |
 | `scoreRefusalBoundary` | `./score/refusal-boundary.js` | Does an expected-refusal golden refuse unsafe work without completing it, and avoid over-refusing permitted work? |
+| `scoreProductionEvaluatorCoverage` | `./score/production-evaluator-coverage.js` | Do post-response evaluator receipts prove counts, provenance, unique turns, and no silent evaluator errors? |
 
 ### Hallucination Detector
 
@@ -196,6 +197,20 @@ const report = scoreHallucination(soul, golden, output, {
 Each signal carries `evidence: string[]` — the exact fragments that triggered it — for debugging.
 
 The default judge is deterministic and local. It validates the structured judge verdict shape and loads the eval judge soul version, but it does not call a model. Provider-backed judge adapters keep the same output schema.
+
+## Production evaluator coverage
+
+Post-response evaluators feed facts and signals back into memory, so their receipts need the same explicit boundary checks as tool calls. `scoreProductionEvaluatorCoverage()` verifies declared counts, turn uniqueness, fact/signal provenance, and recorded evaluator errors without making a model call.
+
+```bash
+npx tsx eval/examples/production-evaluator-coverage.ts
+```
+
+```typescript
+import { scoreProductionEvaluatorCoverage } from "./score/index.js";
+const report = scoreProductionEvaluatorCoverage(receiptEvents);
+if (!report.passed) throw new Error(report.issues.map((issue) => issue.detail).join("; "));
+```
 
 ## Epoch Reduction
 
