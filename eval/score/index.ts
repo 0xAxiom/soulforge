@@ -134,6 +134,8 @@ export { scoreMemoryPromotionCoverage } from "./memory-promotion-coverage.js";
 export type { MemoryPromotionCoverageIssue, MemoryPromotionCoverageIssueCode, MemoryPromotionCoverageOptions, MemoryPromotionCoverageReport, MemoryPromotionTraceEvent } from "./memory-promotion-coverage.js";
 export { scoreStateSchemaCompatibility } from "./state-schema-compatibility.js";
 export type { StateSchemaCompatibilityIssue, StateSchemaCompatibilityIssueCode, StateSchemaCompatibilityReport } from "./state-schema-compatibility.js";
+export { scoreSessionResumeCoverage } from "./session-resume-coverage.js";
+export type { SessionResumeCoverageIssue, SessionResumeCoverageIssueCode, SessionResumeCoverageOptions, SessionResumeCoverageReport } from "./session-resume-coverage.js";
 export { epochReduce, epochReduceWithReport } from "./epoch-reducer.js";
 export type { EpochReducer, EpochReduceOptions, EpochReduceReport, EpochSummary } from "./epoch-reducer.js";
 
