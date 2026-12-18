@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   productionEvaluatorErrorReceipts,
+  productionEvaluatorReceipt,
   type TurnEvalResult,
 } from "./index.js";
 
@@ -44,5 +45,31 @@ describe("productionEvaluatorErrorReceipts", () => {
     };
 
     expect(productionEvaluatorErrorReceipts(result)).toEqual([]);
+  });
+
+  it("builds one stable receipt for every turn, including partial failures", () => {
+    const result: TurnEvalResult = {
+      session_id: "session-1",
+      turn_id: "turn-2",
+      evaluator_count: 2,
+      facts_extracted: 3,
+      signals_emitted: 4,
+      facts: [],
+      signals: [],
+      errors: [{ name: "topic-extractor", error: "memory unavailable" }],
+      wall_time_ms: 7,
+    };
+
+    expect(productionEvaluatorReceipt(result)).toEqual({
+      kind: "production_evaluator_turn",
+      status: "partial",
+      session_id: "session-1",
+      turn_id: "turn-2",
+      evaluator_count: 2,
+      facts_extracted: 3,
+      signals_emitted: 4,
+      error_count: 1,
+      wall_time_ms: 7,
+    });
   });
 });

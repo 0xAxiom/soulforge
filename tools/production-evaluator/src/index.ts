@@ -134,6 +134,49 @@ export interface ProductionEvaluatorErrorReceipt {
   readonly error: string;
 }
 
+/** A compact receipt emitted once for every completed evaluator turn. */
+export interface ProductionEvaluatorTurnReceipt {
+  readonly kind: "production_evaluator_turn";
+  readonly status: "ok" | "partial";
+  readonly session_id: string;
+  readonly turn_id: string;
+  readonly evaluator_count: number;
+  readonly facts_extracted: number;
+  readonly signals_emitted: number;
+  readonly error_count: number;
+  readonly wall_time_ms: number;
+}
+
+/**
+ * Build one replay-safe summary receipt for every evaluator turn.
+ * `partial` makes evaluator degradation visible even when the response path
+ * continues; detailed failures remain available through error receipts.
+ */
+export function productionEvaluatorReceipt(
+  result: Pick<
+    TurnEvalResult,
+    | "session_id"
+    | "turn_id"
+    | "evaluator_count"
+    | "facts_extracted"
+    | "signals_emitted"
+    | "errors"
+    | "wall_time_ms"
+  >
+): ProductionEvaluatorTurnReceipt {
+  return {
+    kind: "production_evaluator_turn",
+    status: result.errors.length === 0 ? "ok" : "partial",
+    session_id: result.session_id,
+    turn_id: result.turn_id,
+    evaluator_count: result.evaluator_count,
+    facts_extracted: result.facts_extracted,
+    signals_emitted: result.signals_emitted,
+    error_count: result.errors.length,
+    wall_time_ms: result.wall_time_ms,
+  };
+}
+
 /**
  * Convert runner failures into canonical operational receipts.
  * Keep this side-effect free so callers can log, persist, or retry outside

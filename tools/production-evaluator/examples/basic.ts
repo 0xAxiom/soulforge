@@ -11,6 +11,7 @@ import {
   refusalDetector,
   keywordExtractor,
   latencySignal,
+  productionEvaluatorReceipt,
   productionEvaluatorErrorReceipts,
 } from "../src/index.js";
 
@@ -74,6 +75,7 @@ for (const turn of turns) {
   for (const sig of result.signals) {
     console.log(`  [signal] ${sig.name} = ${JSON.stringify(sig.value)}`);
   }
+  console.log(JSON.stringify(productionEvaluatorReceipt(result)));
   if (result.errors.length > 0) {
     for (const receipt of productionEvaluatorErrorReceipts(result)) {
       console.error(`  [ERROR RECEIPT] ${JSON.stringify(receipt)}`);

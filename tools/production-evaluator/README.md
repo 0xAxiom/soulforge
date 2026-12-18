@@ -17,6 +17,7 @@ import {
   refusalDetector,
   keywordExtractor,
   latencySignal,
+  productionEvaluatorReceipt,
   productionEvaluatorErrorReceipts,
 } from "./tools/production-evaluator/src/index.js";
 
@@ -73,12 +74,15 @@ Evaluators should NOT throw — return `{}` on unexpected input. The runner catc
 
 ```ts
 const result = await runner.afterTurn(ctx);
+console.log(JSON.stringify(productionEvaluatorReceipt(result)));
 if (result.errors.length > 0) {
   for (const receipt of productionEvaluatorErrorReceipts(result)) {
     console.error(JSON.stringify(receipt));
   }
 }
 ```
+
+`productionEvaluatorReceipt()` emits one compact, replay-safe summary for every completed turn. Its status is `ok` when all evaluators completed and `partial` when one or more evaluator or `onFact` hook failures were captured. Pair it with `productionEvaluatorErrorReceipts()` for per-evaluator diagnostics. This makes partial degradation visible without throwing on the response path.
 
 ## Integration with memory/
 
