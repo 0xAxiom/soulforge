@@ -11,6 +11,7 @@ import {
   refusalDetector,
   keywordExtractor,
   latencySignal,
+  productionEvaluatorErrorReceipts,
 } from "../src/index.js";
 
 const chainPreference = keywordExtractor("chain-preference", {
@@ -74,8 +75,8 @@ for (const turn of turns) {
     console.log(`  [signal] ${sig.name} = ${JSON.stringify(sig.value)}`);
   }
   if (result.errors.length > 0) {
-    for (const e of result.errors) {
-      console.error(`  [ERROR] ${e.name}: ${e.error}`);
+    for (const receipt of productionEvaluatorErrorReceipts(result)) {
+      console.error(`  [ERROR RECEIPT] ${JSON.stringify(receipt)}`);
     }
   }
 }

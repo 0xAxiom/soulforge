@@ -17,6 +17,7 @@ import {
   refusalDetector,
   keywordExtractor,
   latencySignal,
+  productionEvaluatorErrorReceipts,
 } from "./tools/production-evaluator/src/index.js";
 
 const runner = new ProductionEvaluatorRunner(
@@ -73,12 +74,9 @@ Evaluators should NOT throw — return `{}` on unexpected input. The runner catc
 ```ts
 const result = await runner.afterTurn(ctx);
 if (result.errors.length > 0) {
-  console.error(JSON.stringify({
-    kind: "production_evaluator_error",
-    session_id: result.session_id,
-    turn_id: result.turn_id,
-    errors: result.errors,
-  }));
+  for (const receipt of productionEvaluatorErrorReceipts(result)) {
+    console.error(JSON.stringify(receipt));
+  }
 }
 ```
 

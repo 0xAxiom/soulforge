@@ -124,6 +124,34 @@ export interface TurnEvalResult {
   readonly wall_time_ms: number;
 }
 
+/** A stable, log-ready receipt for a failed production evaluator. */
+export interface ProductionEvaluatorErrorReceipt {
+  readonly kind: "production_evaluator_error";
+  readonly status: "failed";
+  readonly session_id: string;
+  readonly turn_id: string;
+  readonly evaluator: string;
+  readonly error: string;
+}
+
+/**
+ * Convert runner failures into canonical operational receipts.
+ * Keep this side-effect free so callers can log, persist, or retry outside
+ * the response path without re-running evaluators.
+ */
+export function productionEvaluatorErrorReceipts(
+  result: Pick<TurnEvalResult, "session_id" | "turn_id" | "errors">
+): readonly ProductionEvaluatorErrorReceipt[] {
+  return result.errors.map((failure) => ({
+    kind: "production_evaluator_error" as const,
+    status: "failed" as const,
+    session_id: result.session_id,
+    turn_id: result.turn_id,
+    evaluator: failure.name,
+    error: failure.error,
+  }));
+}
+
 // ─── Fact store ──────────────────────────────────────────────────────────────
 
 /**
