@@ -4,9 +4,11 @@
 
 ## Usage
 
+Run these commands from the SoulForge repository root; the generator is checked in and is not published as an `npx` package:
+
 ```bash
-npx soulforge new research-agent --template research-agent
-npx soulforge new paid-research --template x402-paid-agent --out ./agents
+node generator/cli.mjs new research-agent --template research-agent
+node generator/cli.mjs new paid-research --template x402-paid-agent --out ./agents
 ```
 
 ## Templates
