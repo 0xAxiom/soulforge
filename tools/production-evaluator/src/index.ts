@@ -310,6 +310,19 @@ export class ProductionEvaluatorRunner {
   }
 
   /**
+   * Return a latest-value projection for session memory consumers.
+   * Facts retain their full extraction history in `getFactsForSession`; this
+   * view collapses repeated keys without mutating that replayable history.
+   */
+  getLatestFactsByKeyForSession(sessionId: string): readonly ExtractedFact[] {
+    const latest = new Map<string, ExtractedFact>();
+    for (const fact of this.getFactsForSession(sessionId)) {
+      latest.set(fact.key, fact);
+    }
+    return [...latest.values()];
+  }
+
+  /**
    * Clear the in-process fact store for a session (e.g. after writing to
    * persistent storage). Does not affect external storage.
    */

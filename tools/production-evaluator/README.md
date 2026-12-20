@@ -39,8 +39,11 @@ const result = await runner.afterTurn({
   latency_ms: 1200,
 });
 
-// Read facts accumulated in this session:
+// Read facts accumulated in this session (full replay history):
 const facts = runner.getFactsForSession("abc123");
+
+// Or project the latest value for each fact key for prompt/memory context:
+const latestFacts = runner.getLatestFactsByKeyForSession("abc123");
 ```
 
 ## Built-in evaluators
