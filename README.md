@@ -217,6 +217,18 @@ When modifying SoulForge:
 9. Add observability for runtime paths.
 10. Update docs in the same change.
 
+Before handing work back, emit a concise completion receipt with:
+
+```text
+status: complete | blocked
+changed_files: <repo-relative paths>
+verification: <commands actually run and pass/fail results>
+behavior: <one sentence describing the consumer-visible result>
+blocker: <concrete failure and next safe action, or null>
+```
+
+Never mark work `complete` when required tests, typecheck, or the documented smoke command failed or were not run; never invent output for a skipped command.
+
 Use `.ai/` for machine guidance, examples for local patterns, `generator/` only when a scaffold speeds up implementation, and the primitive folders for real code.
 
 ---
