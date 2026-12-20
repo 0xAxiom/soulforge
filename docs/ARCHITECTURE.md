@@ -84,7 +84,7 @@ Most repos are difficult for coding agents because architecture is implicit. Sou
 - `.ai/task-routing.md` maps natural-language requests to primitives.
 - Examples show the same file structure repeatedly.
 - Templates provide optional known-good starting structures.
-- Tools expose typed contracts.
+- Tools expose typed contracts. `tools/receipt-reconciler` adds a side-effect-free pairing audit for action and receipt IDs before persistence, replay, or operator reporting treats an economic action as complete.
 - Eval goldens define expected behavior.
 - Observability makes side effects inspectable.
 - Docs state invariants near the code they govern.
