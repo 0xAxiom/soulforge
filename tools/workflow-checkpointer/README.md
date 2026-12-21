@@ -18,6 +18,7 @@ The deterministic-workflow soul declares a checkpoint schema in prose and a resu
 | `findResumePoint` | dir, pipelineId | `ResumePoint \| null` | None | next_step_index = last.step_index + 1 |
 | `reconstructHandoff` | dir, pipelineId | `HandoffReconstruction` | None | Rebuilds named state from ordered outputs; reports duplicate keys/sequence defects |
 | `validateSequence` | dir, pipelineId | `SequenceValidation` | None | Reports gaps, duplicates, out-of-order |
+| `validateCheckpoint` | `StepCheckpoint` | `CheckpointValidationResult` | None | Rejects malformed records before persistence |
 | `clearCheckpoints` | dir, pipelineId | void | JSONL delete | Idempotent |
 | `listPipelines` | dir | `string[]` | None | Reads `.jsonl` filenames |
 

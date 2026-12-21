@@ -16,6 +16,24 @@ export interface StepCheckpoint {
   full_handoff_snapshot?: unknown; // optional cache; not authoritative
 }
 
+export type CheckpointValidationCode =
+  | "EMPTY_PIPELINE_ID"
+  | "EMPTY_STEP_NAME"
+  | "INVALID_STEP_INDEX"
+  | "EMPTY_OUTPUT_EVENT_TYPE"
+  | "INVALID_COMPLETED_AT"
+  | "INVALID_WALL_TIME";
+
+export interface CheckpointValidationIssue {
+  code: CheckpointValidationCode;
+  message: string;
+}
+
+export interface CheckpointValidationResult {
+  valid: boolean;
+  issues: readonly CheckpointValidationIssue[];
+}
+
 export interface ResumePoint {
   next_step_index: number;
   last_checkpoint: StepCheckpoint;

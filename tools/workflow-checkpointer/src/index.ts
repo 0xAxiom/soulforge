@@ -8,6 +8,7 @@ import type {
   CheckpointWriteResult,
   PendingWritesRecoveryPlan,
   HandoffReconstruction,
+  CheckpointValidationResult,
 } from "./types.js";
 
 export type {
@@ -18,12 +19,36 @@ export type {
   CheckpointWriteResult,
   PendingWritesRecoveryPlan,
   HandoffReconstruction,
+  CheckpointValidationResult,
 };
 
 function checkpointPath(dir: string, pipelineId: string): string {
   // Sanitize pipeline_id for use as a filename
   const safe = pipelineId.replace(/[^a-zA-Z0-9_-]/g, "_");
   return path.join(dir, `${safe}.jsonl`);
+}
+
+/** Validate checkpoint boundary fields before any file write occurs. */
+export function validateCheckpoint(record: StepCheckpoint): CheckpointValidationResult {
+  const issues: Array<{ code: CheckpointValidationResult["issues"][number]["code"]; message: string }> = [];
+  const add = (code: typeof issues[number]["code"], message: string) => issues.push({ code, message });
+
+  if (record.pipeline_id.trim() === "") add("EMPTY_PIPELINE_ID", "pipeline_id must not be empty");
+  if (record.step_name.trim() === "") add("EMPTY_STEP_NAME", "step_name must not be empty");
+  if (!Number.isInteger(record.step_index) || record.step_index < 0) {
+    add("INVALID_STEP_INDEX", "step_index must be a non-negative integer");
+  }
+  if (record.output_event_type.trim() === "") {
+    add("EMPTY_OUTPUT_EVENT_TYPE", "output_event_type must not be empty");
+  }
+  if (Number.isNaN(Date.parse(record.completed_at))) {
+    add("INVALID_COMPLETED_AT", "completed_at must be a valid ISO-8601 date");
+  }
+  if (!Number.isFinite(record.wall_time_ms) || record.wall_time_ms < 0) {
+    add("INVALID_WALL_TIME", "wall_time_ms must be a non-negative finite number");
+  }
+
+  return { valid: issues.length === 0, issues };
 }
 
 /**
@@ -34,6 +59,10 @@ export function writeCheckpoint(
   options: CheckpointerOptions,
   record: StepCheckpoint
 ): void {
+  const validation = validateCheckpoint(record);
+  if (!validation.valid) {
+    throw new Error(validation.issues.map((issue) => `${issue.code}: ${issue.message}`).join("; "));
+  }
   fs.mkdirSync(options.dir, { recursive: true });
   const filePath = checkpointPath(options.dir, record.pipeline_id);
   const line = JSON.stringify(record) + "\n";
@@ -109,8 +138,8 @@ export function findResumePoint(
   const checkpoints = loadCheckpoints(options, pipelineId);
   if (checkpoints.length === 0) return null;
 
-  // checkpoints.length > 0 is guaranteed by the early return above
-  const last = checkpoints[checkpoints.length - 1]!;
+  const last = checkpoints.at(-1);
+  if (!last) return null;
   return {
     next_step_index: last.step_index + 1,
     last_checkpoint: last,
