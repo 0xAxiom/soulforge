@@ -13,7 +13,7 @@ Multi-soul pipelines need a routing layer. There are two approaches:
 
 This module implements the type-declared approach. It scans soul declarations, builds the graph, validates structural correctness, and returns an execution order via topological sort. New souls can be added to a pipeline without editing a central routing config — the graph is rebuilt from frontmatter on each discovery pass.
 
-It also validates the shared event schema registry required by `docs/ARCHITECTURE.md`: every declared event type must have a registry entry, every intentionally-unhandled event must be marked `terminal: true`, and event names must stay PascalCase for global scanability.
+It also validates the shared event schema registry required by `docs/ARCHITECTURE.md`: every declared event type must have a registry entry, every intentionally-unhandled event must be marked `terminal: true`, and event names must stay PascalCase for global scanability. For workflows that opt into explicit boundaries, `validateWorkflowBoundaries()` enforces one `StartEvent` handler, no `StartEvent` producer, one `StopEvent` producer, and no `StopEvent` consumer. Pipelines that declare neither boundary remain valid for backward compatibility.
 
 ## Soul frontmatter
 

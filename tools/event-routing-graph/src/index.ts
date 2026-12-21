@@ -134,6 +134,23 @@ export interface EventSchemaRegistryValidationResult {
   readonly warnings: readonly EventSchemaRegistryIssue[];
 }
 
+/** Explicit workflow boundary names. Legacy pipelines may omit both events. */
+export interface WorkflowBoundaryOptions {
+  readonly start_event_type?: string;
+  readonly stop_event_type?: string;
+}
+
+export interface WorkflowBoundaryValidationResult {
+  readonly enabled: boolean;
+  readonly start_event_type: string;
+  readonly stop_event_type: string;
+  readonly start_handlers: readonly string[];
+  readonly stop_producers: readonly string[];
+  readonly issues: readonly RoutingIssue[];
+  readonly errors: readonly RoutingIssue[];
+  readonly valid: boolean;
+}
+
 // ─── Build ────────────────────────────────────────────────────────────────────
 
 /**
@@ -488,6 +505,43 @@ export function validateEventSchemaRegistry(
     errors,
     warnings,
   };
+}
+
+/**
+ * Validate explicit workflow boundaries without changing legacy empty-boundary
+ * pipelines. Once either boundary event is declared, the contract is strict:
+ * exactly one soul consumes StartEvent, no soul emits it, exactly one soul emits
+ * StopEvent, and no soul consumes it.
+ */
+export function validateWorkflowBoundaries(
+  declarations: readonly SoulEventDeclaration[],
+  options: WorkflowBoundaryOptions = {}
+): WorkflowBoundaryValidationResult {
+  const start_event_type = options.start_event_type ?? "StartEvent";
+  const stop_event_type = options.stop_event_type ?? "StopEvent";
+  const start_handlers = declarations.filter((d) => d.input_event_types.includes(start_event_type)).map((d) => d.soul_name);
+  const start_producers = declarations.filter((d) => d.output_event_types.includes(start_event_type)).map((d) => d.soul_name);
+  const stop_producers = declarations.filter((d) => d.output_event_types.includes(stop_event_type)).map((d) => d.soul_name);
+  const stop_consumers = declarations.filter((d) => d.input_event_types.includes(stop_event_type)).map((d) => d.soul_name);
+  const enabled = start_handlers.length + start_producers.length + stop_producers.length + stop_consumers.length > 0;
+  const issues: RoutingIssue[] = [];
+
+  if (!enabled) {
+    return { enabled: false, start_event_type, stop_event_type, start_handlers, stop_producers, issues, errors: [], valid: true };
+  }
+  if (start_handlers.length !== 1) {
+    issues.push({ kind: "error", code: start_handlers.length === 0 ? "MISSING_START_HANDLER" : "DUPLICATE_START_HANDLER", message: `${start_event_type} must have exactly one handler; found ${String(start_handlers.length)}.`, event_type: start_event_type });
+  }
+  for (const soul of start_producers) {
+    issues.push({ kind: "error", code: "START_EVENT_PRODUCER", message: `${start_event_type} must not be produced by soul "${soul}".`, soul, event_type: start_event_type });
+  }
+  if (stop_producers.length !== 1) {
+    issues.push({ kind: "error", code: stop_producers.length === 0 ? "MISSING_STOP_PRODUCER" : "DUPLICATE_STOP_PRODUCER", message: `${stop_event_type} must have exactly one producer; found ${String(stop_producers.length)}.`, event_type: stop_event_type });
+  }
+  for (const soul of stop_consumers) {
+    issues.push({ kind: "error", code: "STOP_EVENT_CONSUMER", message: `${stop_event_type} must not be consumed by soul "${soul}".`, soul, event_type: stop_event_type });
+  }
+  return { enabled: true, start_event_type, stop_event_type, start_handlers, stop_producers, issues, errors: issues, valid: issues.length === 0 };
 }
 
 function isJsonSchemaLikeObject(value: unknown): value is Readonly<Record<string, unknown>> {
