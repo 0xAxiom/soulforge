@@ -64,6 +64,22 @@ for (const step of plan.pending_steps) {
 
 ## Usage
 
+Before resuming from a persisted file, callers can audit it without throwing:
+
+```ts
+import { auditCheckpointLog } from "./tools/workflow-checkpointer/src/index.js";
+
+const audit = auditCheckpointLog({ dir: ".checkpoints" }, "research-run");
+if (!audit.valid) {
+  console.error(audit.issues); // exact 1-based lines and validation failures
+  return; // fail closed; do not resume from partially trusted state
+}
+```
+
+`auditCheckpointLog` returns valid parsed records plus `INVALID_JSON` or
+`INVALID_CHECKPOINT` issues. It is intentionally separate from
+`loadCheckpoints`, which remains the fast trusted-read path for existing callers.
+
 ```ts
 import {
   writeCheckpoint,

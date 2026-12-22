@@ -34,6 +34,22 @@ export interface CheckpointValidationResult {
   issues: readonly CheckpointValidationIssue[];
 }
 
+/** A non-throwing audit of a persisted JSONL checkpoint log. */
+export interface CheckpointLogAudit {
+  valid: boolean;
+  pipeline_id: string;
+  line_count: number;
+  checkpoints: readonly StepCheckpoint[];
+  issues: readonly CheckpointLogIssue[];
+}
+
+export interface CheckpointLogIssue {
+  line: number;
+  code: "INVALID_JSON" | "INVALID_CHECKPOINT";
+  message: string;
+  validation_issues?: readonly CheckpointValidationIssue[];
+}
+
 export interface ResumePoint {
   next_step_index: number;
   last_checkpoint: StepCheckpoint;

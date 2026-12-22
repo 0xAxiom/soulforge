@@ -9,6 +9,8 @@ import type {
   PendingWritesRecoveryPlan,
   HandoffReconstruction,
   CheckpointValidationResult,
+  CheckpointLogAudit,
+  CheckpointLogIssue,
 } from "./types.js";
 
 export type {
@@ -20,6 +22,8 @@ export type {
   PendingWritesRecoveryPlan,
   HandoffReconstruction,
   CheckpointValidationResult,
+  CheckpointLogAudit,
+  CheckpointLogIssue,
 };
 
 function checkpointPath(dir: string, pipelineId: string): string {
@@ -49,6 +53,50 @@ export function validateCheckpoint(record: StepCheckpoint): CheckpointValidation
   }
 
   return { valid: issues.length === 0, issues };
+}
+
+/** Audit a persisted checkpoint log without throwing on corruption. */
+export function auditCheckpointLog(
+  options: CheckpointerOptions,
+  pipelineId: string
+): CheckpointLogAudit {
+  const filePath = checkpointPath(options.dir, pipelineId);
+  if (!fs.existsSync(filePath)) {
+    return { valid: true, pipeline_id: pipelineId, line_count: 0, checkpoints: [], issues: [] };
+  }
+
+  const checkpoints: StepCheckpoint[] = [];
+  const issues: CheckpointLogIssue[] = [];
+  const lines = fs.readFileSync(filePath, "utf8").split("\n").filter((line) => line.trim() !== "");
+
+  lines.forEach((line, index) => {
+    const lineNumber = index + 1;
+    let record: StepCheckpoint;
+    try {
+      record = JSON.parse(line) as StepCheckpoint;
+    } catch (error) {
+      issues.push({
+        line: lineNumber,
+        code: "INVALID_JSON",
+        message: error instanceof Error ? error.message : "checkpoint line is not valid JSON"
+      });
+      return;
+    }
+
+    const validation = validateCheckpoint(record);
+    if (!validation.valid) {
+      issues.push({
+        line: lineNumber,
+        code: "INVALID_CHECKPOINT",
+        message: "checkpoint record failed boundary validation",
+        validation_issues: validation.issues
+      });
+      return;
+    }
+    checkpoints.push(record);
+  });
+
+  return { valid: issues.length === 0, pipeline_id: pipelineId, line_count: lines.length, checkpoints, issues };
 }
 
 /**

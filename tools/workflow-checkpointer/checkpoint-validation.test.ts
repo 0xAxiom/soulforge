@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { validateCheckpoint, type StepCheckpoint } from "./src/index.js";
+import { auditCheckpointLog, validateCheckpoint, type StepCheckpoint } from "./src/index.js";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 
 const validCheckpoint: StepCheckpoint = {
   pipeline_id: "run-1",
@@ -39,6 +42,25 @@ describe("validateCheckpoint", () => {
     expect(result.issues.map((issue) => issue.code)).toEqual([
       "EMPTY_STEP_NAME",
       "EMPTY_OUTPUT_EVENT_TYPE",
+    ]);
+  });
+});
+
+describe("auditCheckpointLog", () => {
+  it("reports exact corrupt lines without trusting them", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "soulforge-checkpoints-"));
+    fs.writeFileSync(
+      path.join(dir, "run-1.jsonl"),
+      `${JSON.stringify(validCheckpoint)}\n{broken\n${JSON.stringify({ ...validCheckpoint, step_name: "" })}\n`
+    );
+
+    const audit = auditCheckpointLog({ dir }, "run-1");
+    expect(audit.valid).toBe(false);
+    expect(audit.line_count).toBe(3);
+    expect(audit.checkpoints).toHaveLength(1);
+    expect(audit.issues.map((issue) => [issue.line, issue.code])).toEqual([
+      [2, "INVALID_JSON"],
+      [3, "INVALID_CHECKPOINT"],
     ]);
   });
 });
