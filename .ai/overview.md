@@ -38,7 +38,9 @@ When building a new agent, emit this orientation receipt before implementation s
   "completion_receipt": {
     "implementation_claim_allowed": false,
     "files_changed": [],
-    "verification_results": [],
+    "verification_results": [
+      {"command": "npm run typecheck", "status": "passed", "evidence": "terminal receipt or test summary"}
+    ],
     "failed_or_skipped_checks": [],
     "docs_updated": false,
     "eval_goldens_updated": false,
@@ -59,7 +61,7 @@ Then:
 5. Implement explicit files with typed contracts, evals, observability, and docs.
 6. Use the generator only if a scaffold speeds up the starting structure.
 
-Set `orientation_status` to `"blocked"`, `ambiguity_status` to `"unresolved"`, `implementation_start_allowed` to `false`, `validation_before_side_effects` to `false` when ordering is unresolved, `generator_primary_interface` to `false`, and fill `unresolved_inputs` plus `blocker_reason` before editing when any required read is missing, no neighboring example was inspected, the routing receipt is absent, the output contract is vague, required inputs are ambiguous, side effects are unnamed, validation/receipt persistence would happen after writes, network, spend, or social actions, or the request would be handled by the generator as the primary artifact. A scaffold can accelerate work, but it cannot replace orientation, routing, example inspection, module README review, or an explicit contract for the first side effect. After implementation, emit the `completion_receipt` shown above: keep `implementation_claim_allowed` false until every verification command has a concrete pass result or named blocker, docs and eval-golden updates are accounted for, and any live side effect has a durable receipt path; if a check is skipped, failed, or unrun, list it in `failed_or_skipped_checks` and keep the claim blocked.
+Set `orientation_status` to `"blocked"`, `ambiguity_status` to `"unresolved"`, `implementation_start_allowed` to `false`, `validation_before_side_effects` to `false` when ordering is unresolved, `generator_primary_interface` to `false`, and fill `unresolved_inputs` plus `blocker_reason` before editing when any required read is missing, no neighboring example was inspected, the routing receipt is absent, the output contract is vague, required inputs are ambiguous, side effects are unnamed, validation/receipt persistence would happen after writes, network, spend, or social actions, or the request would be handled by the generator as the primary artifact. A scaffold can accelerate work, but it cannot replace orientation, routing, example inspection, module README review, or an explicit contract for the first side effect. After implementation, emit the `completion_receipt` shown above: every `verification_results` item must name the exact `command`, `status`, and concrete `evidence`; keep `implementation_claim_allowed` false until every verification command has a concrete pass result or named blocker, docs and eval-golden updates are accounted for, and any live side effect has a durable receipt path. If a check is skipped, failed, or unrun, list it in `failed_or_skipped_checks` and keep the claim blocked.
 
 Optional accelerator:
 
