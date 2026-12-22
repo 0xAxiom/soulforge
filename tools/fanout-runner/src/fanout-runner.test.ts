@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { JsonObject } from "./index.js";
 import {
   runFanout,
+  summarizeFanout,
   validateTasks,
   validateContextIsolation,
   assertContextIsolation,
@@ -171,6 +172,25 @@ describe("runFanout — all succeed", () => {
   it("records total_wall_time_ms", async () => {
     const result = await runFanout([makeTask("a", {}), makeTask("b", {})]);
     expect(result.total_wall_time_ms).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("summarizeFanout", () => {
+  it("returns an agent-readable completion summary with the slowest specialist", async () => {
+    const result = await runFanout([
+      makeTask("fast", { ok: true }),
+      makeTask("slow", { ok: true }, 10),
+      makeErrorTask("broken", "boom"),
+    ]);
+
+    expect(summarizeFanout(result)).toEqual({
+      status: "failed",
+      total: 3,
+      succeeded: 2,
+      failed: 1,
+      failure_names: ["broken"],
+      slowest_specialist: "slow",
+    });
   });
 });
 

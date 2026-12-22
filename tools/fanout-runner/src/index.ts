@@ -275,6 +275,34 @@ function isPlainObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export interface FanoutSummary {
+  readonly status: FanoutResult["status"];
+  readonly total: number;
+  readonly succeeded: number;
+  readonly failed: number;
+  readonly failure_names: readonly string[];
+  readonly slowest_specialist: string | null;
+}
+
+/** Reduces a fan-out result to a compact receipt suitable for an agent handoff. */
+export function summarizeFanout<TResult>(result: FanoutResult<TResult>): FanoutSummary {
+  let slowest: SpecialistResult<TResult> | undefined;
+  for (const specialist of Object.values(result.results)) {
+    if (slowest === undefined || specialist.wall_time_ms > slowest.wall_time_ms) {
+      slowest = specialist;
+    }
+  }
+
+  return {
+    status: result.status,
+    total: result.dispatched.length,
+    succeeded: result.succeeded.length,
+    failed: result.failed.length,
+    failure_names: [...result.failed],
+    slowest_specialist: slowest?.name ?? null,
+  };
+}
+
 /**
  * Runs a list of specialist tasks in parallel, collecting typed results.
  *

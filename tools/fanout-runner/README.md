@@ -29,6 +29,7 @@ Informed by the Haystack AsyncPipeline insight (`research/2026-05-28-haystack.md
 | `validateTasks` | tasks array | void or throws | None | Always deterministic |
 | `validateContextIsolation` | tasks array, forbidden-key options | pass/fail report with issue paths | None | Deterministic raw-history leak audit before dispatch |
 | `assertContextIsolation` | tasks array, forbidden-key options | void or throws | None | Fail-closed guard for context-isolated specialists |
+| `summarizeFanout` | fan-out result | compact status/count/failure/slowest-specialist receipt | None | Deterministic |
 
 ## API
 
