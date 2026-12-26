@@ -102,6 +102,7 @@ const registry = {
 
 | Code | Meaning |
 | --- | --- |
+| `DUPLICATE_SOUL_NAME` | Two declarations use the same `soul_name`, so graph node identity is ambiguous |
 | `DUPLICATE_HANDLER` | Two souls claim the same `input_event_type` |
 | `SELF_LOOP` | A soul both emits and consumes the same event type |
 | `NO_ENTRY_SOUL` | No soul has unambiguous entry (all have inbound edges) |

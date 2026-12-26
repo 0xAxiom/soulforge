@@ -232,6 +232,7 @@ export function buildRoutingGraph(
  * Does NOT run topological sort (call topologicalSort separately for cycle detection).
  *
  * Errors:
+ *   DUPLICATE_SOUL_NAME  — two declarations use the same soul_name
  *   DUPLICATE_HANDLER   — two souls declare the same input_event_type
  *   NO_ENTRY_SOUL       — no soul has unambiguous entry (all have inbound edges)
  *   NO_TERMINAL_SOUL    — no soul is terminal (likely a cycle)
@@ -246,6 +247,23 @@ export function validateRoutingGraph(
   declarations: readonly SoulEventDeclaration[]
 ): RoutingValidationResult {
   const issues: RoutingIssue[] = [];
+
+  // Soul names are graph node identifiers. Duplicate declarations would cause
+  // buildRoutingGraph and topologicalSort to overwrite or merge nodes silently.
+  const soulNameCounts: Record<string, number> = {};
+  for (const decl of declarations) {
+    soulNameCounts[decl.soul_name] = (soulNameCounts[decl.soul_name] ?? 0) + 1;
+  }
+  for (const [soulName, count] of Object.entries(soulNameCounts)) {
+    if (count > 1) {
+      issues.push({
+        kind: "error",
+        code: "DUPLICATE_SOUL_NAME",
+        message: `Soul name "${soulName}" is declared ${String(count)} times. Each soul name must identify exactly one graph node.`,
+        soul: soulName,
+      });
+    }
+  }
 
   // Check for duplicate handlers: two souls claiming the same input_event_type
   const handlerCounts: Record<string, string[]> = {};

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { validateWorkflowBoundaries, type SoulEventDeclaration } from "./index.js";
+import {
+  buildRoutingGraph,
+  validateRoutingGraph,
+  validateWorkflowBoundaries,
+  type SoulEventDeclaration,
+} from "./index.js";
 
 describe("validateWorkflowBoundaries", () => {
   it("accepts exactly one StartEvent handler and StopEvent producer", () => {
@@ -43,5 +48,23 @@ describe("validateWorkflowBoundaries", () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors.map((issue) => issue.code)).toContain("MISSING_START_HANDLER");
+  });
+});
+
+describe("validateRoutingGraph identity", () => {
+  it("rejects duplicate soul names before graph nodes can be overwritten", () => {
+    const declarations: SoulEventDeclaration[] = [
+      { soul_name: "worker", input_event_types: [], output_event_types: ["Ready"] },
+      { soul_name: "worker", input_event_types: ["Ready"], output_event_types: [] },
+    ];
+
+    const result = validateRoutingGraph(buildRoutingGraph(declarations), declarations);
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "DUPLICATE_SOUL_NAME", soul: "worker" }),
+      ])
+    );
   });
 });
